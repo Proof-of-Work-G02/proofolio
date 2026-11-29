@@ -5,20 +5,31 @@ Queue worker framework for the AI services (AI-7). A service writes only the bus
 
 ```python
 from proofolio_contracts.models import CvExtractRequested
-from proofolio_worker import Handler, PermanentError, Result, Worker, WorkerConfig, configure_logging
+from proofolio_worker import (
+    Handler,
+    PermanentError,
+    Result,
+    Worker,
+    WorkerConfig,
+    configure_logging,
+)
+
 
 class CvHandler(Handler[CvExtractRequested]):
-    event_models = (CvExtractRequested,)          # generated contract models this queue accepts
+    event_models = (CvExtractRequested,)  # generated contract models this queue accepts
 
-    def result_key(self, event):                   # deterministic: if it exists in S3, work is skipped
+    def result_key(self, event):  # deterministic: if it exists in S3, work is skipped
         return f"{event.jobId}/{event.taskId}/cv.json"
 
-    def handle(self, event):                       # do the work once
-        ...                                        # raise TransientError / PermanentError(ErrorCode.X)
+    def handle(self, event):  # do the work once
+        ...  # raise TransientError / PermanentError(ErrorCode.X)
         return Result(self.result_key(event), result.model_dump(mode="json"))
 
+
 configure_logging("cv-extraction")
-Worker(WorkerConfig.from_env(os.environ["SQS_QUEUE_URL_CV_EXTRACTION"], "cv-extraction"), CvHandler()).run()
+Worker(
+    WorkerConfig.from_env(os.environ["SQS_QUEUE_URL_CV_EXTRACTION"], "cv-extraction"), CvHandler()
+).run()
 ```
 
 Install: `pip install -e "services/_shared/python[worker]"` (add `dev` for the test tools).
