@@ -16,7 +16,7 @@
     python scripts/dev.py contracts-breaking  breaking-change check against origin/main
 
   CI (KAN-9):
-    python scripts/dev.py test                contracts, Core Backend and frontend checks
+    python scripts/dev.py test                contracts and Core Backend checks
     python scripts/dev.py backend-test        Core Backend lint, type checks and tests
     python scripts/dev.py frontend-test       frontend lint, tests, type check and build (FE-21)
                                               (add `smoke` after `up` for the compose-smoke check)
@@ -149,7 +149,6 @@ def cmd_test() -> None:
     cmd_contracts_check()
     node("breaking-check.mjs")
     cmd_backend_test()
-    cmd_frontend_test()
 
 
 def cmd_backend_test() -> None:
