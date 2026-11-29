@@ -1,0 +1,39 @@
+"""The interface a service implements: only the business part."""
+
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+from typing import Any, ClassVar
+
+from pydantic import BaseModel
+
+
+@dataclass(frozen=True)
+class Result:
+    """What a handler returns. The framework stores ``data`` as JSON at ``result_key``."""
+
+    result_key: str  # relative to the results bucket, e.g. "job-456/task-789/cv.json"
+    data: Any  # JSON-serialisable (dict from model_dump(mode="json") for pydantic results)
+
+
+class Handler[E: BaseModel](ABC):
+    """Subclass, set ``event_models``, implement ``result_key`` and ``handle``."""
+
+    #: Generated contract models this handler accepts (one per event type on its queue).
+    event_models: ClassVar[tuple[type[BaseModel], ...]]
+
+    @abstractmethod
+    def result_key(self, event: E) -> str:
+        """Deterministic S3 key of the result. If it exists the work is skipped (idempotency)."""
+
+    @abstractmethod
+    def handle(self, event: E) -> Result:
+        """Do the work once. Raise ``TransientError`` or ``PermanentError`` on failure."""
+
+    # Hooks that AI-15 overrides to publish processing.completed / processing.failed.
+    def on_result(self, event: E, result_key: str, *, reused: bool) -> None:
+        """Called after the result is in S3 (``reused`` = it was already there)."""
+
+    def on_permanent_failure(self, event: E, error: Exception) -> None:
+        """Called before the message is deleted after a ``PermanentError``."""

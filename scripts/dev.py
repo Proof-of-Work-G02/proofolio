@@ -19,6 +19,8 @@
     python scripts/dev.py test                contracts and Core Backend checks
     python scripts/dev.py backend-test        Core Backend lint, type checks and tests
                                               (add `smoke` after `up` for the compose-smoke check)
+    python scripts/dev.py worker-test         proofolio_worker lint, type checks and unit tests (AI-7)
+    python scripts/dev.py worker-integration  proofolio_worker against the running stack (after `up`)
 
 Uses .env when it exists, otherwise .env.example. Only needs Python 3.10+ and Docker.
 """
@@ -148,6 +150,7 @@ def cmd_test() -> None:
     cmd_contracts_check()
     node("breaking-check.mjs")
     cmd_backend_test()
+    cmd_worker_test()
 
 
 def cmd_backend_test() -> None:
@@ -155,6 +158,19 @@ def cmd_backend_test() -> None:
     run([sys.executable, "-m", "ruff", "check", "."], cwd=service)
     run([sys.executable, "-m", "mypy"], cwd=service)
     run([sys.executable, "-m", "pytest"], cwd=service)
+
+
+def cmd_worker_test() -> None:
+    shared = ROOT / "services" / "_shared" / "python"
+    run([sys.executable, "-m", "ruff", "check", "."], cwd=shared)
+    run([sys.executable, "-m", "ruff", "format", "--check", "."], cwd=shared)
+    run([sys.executable, "-m", "mypy"], cwd=shared)
+    run([sys.executable, "-m", "pytest"], cwd=shared)
+
+
+def cmd_worker_integration() -> None:
+    shared = ROOT / "services" / "_shared" / "python"
+    run([sys.executable, "-m", "pytest", "-m", "integration", "tests/test_integration.py"], cwd=shared)
 
 
 COMMANDS = {
@@ -172,6 +188,8 @@ COMMANDS = {
     "contracts-breaking": lambda: node("breaking-check.mjs", *sys.argv[2:]),
     "test": cmd_test,
     "backend-test": cmd_backend_test,
+    "worker-test": cmd_worker_test,
+    "worker-integration": cmd_worker_integration,
 }
 DOCKER_COMMANDS = {"up", "down", "smoke", "reset", "ps", "logs"}
 
