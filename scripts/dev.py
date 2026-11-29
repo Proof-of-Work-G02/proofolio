@@ -18,6 +18,7 @@
   CI (KAN-9):
     python scripts/dev.py test                contracts and Core Backend checks
     python scripts/dev.py backend-test        Core Backend lint, type checks and tests
+    python scripts/dev.py frontend-test       frontend lint, tests, type check and build (FE-21)
                                               (add `smoke` after `up` for the compose-smoke check)
     python scripts/dev.py worker-test         proofolio_worker lint, type checks and unit tests (AI-7)
     python scripts/dev.py worker-integration  proofolio_worker against the running stack (after `up`)
@@ -173,6 +174,14 @@ def cmd_worker_integration() -> None:
     run([sys.executable, "-m", "pytest", "-m", "integration", "tests/test_integration.py"], cwd=shared)
 
 
+def cmd_frontend_test() -> None:
+    app = ROOT / "apps" / "frontend"
+    if not (app / "node_modules").exists():
+        sys.exit("Frontend dependencies are not installed. Run: npm ci (in apps/frontend)")
+    for script in ("lint", "test", "build"):
+        run(["npm", "run", script], cwd=app)
+
+
 COMMANDS = {
     "up": cmd_up,
     "down": cmd_down,
@@ -190,6 +199,7 @@ COMMANDS = {
     "backend-test": cmd_backend_test,
     "worker-test": cmd_worker_test,
     "worker-integration": cmd_worker_integration,
+    "frontend-test": cmd_frontend_test,
 }
 DOCKER_COMMANDS = {"up", "down", "smoke", "reset", "ps", "logs"}
 
