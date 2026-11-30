@@ -2,10 +2,12 @@
 """Local development helper (KAN-8). Works the same on Windows, macOS and Linux.
 
     python scripts/dev.py up       start Postgres, ElasticMQ, S3 (RustFS); create buckets; run migrations
+    python scripts/dev.py up --skip-migrations  start infrastructure only
     python scripts/dev.py smoke    prove every queue, DLQ and bucket works
     python scripts/dev.py down     stop the stack (data is kept)
     python scripts/dev.py reset    stop, delete all data, start again
     python scripts/dev.py migrate  run database migrations (Core first, then Website Service)
+    python scripts/dev.py migrate-down  roll back both histories to base (Website first; drops data)
     python scripts/dev.py ps|logs  show containers / follow logs
 
   Contracts (KAN-7), no Docker needed, Node 20+:
@@ -17,13 +19,14 @@
 
   CI (KAN-9):
     python scripts/dev.py test                contracts and Core Backend checks
-    python scripts/dev.py backend-test        Core Backend lint, type checks and tests
+    python scripts/dev.py backend-test        backend lint, type checks and unit tests
+    python scripts/dev.py migration-test      PostgreSQL migration and integrity tests
     python scripts/dev.py frontend-test       frontend lint, tests, type check and build (FE-21)
                                               (add `smoke` after `up` for the compose-smoke check)
     python scripts/dev.py worker-test         proofolio_worker lint, type checks and unit tests (AI-7)
     python scripts/dev.py worker-integration  proofolio_worker against the running stack (after `up`)
 
-Uses .env when it exists, otherwise .env.example. Only needs Python 3.10+ and Docker.
+Uses .env when it exists, otherwise .env.example. DB commands need the Python 3.12 backend environment.
 """
 
 from __future__ import annotations
@@ -76,11 +79,12 @@ def require_docker() -> None:
         sys.exit("Docker is installed but not running. Start Docker Desktop and try again.")
 
 
-def cmd_up() -> None:
+def cmd_up(*, migrate_database: bool = True) -> None:
     print(f"Using {env_file().name}")
     compose("up", "-d", "--build", "--wait", *INFRA_SERVICES)
     compose("run", "--rm", "--build", "init")
-    cmd_migrate()
+    if migrate_database:
+        migrate("upgrade", "head")
     env = read_env(env_file())
     print(
         "\nStack is up.\n"
@@ -91,19 +95,22 @@ def cmd_up() -> None:
     )
 
 
-def cmd_migrate() -> None:
-    env = {**os.environ, **read_env(env_file())}
-    ran = False
-    for service in MIGRATION_DIRS:
-        if not (service / "alembic.ini").exists():
-            continue
-        ran = True
-        print(f"Migrating {service.name}...", flush=True)
-        code = subprocess.call([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=service, env=env)
+def migrate(direction: str, target: str) -> None:
+    env = {**read_env(env_file()), **os.environ}
+    services = MIGRATION_DIRS if direction == "upgrade" else reversed(MIGRATION_DIRS)
+    for service in services:
+        print(f"{service.name}: {direction} {target}", flush=True)
+        code = subprocess.call(
+            [sys.executable, "-m", "alembic", direction, target], cwd=service, env=env
+        )
         if code != 0:
-            sys.exit(f"Migrations failed in {service.name}. Is alembic installed in this Python? ({sys.executable})")
-    if not ran:
-        print("No migrations yet (BE-8 adds them); skipping.")
+            sys.exit(code)
+
+
+def cmd_migration_test() -> None:
+    if not os.environ.get("TEST_DATABASE_URL"):
+        sys.exit("Set TEST_DATABASE_URL to a PostgreSQL maintenance URL with CREATEDB privileges.")
+    run([sys.executable, "-m", "pytest", "migration_tests"], cwd=MIGRATION_DIRS[0])
 
 
 def cmd_smoke() -> None:
@@ -155,10 +162,13 @@ def cmd_test() -> None:
 
 
 def cmd_backend_test() -> None:
-    service = ROOT / "services" / "core-backend"
-    run([sys.executable, "-m", "ruff", "check", "."], cwd=service)
-    run([sys.executable, "-m", "mypy"], cwd=service)
-    run([sys.executable, "-m", "pytest"], cwd=service)
+    for service in MIGRATION_DIRS:
+        run([sys.executable, "-m", "ruff", "check", "."], cwd=service)
+        run([sys.executable, "-m", "mypy"], cwd=service)
+    shared = ROOT / "services" / "_shared" / "python"
+    run([sys.executable, "-m", "ruff", "check", "proofolio_db"], cwd=shared)
+    run([sys.executable, "-m", "mypy", "proofolio_db"], cwd=shared)
+    run([sys.executable, "-m", "pytest"], cwd=MIGRATION_DIRS[0])
 
 
 def cmd_worker_test() -> None:
@@ -187,7 +197,9 @@ COMMANDS = {
     "down": cmd_down,
     "smoke": cmd_smoke,
     "reset": cmd_reset,
-    "migrate": cmd_migrate,
+    "migrate": lambda: migrate("upgrade", "head"),
+    "migrate-down": lambda: migrate("downgrade", "base"),
+    "migration-test": cmd_migration_test,
     "ps": lambda: compose("ps", "-a"),
     "logs": lambda: compose("logs", "-f", "--tail", "100"),
     "contracts-setup": cmd_contracts_setup,
@@ -210,6 +222,9 @@ def main() -> None:
         sys.exit(2)
     if sys.argv[1] in DOCKER_COMMANDS:
         require_docker()
+    if sys.argv[1:] == ["up", "--skip-migrations"]:
+        cmd_up(migrate_database=False)
+        return
     COMMANDS[sys.argv[1]]()
 
 

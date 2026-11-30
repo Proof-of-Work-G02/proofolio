@@ -115,6 +115,7 @@ erDiagram
     sessions {
         text id PK "stored hashed"
         uuid user_id FK
+        text csrf_token
         timestamptz created_at
         timestamptz expires_at
         timestamptz last_seen_at
@@ -130,6 +131,7 @@ erDiagram
         timestamptz failed_at "nullable"
         timestamptz status_changed_at
         jsonb warnings "default []"
+        uuid website_id "nullable event reference"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -165,10 +167,10 @@ erDiagram
         uuid user_id FK
         uuid profile_id FK "UQ"
         text template_id
-        text template_version
+        text template_version "nullable until a draft exists"
         text slug "UQ, nullable until publish"
         text status
-        jsonb draft_content "content only"
+        jsonb draft_content "content only, nullable until generated"
         text s3_path "nullable"
         text published_url "nullable"
         timestamptz generation_lease_expires_at "nullable"
@@ -218,9 +220,9 @@ The central workflow follows these relationships:
 | `outbox` (Website Service) | Transactional outbox for events the Website Service publishes | Website Service |
 | `dlq_seen` | Record dead-letter messages already handled | Core Backend |
 
-The Core Backend Service owns the user, session, job, task, result and profile tables, plus its outbox and `dlq_seen`.
+The Core Backend Service owns the user, session, job, task, result and profile tables, plus `core.outbox` and `dlq_seen`. All of its tables live in the `core` schema.
 
-The Website Service owns the `websites` table and its own outbox.
+The Website Service owns `website.websites` and `website.outbox` in the `website` schema.
 
 All tables live in the shared PostgreSQL database infrastructure, while ownership remains logically separated by service responsibility.
 
@@ -340,11 +342,12 @@ Stores the association between application users and their external OAuth identi
 | user\_id | Associated application user |
 | provider | Authentication provider |
 | provider\_user\_id | User identifier from the external provider |
+| created\_at | When the account was linked |
 
 Supported authentication providers:
 
-- Google
-- GitHub
+- Google (`google`)
+- GitHub (`github`)
 
 A user may be associated with multiple OAuth accounts.
 
@@ -365,6 +368,7 @@ Represents a portfolio generation workflow initiated by a user.
 | user\_id | User who initiated the job |
 | template\_id | Template chosen at upload, read when `profile.ready` is published |
 | status | Overall processing status |
+| website\_id | Nullable UUID from a Website Service event once the website exists |
 | created\_at | Job creation timestamp |
 | updated\_at | Last status update |
 
@@ -486,7 +490,7 @@ Stores generated website drafts, configurations, and publishing metadata.
 | created\_at | Record creation timestamp |
 | updated\_at | Last modification timestamp |
 
-The generated draft content is stored in `draft_content` (`schemaVersion` and `content` only; ids and status live in the table columns, which are authoritative).
+The generated draft content is stored in `draft_content` (the `content` part of the `WebsiteDraft` schema only). Identifiers, template metadata and status live in the table columns, which are authoritative. The schema version is added when constructing the API response according to the shared contract.
 
 During preview:
 
@@ -521,7 +525,7 @@ Status transitions use a compare-and-set, for example `UPDATE jobs SET status = 
 
 | Table | Detail |
 | --- | --- |
-| `sessions` | `id` (random, stored hashed), `user_id`, `created_at`, `expires_at`, `last_seen_at`. The httpOnly cookie `pf_session` holds the session id; it is host-only (no `Domain=` attribute). OAuth tokens are **not** stored anywhere (GitHub analysis uses one server-side token from the secret manager). |
+| `sessions` | `id` (random, stored hashed), `user_id`, `csrf_token`, `created_at`, `expires_at`, `last_seen_at`. The httpOnly cookie `pf_session` holds the session id; it is host-only (no `Domain=` attribute). OAuth tokens are **not** stored anywhere (GitHub analysis uses one server-side token from the secret manager). |
 | `jobs` | `template_id` (the template chosen at upload). Status values include `PUBLISHING` and `PUBLISHED`. |
 | `websites` | `template_version`. Status values: `GENERATING`, `GENERATION_FAILED`, `PREVIEW_READY`, `PUBLISHING`, `PUBLISH_FAILED`, `PUBLISHED`, `UNPUBLISHED`. |
 | `outbox` (Website Service) | Same columns as the Core `outbox`. The Website Service queues `website.publish.requested` through it and publishes `website.generated`, `website.published` and `website.failed` through the same outbox and relay. |
@@ -589,7 +593,9 @@ The application verifies that the referenced profile belongs to the same user as
 
 Foreign keys enforce relationships within the Core Backend's own tables.
 
-Cross-service foreign keys involving the Website Service (`websites.user_id`, `websites.profile_id`) are part of the logical model. Their physical enforcement is decided in the migration design; until then the Website Service verifies ownership in application code.
+The Website migration enforces `website.websites.user_id` and `website.websites.profile_id` with foreign keys to `core.users.id` and `core.profiles.id`. The Website Service verifies that the profile belongs to the same user as the website in application code.
+
+`core.jobs.website_id` is an event-derived reference. It has no database foreign key so Core can migrate and run before Website exists. Foreign keys use PostgreSQL's `NO ACTION` deletion rule. The account deletion workflow is responsible for deleting dependent rows in order.
 
 The system must not rely exclusively on application-level assumptions to preserve data integrity.
 
@@ -665,6 +671,7 @@ Indexes support the application's most common query patterns.
 | outbox | sent\_at (where NULL) | Relay picks up unsent rows |
 
 Primary key and unique constraints already create supporting indexes in PostgreSQL, so duplicate indexes are not introduced.
+The `(job_id, source_type)` unique index can also serve queries by `job_id` alone.
 
 Additional indexes may be added after observing real query patterns.
 
@@ -861,7 +868,14 @@ Database schema changes are version-controlled and applied through a repeatable 
 
 Each migration has a clearly identified owner.
 
-Because the database contains tables owned by different service modules, migrations respect these ownership boundaries.
+The histories are tracked independently in `public.alembic_version_core` and
+`public.alembic_version_website`. Apply Core to head before Website, and roll back
+Website to base before Core. An online rollback to base leaves empty version
+tables in `public`. Each revision freezes its constraint values when written.
+Runtime models use the generated contract enums.
+
+See the [local database guide](../../infra/README.md#database-migrations) for the
+installation, upgrade, rollback, and PostgreSQL integration test commands.
 
 ---
 

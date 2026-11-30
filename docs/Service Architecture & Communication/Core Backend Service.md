@@ -242,8 +242,9 @@ Stores connections between application users and external authentication provide
 | --- | --- |
 | `id` | Unique OAuth account identifier |
 | `user_id` | Associated application user |
-| `provider` | Google / GitHub |
+| `provider` | `google` or `github` |
 | `provider_user_id` | User identifier from the provider |
+| `created_at` | When the account was linked |
 
 **Table:** `sessions`
 
@@ -253,6 +254,7 @@ Stores signed-in sessions.
 | --- | --- |
 | `id` | Random session id, stored hashed; the plain value is only in the `pf_session` cookie |
 | `user_id` | Session owner |
+| `csrf_token` | Token associated with the session |
 | `created_at` | Creation timestamp |
 | `expires_at` | Expiry timestamp |
 | `last_seen_at` | Last request timestamp |
@@ -267,6 +269,7 @@ Stores the overall processing job.
 | `user_id` | Job owner |
 | `template_id` | Selected website template |
 | `status` | Overall processing status: `QUEUED`, `PROCESSING`, `AGGREGATING`, `GENERATING`, `PREVIEW_READY`, `PUBLISHING`, `PUBLISHED`, `FAILED` (allowed transitions: section 7a) |
+| `website_id` | Nullable UUID supplied by the Website Service once the website exists |
 | `created_at` | Job creation timestamp |
 | `updated_at` | Last status update timestamp |
 | _failure columns_ | `failed_stage`, `error_code`, `error_message`, `failed_at`, `status_changed_at`, `warnings` (see Failure-handling columns below) |

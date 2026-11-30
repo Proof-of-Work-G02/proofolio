@@ -32,7 +32,11 @@ jobs:
               - 'Makefile'
               - '.env.example'
               - 'services/*/alembic.ini'
-              - 'services/*/alembic/**'
+              - 'services/*/migrations/**'
+              - 'services/*/pyproject.toml'
+              - 'services/*/src/**/db_models.py'
+              - 'services/_shared/python/proofolio_db/**'
+              - 'services/_shared/python/pyproject.toml'
               - '.github/workflows/compose-smoke.yml'
   smoke:
     name: compose-smoke (run)
@@ -42,7 +46,12 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - run: make up smoke
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install migrations and backend services
+        run: python -m pip install ./services/_shared/python ./services/core-backend ./services/website-service
+      - run: make PYTHON=python up smoke
       - name: Container logs
         if: failure()
         run: |

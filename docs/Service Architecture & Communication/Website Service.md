@@ -228,9 +228,10 @@ Stores website configuration, generated draft, subdomain information and publish
 | `user_id` | Website owner |
 | `profile_id` | Associated unified profile |
 | `template_id` | Selected website template |
+| `template_version` | Version used to generate the draft, nullable until set |
 | `slug` | Globally unique subdomain identifier |
 | `status` | `GENERATING`, `GENERATION_FAILED`, `PREVIEW_READY`, `PUBLISHING`, `PUBLISH_FAILED`, `PUBLISHED`, `UNPUBLISHED` |
-| `draft_content` | Generated website `content` (JSONB), the `content` part of the `WebsiteDraft` schema (Shared Data Contracts §9) |
+| `draft_content` | Generated website `content` (JSONB), the `content` part of the `WebsiteDraft` schema (Shared Data Contracts §9). Nullable until generated. |
 | `s3_path` | Location of published static files |
 | `published_url` | Public website URL |
 | `created_at` | Creation timestamp |
@@ -239,7 +240,7 @@ Stores website configuration, generated draft, subdomain information and publish
 | `error_code` | Last failure code |
 | `error_message` | User-safe failure message |
 
-The table columns (`id`, `profile_id`, `template_id`, `status`) are the single source of truth. `draft_content` does not repeat them and stores only the draft `content`. The preview API response adds them from the columns.
+The table columns (`id`, `profile_id`, `template_id`, `template_version`, `status`) are the single source of truth. `draft_content` does not repeat them and stores only the draft `content`. The preview API response adds the required metadata and schema version according to the shared contract.
 
 **Slug Constraints:**
 

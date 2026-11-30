@@ -6,6 +6,7 @@ ENV PYTHONUNBUFFERED=1 \
 
 COPY services/_shared/python/pyproject.toml ./shared/pyproject.toml
 COPY services/_shared/python/proofolio_contracts/ ./shared/proofolio_contracts/
+COPY services/_shared/python/proofolio_db/ ./shared/proofolio_db/
 COPY services/core-backend/pyproject.toml ./core/pyproject.toml
 COPY services/core-backend/src/ ./core/src/
 RUN pip install --no-cache-dir ./shared ./core
