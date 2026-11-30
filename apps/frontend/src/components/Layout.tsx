@@ -1,14 +1,10 @@
 import { Link, Outlet } from "react-router";
+import { PageLayout } from "./PageLayout.tsx";
 
 export function Layout() {
   return (
-    <>
-      <header>
-        <Link to="/">Proofolio</Link>
-      </header>
-      <main>
-        <Outlet />
-      </main>
-    </>
+    <PageLayout logo={<Link to="/">Proofolio</Link>}>
+      <Outlet />
+    </PageLayout>
   );
 }
