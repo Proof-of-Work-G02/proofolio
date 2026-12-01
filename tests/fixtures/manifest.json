@@ -1,0 +1,282 @@
+{
+  "schemaVersion": 1,
+  "cv": [
+    {
+      "id": "cv-01-alex-popescu",
+      "input": "cv/cv-01-alex-popescu.pdf",
+      "format": "pdf",
+      "language": "en",
+      "traits": [
+        "pdf",
+        "single-column",
+        "english",
+        "student"
+      ],
+      "outcome": "SUCCESS",
+      "note": "Same person and data as the contract examples (contracts/examples/cv-result.json).",
+      "expected": "expected/cv/cv-01-alex-popescu.json"
+    },
+    {
+      "id": "cv-02-maria-ionescu",
+      "input": "cv/cv-02-maria-ionescu.docx",
+      "format": "docx",
+      "language": "en",
+      "traits": [
+        "docx",
+        "single-column",
+        "english",
+        "long",
+        "current-job",
+        "certifications"
+      ],
+      "outcome": "SUCCESS",
+      "note": "Three jobs, one current (no end date, isCurrent true), two degrees.",
+      "expected": "expected/cv/cv-02-maria-ionescu.json"
+    },
+    {
+      "id": "cv-03-daniel-whitfield",
+      "input": "cv/cv-03-daniel-whitfield.pdf",
+      "format": "pdf",
+      "language": "en",
+      "traits": [
+        "pdf",
+        "two-column",
+        "english",
+        "sidebar"
+      ],
+      "outcome": "SUCCESS",
+      "note": "Contact, skills and languages sit in a left sidebar; the rest in the main column.",
+      "expected": "expected/cv/cv-03-daniel-whitfield.json"
+    },
+    {
+      "id": "cv-04-ioana-marinescu",
+      "input": "cv/cv-04-ioana-marinescu.pdf",
+      "format": "pdf",
+      "language": "ro",
+      "traits": [
+        "pdf",
+        "single-column",
+        "non-english",
+        "romanian",
+        "diacritics"
+      ],
+      "outcome": "SUCCESS",
+      "note": "Romanian text with diacritics. Expected values keep the CV's own language.",
+      "expected": "expected/cv/cv-04-ioana-marinescu.json"
+    },
+    {
+      "id": "cv-05-luca-bianchi",
+      "input": "cv/cv-05-luca-bianchi.pdf",
+      "format": "pdf",
+      "language": "en",
+      "traits": [
+        "pdf",
+        "very-short",
+        "english",
+        "sparse"
+      ],
+      "outcome": "SUCCESS",
+      "note": "A few lines only. Unknown fields must be omitted, not invented (Shared Data Contracts §4.8).",
+      "expected": "expected/cv/cv-05-luca-bianchi.json"
+    },
+    {
+      "id": "cv-06-priya-raman",
+      "input": "cv/cv-06-priya-raman.docx",
+      "format": "docx",
+      "language": "en",
+      "traits": [
+        "docx",
+        "table-layout",
+        "english",
+        "awards",
+        "volunteering",
+        "project-url"
+      ],
+      "outcome": "SUCCESS",
+      "note": "Header table with contact details, awards and volunteering sections.",
+      "expected": "expected/cv/cv-06-priya-raman.json"
+    },
+    {
+      "id": "cv-07-sofia-lindqvist-scanned",
+      "input": "cv/cv-07-sofia-lindqvist-scanned.pdf",
+      "format": "pdf",
+      "language": "en",
+      "traits": [
+        "pdf",
+        "scanned",
+        "image-only",
+        "no-text-layer"
+      ],
+      "outcome": "FAILED",
+      "note": "Pages are pictures with no text layer. The docs say a CV 'scanned without text' is SOURCE_UNREADABLE; the profile is kept as expectedIfReadable in case OCR is added.",
+      "failure": {
+        "stage": "CV_EXTRACTION",
+        "sourceType": "CV",
+        "errorCode": "SOURCE_UNREADABLE",
+        "retryable": false
+      },
+      "expectedIfReadable": "expected/cv/cv-07-sofia-lindqvist-scanned.if-readable.json"
+    },
+    {
+      "id": "cv-08-kenji-arai-encrypted",
+      "input": "cv/cv-08-kenji-arai-encrypted.pdf",
+      "format": "pdf",
+      "language": "en",
+      "traits": [
+        "pdf",
+        "encrypted",
+        "password-protected"
+      ],
+      "outcome": "FAILED",
+      "note": "Needs a password (it is 'fixture-password', never supplied by the service).",
+      "failure": {
+        "stage": "CV_EXTRACTION",
+        "sourceType": "CV",
+        "errorCode": "SOURCE_UNREADABLE",
+        "retryable": false
+      },
+      "password": "fixture-password"
+    }
+  ],
+  "linkedin": [
+    {
+      "id": "linkedin-01-alex-popescu-full",
+      "input": "linkedin/linkedin-01-alex-popescu-full.pdf",
+      "format": "pdf",
+      "traits": [
+        "linkedin",
+        "full",
+        "sidebar",
+        "all-sections"
+      ],
+      "outcome": "SUCCESS",
+      "note": "Every section LinkedIn's PDF export has: contact, top skills, languages, certifications, about, experience, education, volunteering, honors.",
+      "expected": "expected/linkedin/linkedin-01-alex-popescu-full.json"
+    },
+    {
+      "id": "linkedin-02-marcus-oyelaran-minimal",
+      "input": "linkedin/linkedin-02-marcus-oyelaran-minimal.pdf",
+      "format": "pdf",
+      "traits": [
+        "linkedin",
+        "minimal",
+        "no-summary",
+        "no-education"
+      ],
+      "outcome": "SUCCESS",
+      "note": "Name, headline, location and one job. Nothing else may be invented.",
+      "expected": "expected/linkedin/linkedin-02-marcus-oyelaran-minimal.json"
+    },
+    {
+      "id": "linkedin-03-not-a-linkedin-pdf",
+      "input": "linkedin/linkedin-03-not-a-linkedin-pdf.pdf",
+      "format": "pdf",
+      "traits": [
+        "not-linkedin",
+        "has-text"
+      ],
+      "outcome": "FAILED",
+      "note": "A cafe menu. It has readable text but is not a profile; the docs do not name a dedicated code, so SOURCE_UNREADABLE is used.",
+      "failure": {
+        "stage": "LINKEDIN_EXTRACTION",
+        "sourceType": "LINKEDIN",
+        "errorCode": "SOURCE_UNREADABLE",
+        "retryable": false
+      }
+    }
+  ],
+  "github": [
+    {
+      "id": "github-01-alex-popescu-dev",
+      "githubUsername": "alex-popescu-dev",
+      "outcome": "SUCCESS",
+      "recordings": "github/recordings.json",
+      "expected": "expected/github/github-01-alex-popescu-dev.json",
+      "traits": [
+        "2-repos"
+      ]
+    },
+    {
+      "id": "github-02-maria-ionescu-example",
+      "githubUsername": "maria-ionescu-example",
+      "outcome": "SUCCESS",
+      "recordings": "github/recordings.json",
+      "expected": "expected/github/github-02-maria-ionescu-example.json",
+      "traits": [
+        "2-repos"
+      ]
+    },
+    {
+      "id": "github-03-luca-bianchi-example",
+      "githubUsername": "luca-bianchi-example",
+      "outcome": "SUCCESS",
+      "recordings": "github/recordings.json",
+      "expected": "expected/github/github-03-luca-bianchi-example.json",
+      "traits": [
+        "1-repos",
+        "no-readme",
+        "no-description",
+        "sparse"
+      ]
+    },
+    {
+      "id": "github-04-not-found",
+      "githubUsername": "no-such-user-example",
+      "outcome": "FAILED",
+      "recordings": "github/recordings.json",
+      "traits": [
+        "http-404"
+      ],
+      "failure": {
+        "stage": "GITHUB_ANALYSIS",
+        "sourceType": "GITHUB",
+        "errorCode": "SOURCE_NOT_FOUND",
+        "retryable": false
+      }
+    },
+    {
+      "id": "github-05-rate-limited",
+      "githubUsername": "rate-limited-example",
+      "outcome": "FAILED",
+      "recordings": "github/recordings.json",
+      "traits": [
+        "http-403",
+        "primary-rate-limit",
+        "x-ratelimit-remaining-0"
+      ],
+      "failure": {
+        "stage": "GITHUB_ANALYSIS",
+        "sourceType": "GITHUB",
+        "errorCode": "EXTERNAL_RATE_LIMITED",
+        "retryable": true
+      },
+      "note": "Failure applies once the service has retried and waited up to 60 s (GitHub Analysis Service, section 7a)."
+    },
+    {
+      "id": "github-06-secondary-rate-limit",
+      "githubUsername": "rate-limited-example-secondary",
+      "outcome": "FAILED",
+      "recordings": "github/recordings.json",
+      "traits": [
+        "http-403",
+        "secondary-rate-limit",
+        "retry-after"
+      ],
+      "failure": {
+        "stage": "GITHUB_ANALYSIS",
+        "sourceType": "GITHUB",
+        "errorCode": "EXTERNAL_RATE_LIMITED",
+        "retryable": true
+      }
+    }
+  ],
+  "profiles": {
+    "unifiedProfile": "profiles/unified-profile.json",
+    "websiteDraft": "profiles/website-draft.json",
+    "builtFrom": [
+      "expected/cv/cv-01-alex-popescu.json",
+      "expected/linkedin/linkedin-01-alex-popescu-full.json",
+      "expected/github/github-01-alex-popescu-dev.json"
+    ]
+  }
+}

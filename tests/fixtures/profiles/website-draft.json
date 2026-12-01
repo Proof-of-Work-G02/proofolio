@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "websiteId": "website-fixture-01",
+  "profileId": "profile-fixture-01",
+  "templateId": "classic",
+  "templateVersion": "1.0.0",
+  "status": "PREVIEW_READY",
+  "content": {
+    "sections": [
+      {
+        "id": "hero",
+        "type": "HERO",
+        "data": {
+          "title": "Alex Popescu",
+          "subtitle": "Software Engineering Student",
+          "links": [
+            {
+              "label": "LinkedIn",
+              "url": "https://www.linkedin.com/in/alex-popescu-example"
+            },
+            {
+              "label": "GitHub",
+              "url": "https://github.com/alex-popescu-dev"
+            }
+          ]
+        }
+      },
+      {
+        "id": "about",
+        "type": "ABOUT",
+        "data": {
+          "text": "Computer Science student with hands-on backend experience in Java, now exploring AI systems.",
+          "location": "Cluj-Napoca, Romania"
+        }
+      },
+      {
+        "id": "experience",
+        "type": "EXPERIENCE",
+        "data": {
+          "items": [
+            {
+              "company": "Example Company",
+              "position": "Software Developer Intern",
+              "description": "Developed backend APIs in Java for an internal reporting tool.",
+              "startDate": "2026-07",
+              "endDate": "2026-09",
+              "isCurrent": false
+            }
+          ]
+        }
+      },
+      {
+        "id": "projects",
+        "type": "PROJECTS",
+        "data": {
+          "items": [
+            {
+              "name": "portfolio-api",
+              "url": "https://github.com/alex-popescu-dev/portfolio-api",
+              "description": "Backend API for a portfolio application.",
+              "technologies": [
+                "Java",
+                "Maven",
+                "Docker"
+              ]
+            },
+            {
+              "name": "notes-cli",
+              "url": "https://github.com/alex-popescu-dev/notes-cli",
+              "description": "Small command line notes tool.",
+              "technologies": [
+                "Python",
+                "Click",
+                "Rich"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "skills",
+        "type": "SKILLS",
+        "data": {
+          "items": [
+            "Java",
+            "Python",
+            "PostgreSQL",
+            "Spring Boot",
+            "Docker"
+          ],
+          "groups": [
+            {
+              "label": "Languages",
+              "items": [
+                "Java",
+                "Python"
+              ]
+            },
+            {
+              "label": "Tools",
+              "items": [
+                "PostgreSQL",
+                "Spring Boot",
+                "Docker"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "education",
+        "type": "EDUCATION",
+        "data": {
+          "items": [
+            {
+              "institution": "Example University",
+              "degree": "Bachelor's Degree",
+              "fieldOfStudy": "Computer Science",
+              "startDate": "2024",
+              "endDate": "2027"
+            }
+          ]
+        }
+      },
+      {
+        "id": "contact",
+        "type": "CONTACT",
+        "data": {
+          "email": "alex@example.com",
+          "links": [
+            {
+              "label": "LinkedIn",
+              "url": "https://www.linkedin.com/in/alex-popescu-example"
+            },
+            {
+              "label": "GitHub",
+              "url": "https://github.com/alex-popescu-dev"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

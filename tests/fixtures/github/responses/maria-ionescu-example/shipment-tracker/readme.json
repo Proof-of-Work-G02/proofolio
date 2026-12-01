@@ -1,0 +1,13 @@
+{
+  "name": "README.md",
+  "path": "README.md",
+  "sha": "901b5015874533e9b3d22780f3771f550ac0173c",
+  "size": 201,
+  "url": "https://api.github.com/repos/maria-ionescu-example/shipment-tracker/contents/README.md",
+  "html_url": "https://github.com/maria-ionescu-example/shipment-tracker/blob/main/README.md",
+  "git_url": "https://api.github.com/repos/maria-ionescu-example/shipment-tracker/git/blobs/b7eb9421fda7a138b3162edaf3cdc68a220feebd",
+  "download_url": "https://raw.githubusercontent.com/maria-ionescu-example/shipment-tracker/main/README.md",
+  "type": "file",
+  "content": "IyBzaGlwbWVudC10cmFja2VyCgpSRVNUIEFQSSB0aGF0IHRyYWNrcyBwYXJjZWxzIGFjcm9zcyBjYXJyaWVycy4KCiMjIEZlYXR1cmVzCgotIENhcnJpZXIgd2ViaG9va3MKLSBQYXJjZWwgdGltZWxpbmUKLSBFbWFpbCBub3RpZmljYXRpb25zCgojIyBTdGFjawoKQnVpbHQgd2l0aCBGYXN0QVBJIGFuZCBQb3N0Z3JlU1FMLiBSdW5zIGluIERvY2tlci4K",
+  "encoding": "base64"
+}

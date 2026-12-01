@@ -1,0 +1,13 @@
+{
+  "name": "README.md",
+  "path": "README.md",
+  "sha": "95e49a749fd8d23136f9764b0df32f15c3bf43eb",
+  "size": 200,
+  "url": "https://api.github.com/repos/alex-popescu-dev/portfolio-api/contents/README.md",
+  "html_url": "https://github.com/alex-popescu-dev/portfolio-api/blob/main/README.md",
+  "git_url": "https://api.github.com/repos/alex-popescu-dev/portfolio-api/git/blobs/b7eb9421fda7a138b3162edaf3cdc68a220feebd",
+  "download_url": "https://raw.githubusercontent.com/alex-popescu-dev/portfolio-api/main/README.md",
+  "type": "file",
+  "content": "IyBwb3J0Zm9saW8tYXBpCgpBIEphdmEgYmFja2VuZCBwcm9qZWN0IGZvciBtYW5hZ2luZyBwb3J0Zm9saW8gaW5mb3JtYXRpb24uCgojIyBGZWF0dXJlcwoKLSBVc2VyIGF1dGhlbnRpY2F0aW9uCi0gUG9ydGZvbGlvIG1hbmFnZW1lbnQKCiMjIFJ1bm5pbmcgd2l0aCBEb2NrZXIKCmBgYApkb2NrZXIgYnVpbGQgLXQgcG9ydGZvbGlvLWFwaSAuCmBgYAo=",
+  "encoding": "base64"
+}

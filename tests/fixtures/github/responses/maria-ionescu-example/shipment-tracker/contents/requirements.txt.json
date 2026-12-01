@@ -1,0 +1,13 @@
+{
+  "name": "requirements.txt",
+  "path": "requirements.txt",
+  "sha": "77450d27cc23a1450f2b83bfd098ab36e83c46ef",
+  "size": 59,
+  "url": "https://api.github.com/repos/maria-ionescu-example/shipment-tracker/contents/requirements.txt",
+  "html_url": "https://github.com/maria-ionescu-example/shipment-tracker/blob/main/requirements.txt",
+  "git_url": "https://api.github.com/repos/maria-ionescu-example/shipment-tracker/git/blobs/0bf1f67deb35074adc441b010b15816b6095b5bc",
+  "download_url": "https://raw.githubusercontent.com/maria-ionescu-example/shipment-tracker/main/requirements.txt",
+  "type": "file",
+  "content": "ZmFzdGFwaT09MC4xMTUuMApzcWxhbGNoZW15PT0yLjAuMzUKcHN5Y29wZ1tiaW5hcnldPT0zLjIuMwo=",
+  "encoding": "base64"
+}

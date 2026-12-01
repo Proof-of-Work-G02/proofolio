@@ -1,0 +1,13 @@
+{
+  "name": "README.md",
+  "path": "README.md",
+  "sha": "1ad53ec3cbe5499b7d6b8af82384cf9d7fe176a9",
+  "size": 74,
+  "url": "https://api.github.com/repos/alex-popescu-dev/notes-cli/contents/README.md",
+  "html_url": "https://github.com/alex-popescu-dev/notes-cli/blob/main/README.md",
+  "git_url": "https://api.github.com/repos/alex-popescu-dev/notes-cli/git/blobs/b7eb9421fda7a138b3162edaf3cdc68a220feebd",
+  "download_url": "https://raw.githubusercontent.com/alex-popescu-dev/notes-cli/main/README.md",
+  "type": "file",
+  "content": "IyBub3Rlcy1jbGkKCkEgc21hbGwgY29tbWFuZCBsaW5lIHRvb2wgdG8ga2VlcCBub3RlcyBpbiBwbGFpbiB0ZXh0IGZpbGVzLgo=",
+  "encoding": "base64"
+}

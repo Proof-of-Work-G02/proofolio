@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "jobId": "job-cv-06",
+  "taskId": "task-cv-06",
+  "sourceType": "CV",
+  "profile": {
+    "fullName": "Priya Raman",
+    "headline": "Machine Learning Engineer",
+    "location": "Cluj-Napoca, Romania",
+    "email": "priya.raman@example.org",
+    "phone": "+40 700 000 044",
+    "links": [
+      "https://github.com/priya-raman-example"
+    ],
+    "summary": "ML engineer focused on practical NLP systems and their evaluation.",
+    "workExperience": [
+      {
+        "company": "Lumen Labs Demo",
+        "position": "Machine Learning Engineer",
+        "description": "Trains and evaluates text classifiers for support tickets.",
+        "startDate": "2023-02",
+        "isCurrent": true
+      },
+      {
+        "company": "Example Research Institute",
+        "position": "Research Assistant",
+        "description": "Annotated datasets and ran baseline experiments.",
+        "startDate": "2021-10",
+        "endDate": "2023-01",
+        "isCurrent": false
+      }
+    ],
+    "education": [
+      {
+        "institution": "Example Technical University",
+        "degree": "Master's Degree",
+        "fieldOfStudy": "Artificial Intelligence",
+        "startDate": "2019",
+        "endDate": "2021"
+      }
+    ],
+    "skills": [
+      "Python",
+      "PyTorch",
+      "scikit-learn",
+      "SQL"
+    ],
+    "projects": [
+      {
+        "name": "ticket-classifier",
+        "description": "Open-source toolkit for training ticket routing models.",
+        "url": "https://github.com/priya-raman-example/ticket-classifier",
+        "technologies": [
+          "Python",
+          "PyTorch"
+        ]
+      }
+    ],
+    "awards": [
+      {
+        "name": "Best Student Paper (Demo Workshop)",
+        "issuer": "Example NLP Workshop",
+        "date": "2021"
+      }
+    ],
+    "volunteering": [
+      {
+        "organization": "Code Club Cluj Demo",
+        "role": "Mentor",
+        "description": "Taught Python basics to high-school students.",
+        "startDate": "2022-02"
+      }
+    ],
+    "languages": [
+      {
+        "name": "English",
+        "proficiency": "C2"
+      },
+      {
+        "name": "Tamil",
+        "proficiency": "Native"
+      }
+    ]
+  }
+}

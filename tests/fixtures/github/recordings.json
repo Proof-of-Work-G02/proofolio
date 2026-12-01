@@ -1,0 +1,594 @@
+{
+  "description": "Recorded GitHub REST API responses (synthetic users). Replay by matching method, path and query.",
+  "baseUrl": "https://api.github.com",
+  "recordedAt": "2026-12-01T09:00:00Z",
+  "recordings": [
+    {
+      "id": "alex-popescu-dev:user",
+      "request": {
+        "method": "GET",
+        "path": "/users/alex-popescu-dev",
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-api-version-selected": "2022-11-28",
+          "x-ratelimit-limit": "5000",
+          "x-ratelimit-remaining": "4990",
+          "x-ratelimit-reset": "1796119200",
+          "x-ratelimit-resource": "core"
+        },
+        "bodyFile": "github/responses/alex-popescu-dev/user.json"
+      }
+    },
+    {
+      "id": "alex-popescu-dev:repos",
+      "request": {
+        "method": "GET",
+        "path": "/users/alex-popescu-dev/repos",
+        "query": {
+          "type": "owner",
+          "sort": "updated",
+          "per_page": "100",
+          "page": "1"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-api-version-selected": "2022-11-28",
+          "x-ratelimit-limit": "5000",
+          "x-ratelimit-remaining": "4990",
+          "x-ratelimit-reset": "1796119200",
+          "x-ratelimit-resource": "core"
+        },
+        "bodyFile": "github/responses/alex-popescu-dev/repos.json"
+      }
+    },
+    {
+      "id": "alex-popescu-dev/portfolio-api:languages",
+      "request": {
+        "method": "GET",
+        "path": "/repos/alex-popescu-dev/portfolio-api/languages",
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-api-version-selected": "2022-11-28",
+          "x-ratelimit-limit": "5000",
+          "x-ratelimit-remaining": "4990",
+          "x-ratelimit-reset": "1796119200",
+          "x-ratelimit-resource": "core"
+        },
+        "bodyFile": "github/responses/alex-popescu-dev/portfolio-api/languages.json"
+      }
+    },
+    {
+      "id": "alex-popescu-dev/portfolio-api:readme",
+      "request": {
+        "method": "GET",
+        "path": "/repos/alex-popescu-dev/portfolio-api/readme",
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-api-version-selected": "2022-11-28",
+          "x-ratelimit-limit": "5000",
+          "x-ratelimit-remaining": "4990",
+          "x-ratelimit-reset": "1796119200",
+          "x-ratelimit-resource": "core"
+        },
+        "bodyFile": "github/responses/alex-popescu-dev/portfolio-api/readme.json"
+      }
+    },
+    {
+      "id": "alex-popescu-dev/portfolio-api:tree",
+      "request": {
+        "method": "GET",
+        "path": "/repos/alex-popescu-dev/portfolio-api/git/trees/HEAD",
+        "query": {
+          "recursive": "1"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-api-version-selected": "2022-11-28",
+          "x-ratelimit-limit": "5000",
+          "x-ratelimit-remaining": "4990",
+          "x-ratelimit-reset": "1796119200",
+          "x-ratelimit-resource": "core"
+        },
+        "bodyFile": "github/responses/alex-popescu-dev/portfolio-api/tree.json"
+      }
+    },
+    {
+      "id": "alex-popescu-dev/portfolio-api:file:pom.xml",
+      "request": {
+        "method": "GET",
+        "path": "/repos/alex-popescu-dev/portfolio-api/contents/pom.xml",
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-api-version-selected": "2022-11-28",
+          "x-ratelimit-limit": "5000",
+          "x-ratelimit-remaining": "4990",
+          "x-ratelimit-reset": "1796119200",
+          "x-ratelimit-resource": "core"
+        },
+        "bodyFile": "github/responses/alex-popescu-dev/portfolio-api/contents/pom.xml.json"
+      }
+    },
+    {
+      "id": "alex-popescu-dev/notes-cli:languages",
+      "request": {
+        "method": "GET",
+        "path": "/repos/alex-popescu-dev/notes-cli/languages",
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-api-version-selected": "2022-11-28",
+          "x-ratelimit-limit": "5000",
+          "x-ratelimit-remaining": "4990",
+          "x-ratelimit-reset": "1796119200",
+          "x-ratelimit-resource": "core"
+        },
+        "bodyFile": "github/responses/alex-popescu-dev/notes-cli/languages.json"
+      }
+    },
+    {
+      "id": "alex-popescu-dev/notes-cli:readme",
+      "request": {
+        "method": "GET",
+        "path": "/repos/alex-popescu-dev/notes-cli/readme",
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-api-version-selected": "2022-11-28",
+          "x-ratelimit-limit": "5000",
+          "x-ratelimit-remaining": "4990",
+          "x-ratelimit-reset": "1796119200",
+          "x-ratelimit-resource": "core"
+        },
+        "bodyFile": "github/responses/alex-popescu-dev/notes-cli/readme.json"
+      }
+    },
+    {
+      "id": "alex-popescu-dev/notes-cli:tree",
+      "request": {
+        "method": "GET",
+        "path": "/repos/alex-popescu-dev/notes-cli/git/trees/HEAD",
+        "query": {
+          "recursive": "1"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-api-version-selected": "2022-11-28",
+          "x-ratelimit-limit": "5000",
+          "x-ratelimit-remaining": "4990",
+          "x-ratelimit-reset": "1796119200",
+          "x-ratelimit-resource": "core"
+        },
+        "bodyFile": "github/responses/alex-popescu-dev/notes-cli/tree.json"
+      }
+    },
+    {
+      "id": "alex-popescu-dev/notes-cli:file:requirements.txt",
+      "request": {
+        "method": "GET",
+        "path": "/repos/alex-popescu-dev/notes-cli/contents/requirements.txt",
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-api-version-selected": "2022-11-28",
+          "x-ratelimit-limit": "5000",
+          "x-ratelimit-remaining": "4990",
+          "x-ratelimit-reset": "1796119200",
+          "x-ratelimit-resource": "core"
+        },
+        "bodyFile": "github/responses/alex-popescu-dev/notes-cli/contents/requirements.txt.json"
+      }
+    },
+    {
+      "id": "maria-ionescu-example:user",
+      "request": {
+        "method": "GET",
+        "path": "/users/maria-ionescu-example",
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-api-version-selected": "2022-11-28",
+          "x-ratelimit-limit": "5000",
+          "x-ratelimit-remaining": "4990",
+          "x-ratelimit-reset": "1796119200",
+          "x-ratelimit-resource": "core"
+        },
+        "bodyFile": "github/responses/maria-ionescu-example/user.json"
+      }
+    },
+    {
+      "id": "maria-ionescu-example:repos",
+      "request": {
+        "method": "GET",
+        "path": "/users/maria-ionescu-example/repos",
+        "query": {
+          "type": "owner",
+          "sort": "updated",
+          "per_page": "100",
+          "page": "1"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-api-version-selected": "2022-11-28",
+          "x-ratelimit-limit": "5000",
+          "x-ratelimit-remaining": "4990",
+          "x-ratelimit-reset": "1796119200",
+          "x-ratelimit-resource": "core"
+        },
+        "bodyFile": "github/responses/maria-ionescu-example/repos.json"
+      }
+    },
+    {
+      "id": "maria-ionescu-example/shipment-tracker:languages",
+      "request": {
+        "method": "GET",
+        "path": "/repos/maria-ionescu-example/shipment-tracker/languages",
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-api-version-selected": "2022-11-28",
+          "x-ratelimit-limit": "5000",
+          "x-ratelimit-remaining": "4990",
+          "x-ratelimit-reset": "1796119200",
+          "x-ratelimit-resource": "core"
+        },
+        "bodyFile": "github/responses/maria-ionescu-example/shipment-tracker/languages.json"
+      }
+    },
+    {
+      "id": "maria-ionescu-example/shipment-tracker:readme",
+      "request": {
+        "method": "GET",
+        "path": "/repos/maria-ionescu-example/shipment-tracker/readme",
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-api-version-selected": "2022-11-28",
+          "x-ratelimit-limit": "5000",
+          "x-ratelimit-remaining": "4990",
+          "x-ratelimit-reset": "1796119200",
+          "x-ratelimit-resource": "core"
+        },
+        "bodyFile": "github/responses/maria-ionescu-example/shipment-tracker/readme.json"
+      }
+    },
+    {
+      "id": "maria-ionescu-example/shipment-tracker:tree",
+      "request": {
+        "method": "GET",
+        "path": "/repos/maria-ionescu-example/shipment-tracker/git/trees/HEAD",
+        "query": {
+          "recursive": "1"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-api-version-selected": "2022-11-28",
+          "x-ratelimit-limit": "5000",
+          "x-ratelimit-remaining": "4990",
+          "x-ratelimit-reset": "1796119200",
+          "x-ratelimit-resource": "core"
+        },
+        "bodyFile": "github/responses/maria-ionescu-example/shipment-tracker/tree.json"
+      }
+    },
+    {
+      "id": "maria-ionescu-example/shipment-tracker:file:requirements.txt",
+      "request": {
+        "method": "GET",
+        "path": "/repos/maria-ionescu-example/shipment-tracker/contents/requirements.txt",
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-api-version-selected": "2022-11-28",
+          "x-ratelimit-limit": "5000",
+          "x-ratelimit-remaining": "4990",
+          "x-ratelimit-reset": "1796119200",
+          "x-ratelimit-resource": "core"
+        },
+        "bodyFile": "github/responses/maria-ionescu-example/shipment-tracker/contents/requirements.txt.json"
+      }
+    },
+    {
+      "id": "maria-ionescu-example/dashboard-ui:languages",
+      "request": {
+        "method": "GET",
+        "path": "/repos/maria-ionescu-example/dashboard-ui/languages",
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-api-version-selected": "2022-11-28",
+          "x-ratelimit-limit": "5000",
+          "x-ratelimit-remaining": "4990",
+          "x-ratelimit-reset": "1796119200",
+          "x-ratelimit-resource": "core"
+        },
+        "bodyFile": "github/responses/maria-ionescu-example/dashboard-ui/languages.json"
+      }
+    },
+    {
+      "id": "maria-ionescu-example/dashboard-ui:readme",
+      "request": {
+        "method": "GET",
+        "path": "/repos/maria-ionescu-example/dashboard-ui/readme",
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-api-version-selected": "2022-11-28",
+          "x-ratelimit-limit": "5000",
+          "x-ratelimit-remaining": "4990",
+          "x-ratelimit-reset": "1796119200",
+          "x-ratelimit-resource": "core"
+        },
+        "bodyFile": "github/responses/maria-ionescu-example/dashboard-ui/readme.json"
+      }
+    },
+    {
+      "id": "maria-ionescu-example/dashboard-ui:tree",
+      "request": {
+        "method": "GET",
+        "path": "/repos/maria-ionescu-example/dashboard-ui/git/trees/HEAD",
+        "query": {
+          "recursive": "1"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-api-version-selected": "2022-11-28",
+          "x-ratelimit-limit": "5000",
+          "x-ratelimit-remaining": "4990",
+          "x-ratelimit-reset": "1796119200",
+          "x-ratelimit-resource": "core"
+        },
+        "bodyFile": "github/responses/maria-ionescu-example/dashboard-ui/tree.json"
+      }
+    },
+    {
+      "id": "maria-ionescu-example/dashboard-ui:file:package.json",
+      "request": {
+        "method": "GET",
+        "path": "/repos/maria-ionescu-example/dashboard-ui/contents/package.json",
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-api-version-selected": "2022-11-28",
+          "x-ratelimit-limit": "5000",
+          "x-ratelimit-remaining": "4990",
+          "x-ratelimit-reset": "1796119200",
+          "x-ratelimit-resource": "core"
+        },
+        "bodyFile": "github/responses/maria-ionescu-example/dashboard-ui/contents/package.json.json"
+      }
+    },
+    {
+      "id": "luca-bianchi-example:user",
+      "request": {
+        "method": "GET",
+        "path": "/users/luca-bianchi-example",
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-api-version-selected": "2022-11-28",
+          "x-ratelimit-limit": "5000",
+          "x-ratelimit-remaining": "4990",
+          "x-ratelimit-reset": "1796119200",
+          "x-ratelimit-resource": "core"
+        },
+        "bodyFile": "github/responses/luca-bianchi-example/user.json"
+      }
+    },
+    {
+      "id": "luca-bianchi-example:repos",
+      "request": {
+        "method": "GET",
+        "path": "/users/luca-bianchi-example/repos",
+        "query": {
+          "type": "owner",
+          "sort": "updated",
+          "per_page": "100",
+          "page": "1"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-api-version-selected": "2022-11-28",
+          "x-ratelimit-limit": "5000",
+          "x-ratelimit-remaining": "4990",
+          "x-ratelimit-reset": "1796119200",
+          "x-ratelimit-resource": "core"
+        },
+        "bodyFile": "github/responses/luca-bianchi-example/repos.json"
+      }
+    },
+    {
+      "id": "luca-bianchi-example/hello-site:languages",
+      "request": {
+        "method": "GET",
+        "path": "/repos/luca-bianchi-example/hello-site/languages",
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-api-version-selected": "2022-11-28",
+          "x-ratelimit-limit": "5000",
+          "x-ratelimit-remaining": "4990",
+          "x-ratelimit-reset": "1796119200",
+          "x-ratelimit-resource": "core"
+        },
+        "bodyFile": "github/responses/luca-bianchi-example/hello-site/languages.json"
+      }
+    },
+    {
+      "id": "luca-bianchi-example/hello-site:readme",
+      "request": {
+        "method": "GET",
+        "path": "/repos/luca-bianchi-example/hello-site/readme",
+        "query": {}
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-api-version-selected": "2022-11-28",
+          "x-ratelimit-limit": "5000",
+          "x-ratelimit-remaining": "4990",
+          "x-ratelimit-reset": "1796119200",
+          "x-ratelimit-resource": "core"
+        },
+        "bodyFile": "github/responses/luca-bianchi-example/hello-site/readme.json"
+      }
+    },
+    {
+      "id": "luca-bianchi-example/hello-site:tree",
+      "request": {
+        "method": "GET",
+        "path": "/repos/luca-bianchi-example/hello-site/git/trees/HEAD",
+        "query": {
+          "recursive": "1"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-api-version-selected": "2022-11-28",
+          "x-ratelimit-limit": "5000",
+          "x-ratelimit-remaining": "4990",
+          "x-ratelimit-reset": "1796119200",
+          "x-ratelimit-resource": "core"
+        },
+        "bodyFile": "github/responses/luca-bianchi-example/hello-site/tree.json"
+      }
+    },
+    {
+      "id": "no-such-user-example:user",
+      "request": {
+        "method": "GET",
+        "path": "/users/no-such-user-example",
+        "query": {}
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-api-version-selected": "2022-11-28",
+          "x-ratelimit-limit": "5000",
+          "x-ratelimit-remaining": "4990",
+          "x-ratelimit-reset": "1796119200",
+          "x-ratelimit-resource": "core"
+        },
+        "bodyFile": "github/responses/not-found/user.json"
+      }
+    },
+    {
+      "id": "rate-limited-example:user",
+      "request": {
+        "method": "GET",
+        "path": "/users/rate-limited-example",
+        "query": {}
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-api-version-selected": "2022-11-28",
+          "x-ratelimit-limit": "5000",
+          "x-ratelimit-remaining": "0",
+          "x-ratelimit-reset": "1796119800",
+          "x-ratelimit-resource": "core",
+          "x-ratelimit-used": "5000"
+        },
+        "bodyFile": "github/responses/rate-limited/primary.json"
+      }
+    },
+    {
+      "id": "rate-limited-example-secondary:user",
+      "request": {
+        "method": "GET",
+        "path": "/users/rate-limited-example-secondary",
+        "query": {}
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-api-version-selected": "2022-11-28",
+          "x-ratelimit-limit": "5000",
+          "x-ratelimit-remaining": "4990",
+          "x-ratelimit-reset": "1796119200",
+          "x-ratelimit-resource": "core",
+          "retry-after": "60"
+        },
+        "bodyFile": "github/responses/rate-limited/secondary.json"
+      }
+    }
+  ]
+}

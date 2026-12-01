@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "jobId": "job-github-01",
+  "taskId": "task-github-01",
+  "sourceType": "GITHUB",
+  "githubUsername": "alex-popescu-dev",
+  "repositories": [
+    {
+      "name": "portfolio-api",
+      "url": "https://github.com/alex-popescu-dev/portfolio-api",
+      "description": "Backend API for a portfolio application.",
+      "primaryLanguage": "Java",
+      "technologies": [
+        {
+          "name": "Java",
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "kind": "GITHUB_METADATA",
+              "reference": "primaryLanguage"
+            }
+          ]
+        },
+        {
+          "name": "Maven",
+          "certainty": "INFERRED",
+          "evidence": [
+            {
+              "kind": "FILE_PATH",
+              "path": "pom.xml"
+            }
+          ]
+        },
+        {
+          "name": "Docker",
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "kind": "FILE_PATH",
+              "path": "Dockerfile"
+            },
+            {
+              "kind": "README",
+              "reference": "README.md#running-with-docker"
+            }
+          ]
+        }
+      ],
+      "features": [
+        "User authentication",
+        "Portfolio management"
+      ],
+      "structure": [
+        "src/main/java/",
+        "pom.xml",
+        "Dockerfile",
+        "README.md"
+      ],
+      "projectSummary": "A Java backend project for managing portfolio information."
+    },
+    {
+      "name": "notes-cli",
+      "url": "https://github.com/alex-popescu-dev/notes-cli",
+      "description": "Small command line notes tool.",
+      "primaryLanguage": "Python",
+      "technologies": [
+        {
+          "name": "Python",
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "kind": "GITHUB_METADATA",
+              "reference": "primaryLanguage"
+            }
+          ]
+        },
+        {
+          "name": "Click",
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "kind": "FILE_PATH",
+              "path": "requirements.txt"
+            }
+          ]
+        },
+        {
+          "name": "Rich",
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "kind": "FILE_PATH",
+              "path": "requirements.txt"
+            }
+          ]
+        }
+      ],
+      "structure": [
+        "notes_cli/",
+        "requirements.txt",
+        "README.md"
+      ],
+      "projectSummary": "A small command line tool to keep notes in plain text files."
+    }
+  ]
+}

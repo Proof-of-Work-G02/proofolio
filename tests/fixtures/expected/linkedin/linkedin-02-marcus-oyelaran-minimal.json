@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "jobId": "job-linkedin-02",
+  "taskId": "task-linkedin-02",
+  "sourceType": "LINKEDIN",
+  "profile": {
+    "fullName": "Marcus Oyelaran",
+    "headline": "Freelance Photographer and Web Designer",
+    "location": "Lagos, Nigeria",
+    "workExperience": [
+      {
+        "company": "Self-employed",
+        "position": "Web Designer",
+        "startDate": "2020"
+      }
+    ]
+  }
+}

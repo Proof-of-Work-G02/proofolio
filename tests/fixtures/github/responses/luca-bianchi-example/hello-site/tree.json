@@ -1,0 +1,21 @@
+{
+  "sha": "49fa4254d4bdeecc723df1c5a83f59325fe347ef",
+  "url": "https://api.github.com/repos/luca-bianchi-example/hello-site/git/trees/main",
+  "tree": [
+    {
+      "path": "index.html",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b2062d02d65d2ecc03f5e01a6bdbdbdf204b6d6a",
+      "size": 100
+    },
+    {
+      "path": "style.css",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d278cd0f25cdab2de211f707dde817b2ec989f5d",
+      "size": 100
+    }
+  ],
+  "truncated": false
+}

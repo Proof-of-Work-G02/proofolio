@@ -1,0 +1,47 @@
+{
+  "sha": "de160c07f06ea595e098c637ec368c826a6c3598",
+  "url": "https://api.github.com/repos/alex-popescu-dev/portfolio-api/git/trees/main",
+  "tree": [
+    {
+      "path": "src",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "7db9ca906b0057128e3ceabe14577b4533cfc18e"
+    },
+    {
+      "path": "src/main",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "c39630b8d72ae7ca29150f3724b6607c646b0ba5"
+    },
+    {
+      "path": "src/main/java",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1fa4731ba399ede0ae1e58698a699a019794cfae",
+      "size": 100
+    },
+    {
+      "path": "pom.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0f6d9a8a46e7d379637c878e51d6eb8ee9cc4bd0",
+      "size": 100
+    },
+    {
+      "path": "Dockerfile",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "972d830594602001c31844da973809bd9b93c2b9",
+      "size": 100
+    },
+    {
+      "path": "README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4b0f04ed431383c7ed9be5855cdb2b560109cb97",
+      "size": 100
+    }
+  ],
+  "truncated": false
+}

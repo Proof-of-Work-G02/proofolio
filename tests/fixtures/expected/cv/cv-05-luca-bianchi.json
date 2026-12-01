@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "jobId": "job-cv-05",
+  "taskId": "task-cv-05",
+  "sourceType": "CV",
+  "profile": {
+    "fullName": "Luca Bianchi",
+    "email": "luca.bianchi@example.com",
+    "skills": [
+      "HTML",
+      "CSS",
+      "JavaScript"
+    ],
+    "workExperience": [
+      {
+        "company": "Pixel Studio Demo",
+        "position": "Junior Web Developer"
+      }
+    ]
+  }
+}

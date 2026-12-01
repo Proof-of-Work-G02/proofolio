@@ -33,6 +33,7 @@ jobs:
               - 'services/github-analysis/**'
               - 'services/_shared/**'
               - 'contracts/**'
+              - 'tests/fixtures/**'
               - 'scripts/dev.py'
               - '.github/workflows/ai-ci.yml'
   run:
@@ -50,6 +51,10 @@ jobs:
         run: python -m pip install -e './services/_shared/python[worker,dev]'
       - name: Lint, type-check and unit-test proofolio_worker
         run: python scripts/dev.py worker-test
+      - name: Validate the AI test fixtures
+        run: |
+          python -m pip install -r tests/fixtures/requirements.txt
+          python scripts/dev.py fixtures-validate
       - name: Start the local stack (ElasticMQ, RustFS)
         run: python scripts/dev.py up --skip-migrations
       - name: Integration test against the local stack

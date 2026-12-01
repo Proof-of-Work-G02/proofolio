@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "jobId": "job-cv-07",
+  "taskId": "task-cv-07",
+  "sourceType": "CV",
+  "profile": {
+    "fullName": "Sofia Lindqvist",
+    "headline": "Mobile Developer",
+    "location": "Malmö, Sweden",
+    "email": "sofia.lindqvist@example.net",
+    "phone": "+40 700 000 055",
+    "summary": "Mobile developer building Android apps in Kotlin.",
+    "workExperience": [
+      {
+        "company": "Nordlys Apps Demo",
+        "position": "Android Developer",
+        "description": "Ships a public transport app used in three cities.",
+        "startDate": "2020-03",
+        "isCurrent": true
+      }
+    ],
+    "education": [
+      {
+        "institution": "Example Nordic University",
+        "degree": "Bachelor's Degree",
+        "fieldOfStudy": "Software Engineering",
+        "startDate": "2016",
+        "endDate": "2019"
+      }
+    ],
+    "skills": [
+      "Kotlin",
+      "Android",
+      "Jetpack Compose"
+    ],
+    "languages": [
+      {
+        "name": "Swedish",
+        "proficiency": "Native"
+      },
+      {
+        "name": "English",
+        "proficiency": "C1"
+      }
+    ]
+  }
+}
