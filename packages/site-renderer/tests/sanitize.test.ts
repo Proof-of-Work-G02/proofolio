@@ -58,9 +58,15 @@ describe("sanitizeUrl", () => {
 describe("sanitizeEmail", () => {
   it("validates clean email addresses and rejects angle brackets or control chars", () => {
     expect(sanitizeEmail("alex@example.com")).toBe("alex@example.com");
+    expect(sanitizeEmail("alex@a.b.c")).toBe("alex@a.b.c");
     expect(sanitizeEmail("alex@example.com\nBcc:evil@example.com")).toBeUndefined();
     expect(sanitizeEmail("<alex>@example.com")).toBeUndefined();
     expect(sanitizeEmail("not-an-email")).toBeUndefined();
+    expect(sanitizeEmail("alex@a..b")).toBeUndefined();
+    expect(sanitizeEmail("alex@.com")).toBeUndefined();
+    expect(sanitizeEmail("alex@example.")).toBeUndefined();
+    expect(sanitizeEmail("alex@b@c.com")).toBeUndefined();
+    expect(sanitizeEmail(`!@!.${"!".repeat(500)}`)).toBeUndefined();
   });
 });
 
@@ -70,6 +76,8 @@ describe("sanitizeDomId", () => {
     expect(sanitizeDomId("my-section-2")).toBe("my-section-2");
     expect(sanitizeDomId('hero" onmouseover="alert(1)')).toBe("hero-onmouseover-alert-1");
     expect(sanitizeDomId("!!!", "custom-fallback")).toBe("custom-fallback");
+    expect(sanitizeDomId("-".repeat(500), "fallback-id")).toBe("fallback-id");
+    expect(sanitizeDomId(`${"a".repeat(60)}-${"-".repeat(10)}`)).toBe("a".repeat(60));
   });
 });
 
@@ -94,6 +102,8 @@ describe("escapeHtml / sanitizeInlineCss / sanitizeStylesheetHref", () => {
     );
     expect(sanitizeStylesheetHref("javascript:alert(1)")).toBe("assets/style.css");
     expect(sanitizeStylesheetHref("../secret.css")).toBe("assets/style.css");
+    expect(sanitizeStylesheetHref("assets/../secret.css")).toBe("assets/style.css");
+    expect(sanitizeStylesheetHref("assets//style.css")).toBe("assets/style.css");
     expect(sanitizeStylesheetHref("/etc/passwd")).toBe("assets/style.css");
   });
 });

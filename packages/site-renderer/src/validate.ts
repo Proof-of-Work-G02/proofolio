@@ -1,4 +1,4 @@
-import { sanitizeDomId, sanitizeEmail, sanitizeText, sanitizeUrl } from "./sanitize";
+import { sanitizeDomId, sanitizeEmail, sanitizeText, sanitizeUrl, trimHyphens } from "./sanitize";
 import type {
   AboutSectionData,
   ContactSectionData,
@@ -68,7 +68,7 @@ function allocateUniqueId(baseId: string, usedIds: Set<string>): string {
   let suffix = 2;
   while (true) {
     const suffixText = `-${suffix}`;
-    const candidate = `${baseId.slice(0, 64 - suffixText.length).replace(/-+$/g, "")}${suffixText}`;
+    const candidate = `${trimHyphens(baseId.slice(0, 64 - suffixText.length))}${suffixText}`;
     if (!usedIds.has(candidate)) {
       usedIds.add(candidate);
       return candidate;
