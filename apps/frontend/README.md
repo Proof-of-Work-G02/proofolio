@@ -40,24 +40,27 @@ Only `src/config.ts` reads environment variables. Everywhere else, import `confi
 
 ## Scripts
 
-| Command             | What it does                                                             |
-| ------------------- | ------------------------------------------------------------------------ |
-| `npm run dev`       | Dev server with hot reload                                               |
-| `npm test`          | Vitest + Testing Library, once (`npm run test:watch` to keep it running) |
-| `npm run lint`      | ESLint (with jsx-a11y for accessibility) and a Prettier check            |
-| `npm run format`    | Rewrites files with Prettier                                             |
-| `npm run typecheck` | Strict TypeScript check                                                  |
-| `npm run build`     | Type check, then a production build in `dist/`                           |
-| `npm run preview`   | Serves the `dist/` build locally                                         |
+| Command                   | What it does                                                             |
+| ------------------------- | ------------------------------------------------------------------------ |
+| `npm run dev`             | Dev server with hot reload                                               |
+| `npm test`                | Vitest + Testing Library, once (`npm run test:watch` to keep it running) |
+| `npm run test:storybook`  | Runs every story in Chromium with axe accessibility checks               |
+| `npm run lint`            | ESLint (with jsx-a11y for accessibility) and a Prettier check            |
+| `npm run format`          | Rewrites files with Prettier                                             |
+| `npm run typecheck`       | Strict TypeScript check                                                  |
+| `npm run build`           | Type check, then a production build in `dist/`                           |
+| `npm run storybook`       | Opens the shared component stories at `http://localhost:6006`            |
+| `npm run build-storybook` | Builds Storybook for CI validation                                       |
+| `npm run preview`         | Serves the `dist/` build locally                                         |
 
-CI (`frontend-ci`) runs `npm ci`, `npm run lint`, `npm test` and `npm run build`. Run the same from the repo root with `python scripts/dev.py frontend-test`.
+CI (`frontend-ci`) runs `npm ci`, `npm run lint`, `npm test`, `npm run test:storybook`, `npm run build` and `npm run build-storybook`. `npm run test:storybook` launches the stories in Chromium so axe can check their rendered styles. Run the same frontend checks from the repo root with `python scripts/dev.py frontend-test`.
 
 ## Folders
 
 ```
 src/
   api/          calls to the Core Backend (the typed client comes in FE-22)
-  components/   shared UI that knows nothing about a feature (Layout for now)
+  components/   shared, feature-free UI components and the route layout
   features/     one folder per feature: its components, hooks and state
   pages/        one component per route; pages compose features
   test/         test setup and helpers (renderRoute renders the real route table)

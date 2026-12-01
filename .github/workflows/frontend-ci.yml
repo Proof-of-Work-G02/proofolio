@@ -1,4 +1,4 @@
-# Frontend checks (FE-21): install, lint + Prettier, unit tests, strict type check and build.
+# Frontend checks: lint + Prettier, unit/axe story tests, strict type check and app/Storybook builds.
 #
 # Path-filtered (KAN-9): the real work only runs when the paths below change, but the
 # job named "frontend-ci" always runs and reports, so a required check never waits forever.
@@ -50,8 +50,11 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run lint
       - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:storybook
       # tsc -b (strict type check) then vite build
       - run: npm run build
+      - run: npm run build-storybook
   frontend-ci:
     needs: [changes, run]
     if: always()
