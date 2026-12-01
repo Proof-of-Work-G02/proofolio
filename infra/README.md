@@ -9,7 +9,8 @@ Owner: Backend team.
 
 ## Local stack
 
-Needs Docker Desktop and Python 3.10+. No AWS account, no API keys.
+Needs Docker Desktop and the Python 3.12 backend environment described below. Local
+infrastructure uses the example credentials.
 
 ```sh
 python scripts/dev.py up      # start everything, create buckets, run migrations
@@ -19,6 +20,7 @@ python scripts/dev.py reset   # stop, delete all data, start again
 ```
 
 On Linux/macOS `make up`, `make smoke`, `make down`, `make reset` do the same.
+For queue and object storage work, use `python scripts/dev.py up --skip-migrations`.
 Configuration comes from `.env` if it exists, otherwise `.env.example`
 (copy it: `cp .env.example .env`).
 
@@ -63,11 +65,36 @@ All private (anonymous reads return 403).
 
 ### Database migrations
 
-`python scripts/dev.py migrate` (also run by `up`) runs Alembic in
-`services/core-backend` first, then `services/website-service`, when those folders
-have an `alembic.ini` (BE-8 adds them). Core goes first because `websites` has
-foreign keys to Core tables. Install the service's dependencies (including
-`alembic`) in the Python you run the script with.
+Install both service packages and the development tools from the repository root.
+In PowerShell, run the following with the default Compose port and credentials.
+
+```powershell
+py -3.12 -m venv .venv
+$proofolioPython = '.\.venv\Scripts\python.exe'
+& $proofolioPython -m pip install ./services/_shared/python './services/core-backend[dev]' ./services/website-service
+docker compose --env-file .env.example -f infra/compose/docker-compose.yml up -d --wait postgres
+& $proofolioPython scripts/dev.py migrate
+& $proofolioPython scripts/dev.py backend-test
+$env:TEST_DATABASE_URL = 'postgresql://proofolio:proofolio@localhost:5432/postgres'
+& $proofolioPython scripts/dev.py migration-test
+```
+
+`migrate` applies Core first, then Website. `up` also runs `migrate`. Set
+`DATABASE_URL` in the shell or root `.env` for custom connection settings. The
+shell takes precedence over `.env`, which falls back to `.env.example` when absent.
+For a different local port or credentials, set the Compose `POSTGRES_*` values and
+update both database URLs. The migration-test URL connects to the maintenance
+database with a role that can create databases. The suite creates and drops only
+its own randomly named databases on that server. The suite requires only PostgreSQL.
+
+To drop the two application schemas and roll back both migration histories, run
+the following against a disposable database. The command removes Proofolio data
+from the database selected by `DATABASE_URL` and rolls back Website before Core.
+
+```powershell
+& $proofolioPython scripts/dev.py migrate-down
+& $proofolioPython scripts/dev.py migrate
+```
 
 ### Adding your service
 

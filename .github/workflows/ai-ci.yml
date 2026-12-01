@@ -51,7 +51,7 @@ jobs:
       - name: Lint, type-check and unit-test proofolio_worker
         run: python scripts/dev.py worker-test
       - name: Start the local stack (ElasticMQ, RustFS)
-        run: python scripts/dev.py up
+        run: python scripts/dev.py up --skip-migrations
       - name: Integration test against the local stack
         run: python scripts/dev.py worker-integration
       - name: Container logs

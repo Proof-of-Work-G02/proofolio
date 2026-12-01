@@ -11,7 +11,7 @@ status check to require on `main`.
 | `contracts` | `contracts/**`, `scripts/dev.py`, `Makefile` | `make contracts-setup contracts-check contracts-breaking` |
 | `compose-smoke` | `infra/compose/**`, `scripts/dev.py`, `Makefile`, `.env.example`, migrations | `make up smoke` |
 | `frontend-ci` | `apps/frontend/**`, `packages/**`, `services/render-worker/**`, `contracts/**` | `apps/frontend`: `npm ci`, lint + Prettier, Vitest, strict type check and Vite build |
-| `backend-ci` | `services/core-backend/**`, `services/website-service/**`, `contracts/**` | Core Backend lint, type checks and tests |
+| `backend-ci` | Core and Website services, shared Python, contracts, Compose PostgreSQL configuration, `scripts/dev.py`, `Makefile`, `.env.example` | Backend lint, type checks and unit tests plus migration and constraint tests against PostgreSQL 17 |
 | `ai-ci` | the three AI services, `services/_shared/**`, `contracts/**` | `proofolio_worker` (AI-7): ruff, mypy, unit tests, then integration tests against the Compose stack; the AI services are added as they get code |
 | `renderer-parity` | `packages/**`, `services/render-worker/**`, `services/website-service/**` | placeholder until FE-33 |
 | `terraform` | `infra/terraform/**` | placeholder until KAN-10 |
@@ -42,4 +42,5 @@ python scripts/dev.py contracts-setup   # once
 python scripts/dev.py test              # contracts-check + contracts-breaking
 python scripts/dev.py up                # then
 python scripts/dev.py smoke             # the compose-smoke check
+python scripts/dev.py migration-test    # requires a PostgreSQL TEST_DATABASE_URL with CREATEDB access
 ```

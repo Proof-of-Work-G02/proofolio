@@ -1,16 +1,13 @@
 from typing import Annotated, Literal
 
-from pydantic import AnyHttpUrl, Field, PostgresDsn, SecretStr, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from proofolio_db.config import DatabaseSettings
+from pydantic import AnyHttpUrl, Field, SecretStr, field_validator
 
 NonEmptyString = Annotated[str, Field(min_length=1)]
 NonEmptySecret = Annotated[SecretStr, Field(min_length=1)]
 
 
-class Settings(BaseSettings):
-    model_config = SettingsConfigDict(hide_input_in_errors=True, env_ignore_empty=True)
-
-    database_url: PostgresDsn
+class Settings(DatabaseSettings):
     aws_endpoint_url_s3: AnyHttpUrl | None = None
     s3_bucket_uploads: NonEmptyString
     s3_bucket_extraction_results: NonEmptyString
