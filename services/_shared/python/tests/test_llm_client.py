@@ -187,13 +187,25 @@ def test_400_about_the_document_is_source_unreadable_and_says_why() -> None:
     assert "password protected" in str(err.value)
 
 
-def test_400_about_the_schema_is_internal_error_with_the_api_message() -> None:
-    client, _, _ = make([status_error(400, message="Schema is too complex for compilation")])
+def test_400_about_the_schema_is_retried_once_with_the_schema_in_the_prompt() -> None:
+    client, sdk, _ = make(
+        [status_error(400, message="Schema is too complex for compilation"), response(GOOD)]
+    )
+    assert client.generate_json("p", SCHEMA)["name"] == "Alex"
+    assert "output_config" in sdk.requests[0]
+    assert "output_config" not in sdk.requests[1]
+    assert "JSON Schema" in sdk.requests[1]["messages"][0]["content"][-1]["text"]
+
+
+def test_schema_400_without_a_schema_is_internal_error_with_the_api_message() -> None:
+    schema_400 = status_error(400, message="Schema is too complex for compilation")
+    client, sdk, _ = make([schema_400, status_error(400, message="model not found")])
     with pytest.raises(PermanentError) as err:
         client.generate_json("p", SCHEMA)
     assert err.value.code is ErrorCode.INTERNAL_ERROR
-    assert "too complex" in str(err.value)
+    assert "model not found" in str(err.value)
     assert "invalid_request_error" in str(err.value)
+    assert len(sdk.requests) == 2
 
 
 def test_transient_then_success() -> None:

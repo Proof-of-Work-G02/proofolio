@@ -41,7 +41,9 @@ names to the enum"). A worker lets `TransientError` bubble up (SQS redelivers) a
    mentioned in the field descriptions) but still enforced in step 1. The API also refuses
    schemas with more than 24 optional properties or 16 unions (HTTP 400). `cv-result` and
    `linkedin-result` have 43, so for those the schema is written into the prompt instead and
-   `output_config` is left out. Step 1 and the retries then do all the work. Limits are config.
+   `output_config` is left out. Step 1 and the retries then do all the work. Limits are config. If the API still answers
+   HTTP 400 about the schema (it also has an unpublished grammar-size limit), the call is repeated
+   once with the schema in the prompt.
 3. Invalid answer: asked again, up to `LLM_OUTPUT_RETRIES` (2) more times, then `AI_OUTPUT_INVALID`.
 4. Transient error (429, 5xx, timeout, connection): up to `LLM_MAX_ATTEMPTS` (3) tries per call,
    waiting 1 s, 2 s, 4 s... (cap 15 s, ±25 % jitter), and at least `Retry-After`

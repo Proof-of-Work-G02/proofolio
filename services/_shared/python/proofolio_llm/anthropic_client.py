@@ -119,6 +119,18 @@ def _content_blocks(prompt: str, documents: Sequence[Document] | None) -> list[d
     return blocks
 
 
+class _SchemaRejected(Exception):
+    """HTTP 400 that blames the structured-output schema. Handled inside ``generate_json``."""
+
+
+def _prompt_with_schema(prompt: str, api_schema: dict[str, Any]) -> str:
+    return (
+        f"{prompt}\n\nAnswer with ONE JSON object and nothing else (no markdown, no "
+        "explanation) that matches this JSON Schema:\n"
+        f"{json.dumps(api_schema, separators=(',', ':'))}"
+    )
+
+
 class AnthropicLLMClient:
     def __init__(
         self,
@@ -166,18 +178,26 @@ class AnthropicLLMClient:
                 "schema sent in the prompt",
                 optional, cfg.schema_max_optional, unions, cfg.schema_max_union,
             )  # fmt: skip
-            prompt = (
-                f"{prompt}\n\nAnswer with ONE JSON object and nothing else (no markdown, no "
-                "explanation) that matches this JSON Schema:\n"
-                f"{json.dumps(api_schema, separators=(',', ':'))}"
-            )
-        content = _content_blocks(prompt, documents)
+        use_api_schema = structured
+        content = _content_blocks(
+            prompt if structured else _prompt_with_schema(prompt, api_schema), documents
+        )
         total = 1 + cfg.output_retries
         reason = ""
         for attempt in range(1, total + 1):
-            text = self._call(
-                model_role, system, content, api_schema if structured else None, attempt
-            )
+            try:
+                text = self._call(
+                    model_role, system, content, api_schema if use_api_schema else None, attempt
+                )
+            except _SchemaRejected:
+                # The API refused the schema for a reason the published limits do not cover
+                # (for example its grammar-size limit). Retry once with the prompt fallback.
+                log.warning(
+                    "API rejected the schema (HTTP 400): retrying with the schema in the prompt"
+                )
+                use_api_schema = False
+                content = _content_blocks(_prompt_with_schema(prompt, api_schema), documents)
+                text = self._call(model_role, system, content, None, attempt)
             try:
                 return parse_and_validate(text, validator)
             except SchemaViolation as bad:
@@ -222,6 +242,13 @@ class AnthropicLLMClient:
             except Exception as exc:  # noqa: BLE001 - classified right below
                 transient, code = classify(exc)
                 detail = _describe(exc)
+                if (
+                    api_schema is not None
+                    and isinstance(exc, anthropic.APIStatusError)
+                    and exc.status_code == 400
+                    and any(w in _error_text(exc) for w in ("schema", "output_config", "compil"))
+                ):
+                    raise _SchemaRejected from None
                 if not transient:
                     log.warning("llm request rejected role=%s: %s", role, detail)
                     raise PermanentError(code, f"LLM request rejected: {detail}") from None
