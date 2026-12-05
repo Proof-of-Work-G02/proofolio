@@ -197,6 +197,15 @@ def test_400_about_the_schema_is_retried_once_with_the_schema_in_the_prompt() ->
     assert "JSON Schema" in sdk.requests[1]["messages"][0]["content"][-1]["text"]
 
 
+def test_rejected_schema_is_remembered_so_the_next_call_skips_the_400() -> None:
+    schema_400 = status_error(400, message="Schema is too complex for compilation")
+    client, sdk, _ = make([schema_400, response(GOOD), response(GOOD)])
+    client.generate_json("p", SCHEMA)
+    client.generate_json("p", SCHEMA)
+    assert len(sdk.requests) == 3  # 400, retry, then the second call goes straight to the prompt
+    assert "output_config" not in sdk.requests[2]
+
+
 def test_schema_400_without_a_schema_is_internal_error_with_the_api_message() -> None:
     schema_400 = status_error(400, message="Schema is too complex for compilation")
     client, sdk, _ = make([schema_400, status_error(400, message="model not found")])

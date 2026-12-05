@@ -151,6 +151,7 @@ class AnthropicLLMClient:
         self._sdk = sdk_client
         self._cfg = config
         self._sleep = sleep
+        self._rejected: set[str] = set()  # API schemas the API refused: skip structured output
         self._rng = rng or random.Random()
 
     # -- public ---------------------------------------------------------------------------------
@@ -178,9 +179,10 @@ class AnthropicLLMClient:
                 "schema sent in the prompt",
                 optional, cfg.schema_max_optional, unions, cfg.schema_max_union,
             )  # fmt: skip
-        use_api_schema = structured
+        schema_key = json.dumps(api_schema, sort_keys=True)
+        use_api_schema = structured and schema_key not in self._rejected
         content = _content_blocks(
-            prompt if structured else _prompt_with_schema(prompt, api_schema), documents
+            prompt if use_api_schema else _prompt_with_schema(prompt, api_schema), documents
         )
         total = 1 + cfg.output_retries
         reason = ""
@@ -196,6 +198,7 @@ class AnthropicLLMClient:
                     "API rejected the schema (HTTP 400): retrying with the schema in the prompt"
                 )
                 use_api_schema = False
+                self._rejected.add(schema_key)  # do not waste a call on it again
                 content = _content_blocks(_prompt_with_schema(prompt, api_schema), documents)
                 text = self._call(model_role, system, content, None, attempt)
             try:
