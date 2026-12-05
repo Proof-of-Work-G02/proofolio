@@ -23,7 +23,11 @@ from cv_extraction import prepare_cv
 
 FIXTURES = find_contracts_dir().parent / "tests" / "fixtures"
 DEFAULT = ("cv-07", "cv-02")  # scanned PDF (no text layer), DOCX
-PROMPT = "Extract the professional profile from the attached CV. Use only what the CV says."
+PROMPT = (
+    "Extract the professional profile from the attached CV. Use only what the CV says. "
+    "Set the envelope fields to: schemaVersion 1, jobId 'job-smoke', taskId 'task-smoke', "
+    "sourceType 'CV'."
+)
 SYSTEM = "You extract structured data from CVs. Never invent facts."
 
 
