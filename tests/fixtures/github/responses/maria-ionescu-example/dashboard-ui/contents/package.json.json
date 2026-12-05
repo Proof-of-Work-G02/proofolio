@@ -1,0 +1,13 @@
+{
+  "name": "package.json",
+  "path": "package.json",
+  "sha": "9af60441d0967ba928f7e87a2566883128738737",
+  "size": 204,
+  "url": "https://api.github.com/repos/maria-ionescu-example/dashboard-ui/contents/package.json",
+  "html_url": "https://github.com/maria-ionescu-example/dashboard-ui/blob/main/package.json",
+  "git_url": "https://api.github.com/repos/maria-ionescu-example/dashboard-ui/git/blobs/a35b3f7a0a776811e1547f39cea8b5ad365485d2",
+  "download_url": "https://raw.githubusercontent.com/maria-ionescu-example/dashboard-ui/main/package.json",
+  "type": "file",
+  "content": "ewogICJuYW1lIjogImRhc2hib2FyZC11aSIsCiAgInZlcnNpb24iOiAiMC4yLjAiLAogICJkZXBlbmRlbmNpZXMiOiB7CiAgICAicmVhY3QiOiAiXjE4LjMuMSIsCiAgICAicmVhY3QtZG9tIjogIl4xOC4zLjEiCiAgfSwKICAiZGV2RGVwZW5kZW5jaWVzIjogewogICAgInR5cGVzY3JpcHQiOiAiXjUuNi4yIiwKICAgICJ2aXRlIjogIl41LjQuOCIKICB9Cn0K",
+  "encoding": "base64"
+}

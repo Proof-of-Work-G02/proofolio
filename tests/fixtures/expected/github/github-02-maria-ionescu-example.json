@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "jobId": "job-github-02",
+  "taskId": "task-github-02",
+  "sourceType": "GITHUB",
+  "githubUsername": "maria-ionescu-example",
+  "repositories": [
+    {
+      "name": "shipment-tracker",
+      "url": "https://github.com/maria-ionescu-example/shipment-tracker",
+      "description": "REST API that tracks parcels across carriers.",
+      "primaryLanguage": "Python",
+      "technologies": [
+        {
+          "name": "Python",
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "kind": "GITHUB_METADATA",
+              "reference": "primaryLanguage"
+            }
+          ]
+        },
+        {
+          "name": "FastAPI",
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "kind": "FILE_PATH",
+              "path": "requirements.txt"
+            },
+            {
+              "kind": "README",
+              "reference": "README.md#stack"
+            }
+          ]
+        },
+        {
+          "name": "SQLAlchemy",
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "kind": "FILE_PATH",
+              "path": "requirements.txt"
+            }
+          ]
+        },
+        {
+          "name": "PostgreSQL",
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "kind": "README",
+              "reference": "README.md#stack"
+            }
+          ]
+        },
+        {
+          "name": "Docker",
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "kind": "FILE_PATH",
+              "path": "Dockerfile"
+            },
+            {
+              "kind": "README",
+              "reference": "README.md#stack"
+            }
+          ]
+        },
+        {
+          "name": "Docker Compose",
+          "certainty": "INFERRED",
+          "evidence": [
+            {
+              "kind": "FILE_PATH",
+              "path": "docker-compose.yml"
+            }
+          ]
+        }
+      ],
+      "features": [
+        "Carrier webhooks",
+        "Parcel timeline",
+        "Email notifications"
+      ],
+      "structure": [
+        "app/",
+        "tests/",
+        "Dockerfile",
+        "docker-compose.yml",
+        "requirements.txt",
+        "README.md"
+      ],
+      "projectSummary": "REST API that tracks parcels across carriers."
+    },
+    {
+      "name": "dashboard-ui",
+      "url": "https://github.com/maria-ionescu-example/dashboard-ui",
+      "description": "React dashboard for the shipment tracker.",
+      "primaryLanguage": "TypeScript",
+      "technologies": [
+        {
+          "name": "TypeScript",
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "kind": "GITHUB_METADATA",
+              "reference": "primaryLanguage"
+            }
+          ]
+        },
+        {
+          "name": "React",
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "kind": "FILE_PATH",
+              "path": "package.json"
+            }
+          ]
+        },
+        {
+          "name": "Vite",
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "kind": "FILE_PATH",
+              "path": "package.json"
+            }
+          ]
+        }
+      ],
+      "structure": [
+        "src/",
+        "package.json",
+        "tsconfig.json",
+        "README.md"
+      ],
+      "projectSummary": "React dashboard for the shipment tracker."
+    }
+  ]
+}

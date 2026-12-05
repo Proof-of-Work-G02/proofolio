@@ -12,5 +12,5 @@ Work is tracked in Jira (spaces FE, BE, AI, KAN). Read `docs/CONTRIBUTING.md` be
 |---|---|
 | `apps/frontend`, `packages/*`, `services/render-worker` | Frontend |
 | `services/core-backend`, `services/website-service`, `infra/` | Backend |
-| `services/cv-extraction`, `services/linkedin-extraction`, `services/github-analysis`, `services/_shared/python` | AI |
+| `services/cv-extraction`, `services/linkedin-extraction`, `services/github-analysis`, `services/_shared/python`, `tests/fixtures` | AI |
 | `contracts/` | All three teams (every team must approve) |

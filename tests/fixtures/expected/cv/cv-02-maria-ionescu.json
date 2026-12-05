@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "jobId": "job-cv-02",
+  "taskId": "task-cv-02",
+  "sourceType": "CV",
+  "profile": {
+    "fullName": "Maria Ionescu",
+    "headline": "Senior Backend Engineer",
+    "location": "Bucharest, Romania",
+    "email": "maria.ionescu@example.org",
+    "phone": "+40 700 000 011",
+    "links": [
+      "https://github.com/maria-ionescu-example"
+    ],
+    "summary": "Backend engineer with nine years of experience building payment and logistics services. Enjoys mentoring and clear technical writing.",
+    "workExperience": [
+      {
+        "company": "Northwind Logistics Demo",
+        "position": "Senior Backend Engineer",
+        "description": "Leads a team of four building the shipment tracking API.",
+        "startDate": "2022-03",
+        "isCurrent": true
+      },
+      {
+        "company": "Contoso Pay Demo",
+        "position": "Backend Engineer",
+        "description": "Built card settlement services in Python and PostgreSQL.",
+        "startDate": "2019-06",
+        "endDate": "2022-02",
+        "isCurrent": false
+      },
+      {
+        "company": "Fabrikam Software Demo",
+        "position": "Junior Developer",
+        "description": "Maintained a Java billing application.",
+        "startDate": "2016-09",
+        "endDate": "2019-05",
+        "isCurrent": false
+      }
+    ],
+    "education": [
+      {
+        "institution": "Example Technical University",
+        "degree": "Master's Degree",
+        "fieldOfStudy": "Distributed Systems",
+        "startDate": "2014",
+        "endDate": "2016"
+      },
+      {
+        "institution": "Example Technical University",
+        "degree": "Bachelor's Degree",
+        "fieldOfStudy": "Computer Science",
+        "startDate": "2011",
+        "endDate": "2014"
+      }
+    ],
+    "skills": [
+      "Python",
+      "PostgreSQL",
+      "Kafka",
+      "Docker",
+      "Kubernetes",
+      "Java"
+    ],
+    "certifications": [
+      {
+        "name": "Cloud Practitioner Demo Certificate",
+        "issuer": "Example Cloud Academy",
+        "date": "2021-05"
+      }
+    ],
+    "languages": [
+      {
+        "name": "Romanian",
+        "proficiency": "Native"
+      },
+      {
+        "name": "English",
+        "proficiency": "C2"
+      },
+      {
+        "name": "French",
+        "proficiency": "B1"
+      }
+    ]
+  }
+}

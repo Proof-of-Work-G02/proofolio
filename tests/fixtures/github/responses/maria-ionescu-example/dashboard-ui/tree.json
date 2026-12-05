@@ -1,0 +1,48 @@
+{
+  "sha": "7da9110779334440cbcf8549093c02022f00f542",
+  "url": "https://api.github.com/repos/maria-ionescu-example/dashboard-ui/git/trees/main",
+  "tree": [
+    {
+      "path": "src",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "aaf92fc5ee210451e276c4f3c77a8fcd507f2e13"
+    },
+    {
+      "path": "src/App.tsx",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5d89cd816c9af9ec7a411cf73b4797b581065ced",
+      "size": 100
+    },
+    {
+      "path": "src/index.tsx",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0b777f5544bb62575377ef9a81ec513418320c97",
+      "size": 100
+    },
+    {
+      "path": "package.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1e9f6944234e3a5c725a01f39e6961532e60594f",
+      "size": 100
+    },
+    {
+      "path": "tsconfig.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "23810caa1c9d8612050e81d7fd4b09268c270cbe",
+      "size": 100
+    },
+    {
+      "path": "README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c3b741d34ddd0753e4910b8c4eaaa0f5e4f63d96",
+      "size": 100
+    }
+  ],
+  "truncated": false
+}

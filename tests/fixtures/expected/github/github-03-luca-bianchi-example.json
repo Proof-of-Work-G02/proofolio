@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "jobId": "job-github-03",
+  "taskId": "task-github-03",
+  "sourceType": "GITHUB",
+  "githubUsername": "luca-bianchi-example",
+  "repositories": [
+    {
+      "name": "hello-site",
+      "url": "https://github.com/luca-bianchi-example/hello-site",
+      "primaryLanguage": "HTML",
+      "technologies": [
+        {
+          "name": "HTML",
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "kind": "GITHUB_METADATA",
+              "reference": "primaryLanguage"
+            }
+          ]
+        },
+        {
+          "name": "CSS",
+          "certainty": "INFERRED",
+          "evidence": [
+            {
+              "kind": "FILE_PATH",
+              "path": "style.css"
+            }
+          ]
+        }
+      ],
+      "structure": [
+        "index.html",
+        "style.css"
+      ]
+    }
+  ]
+}

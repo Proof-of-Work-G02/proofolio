@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "jobId": "job-cv-04",
+  "taskId": "task-cv-04",
+  "sourceType": "CV",
+  "profile": {
+    "fullName": "Ioana Marinescu",
+    "headline": "Dezvoltator web",
+    "location": "Iași, România",
+    "email": "ioana.marinescu@example.com",
+    "phone": "+40 700 000 033",
+    "summary": "Dezvoltatoare web cu experiență în aplicații React și servicii REST.",
+    "workExperience": [
+      {
+        "company": "Exemplu Soft Demo",
+        "position": "Dezvoltator web",
+        "description": "Dezvoltă interfețe React pentru un portal de programări medicale.",
+        "startDate": "2021-07",
+        "isCurrent": true
+      },
+      {
+        "company": "Atelier Digital Demo",
+        "position": "Stagiar dezvoltare",
+        "description": "A scris teste automate și a corectat erori în aplicația mobilă.",
+        "startDate": "2020-06",
+        "endDate": "2020-09",
+        "isCurrent": false
+      }
+    ],
+    "education": [
+      {
+        "institution": "Universitatea Exemplu din Iași",
+        "degree": "Licență",
+        "fieldOfStudy": "Informatică",
+        "startDate": "2018",
+        "endDate": "2021"
+      }
+    ],
+    "skills": [
+      "JavaScript",
+      "React",
+      "Node.js",
+      "Git"
+    ],
+    "projects": [
+      {
+        "name": "Programări online",
+        "description": "Aplicație pentru rezervarea consultațiilor.",
+        "technologies": [
+          "React",
+          "Node.js"
+        ]
+      }
+    ],
+    "languages": [
+      {
+        "name": "Română",
+        "proficiency": "Nativ"
+      },
+      {
+        "name": "Engleză",
+        "proficiency": "B2"
+      }
+    ]
+  }
+}

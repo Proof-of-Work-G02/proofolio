@@ -23,3 +23,5 @@
 # listed team to approve, so a ruleset rule requires one approval from each team
 # on contracts/** (see repo Settings > Rules).
 /contracts/                        @Proof-of-Work-G02/frontend @Proof-of-Work-G02/backend @Proof-of-Work-G02/ai
+
+/tests/fixtures/                   @Proof-of-Work-G02/ai

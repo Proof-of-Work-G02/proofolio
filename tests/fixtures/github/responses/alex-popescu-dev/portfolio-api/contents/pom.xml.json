@@ -1,0 +1,13 @@
+{
+  "name": "pom.xml",
+  "path": "pom.xml",
+  "sha": "e41e5cc53cc8f61272f8d53679a377170b709907",
+  "size": 126,
+  "url": "https://api.github.com/repos/alex-popescu-dev/portfolio-api/contents/pom.xml",
+  "html_url": "https://github.com/alex-popescu-dev/portfolio-api/blob/main/pom.xml",
+  "git_url": "https://api.github.com/repos/alex-popescu-dev/portfolio-api/git/blobs/c02cac966f5035ee53e6784fccb92e04354293cf",
+  "download_url": "https://raw.githubusercontent.com/alex-popescu-dev/portfolio-api/main/pom.xml",
+  "type": "file",
+  "content": "PHByb2plY3Q+CiAgPG1vZGVsVmVyc2lvbj40LjAuMDwvbW9kZWxWZXJzaW9uPgogIDxhcnRpZmFjdElkPnBvcnRmb2xpby1hcGk8L2FydGlmYWN0SWQ+CiAgPHZlcnNpb24+MC4xLjA8L3ZlcnNpb24+CjwvcHJvamVjdD4K",
+  "encoding": "base64"
+}

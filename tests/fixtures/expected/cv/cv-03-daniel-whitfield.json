@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "jobId": "job-cv-03",
+  "taskId": "task-cv-03",
+  "sourceType": "CV",
+  "profile": {
+    "fullName": "Daniel Whitfield",
+    "headline": "Data Engineer",
+    "location": "Manchester, United Kingdom",
+    "email": "daniel.whitfield@example.net",
+    "phone": "+40 700 000 022",
+    "summary": "Data engineer who turns messy event streams into reliable analytics tables.",
+    "workExperience": [
+      {
+        "company": "Globex Analytics Demo",
+        "position": "Data Engineer",
+        "description": "Maintains Airflow pipelines that load 40 million events per day.",
+        "startDate": "2021-01",
+        "isCurrent": true
+      },
+      {
+        "company": "Initech Reports Demo",
+        "position": "BI Analyst",
+        "description": "Built SQL dashboards for the finance team.",
+        "startDate": "2018-09",
+        "endDate": "2020-12",
+        "isCurrent": false
+      }
+    ],
+    "education": [
+      {
+        "institution": "Example City University",
+        "degree": "BSc",
+        "fieldOfStudy": "Mathematics",
+        "startDate": "2015",
+        "endDate": "2018"
+      }
+    ],
+    "skills": [
+      "SQL",
+      "Python",
+      "Airflow",
+      "dbt",
+      "Snowflake",
+      "Spark"
+    ],
+    "languages": [
+      {
+        "name": "English",
+        "proficiency": "Native"
+      }
+    ]
+  }
+}

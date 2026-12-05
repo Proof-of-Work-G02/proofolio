@@ -1,0 +1,68 @@
+{
+  "sha": "c9cf927cbe145beaa2a3465e9e5496a061258de9",
+  "url": "https://api.github.com/repos/maria-ionescu-example/shipment-tracker/git/trees/main",
+  "tree": [
+    {
+      "path": "app",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "54b6ef3d3ffd6b73f964450f187add228239712d"
+    },
+    {
+      "path": "app/main.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "08bba7b12dbcf6b9300a92779b402e3ec7a51247",
+      "size": 100
+    },
+    {
+      "path": "app/models.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f0cc2787a807af771d4f324cdf4bcc3d57d58c4f",
+      "size": 100
+    },
+    {
+      "path": "tests",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "ba2fb7c3be2eb59f9558feda511011652b4062e2"
+    },
+    {
+      "path": "tests/test_api.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4ea4507561ee3d74e91a46b2c67c92ac01ea2862",
+      "size": 100
+    },
+    {
+      "path": "Dockerfile",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e05ac752f7df7d293281b4ae65aa86a82af4658a",
+      "size": 100
+    },
+    {
+      "path": "docker-compose.yml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a3fb2a0da8ca76c11f5f4d8d9752b193a11e412e",
+      "size": 100
+    },
+    {
+      "path": "requirements.txt",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8e1ef1f4c26f0bafb8e4b271c91f88a34209b2f8",
+      "size": 100
+    },
+    {
+      "path": "README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "06a28cd577cc7ee5365fb5db14a61114a8365891",
+      "size": 100
+    }
+  ],
+  "truncated": false
+}

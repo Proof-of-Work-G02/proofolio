@@ -1,0 +1,41 @@
+{
+  "sha": "dad51dd019a65fce53d2dac9c21c529639c134ef",
+  "url": "https://api.github.com/repos/alex-popescu-dev/notes-cli/git/trees/main",
+  "tree": [
+    {
+      "path": "notes_cli",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "985d703d500369655f7e07383a0704523bbc5f85"
+    },
+    {
+      "path": "notes_cli/__init__.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "25c4deb8b2899f1f5a0c833c967dd57a63f3a37d",
+      "size": 100
+    },
+    {
+      "path": "notes_cli/main.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ea1afc9c678e98a0478173539d2dc441b3f48d2c",
+      "size": 100
+    },
+    {
+      "path": "requirements.txt",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cbb5cb9466edb4bdd88cfd179c9ef1496f616217",
+      "size": 100
+    },
+    {
+      "path": "README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "fd8534336f69e2bf8e2ffacf5dedbfcceae187ab",
+      "size": 100
+    }
+  ],
+  "truncated": false
+}
