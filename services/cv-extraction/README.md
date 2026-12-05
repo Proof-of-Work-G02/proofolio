@@ -36,3 +36,10 @@ llm.generate_json(prompt, schema, documents=[prepared.to_document()])
 pip install -e ./services/_shared/python[worker,llm] -e ./services/cv-extraction[dev]
 python scripts/dev.py cv-extraction-test
 ```
+
+Real-API smoke test (needs `ANTHROPIC_API_KEY`, costs cents, not run in CI):
+
+```
+python services/cv-extraction/examples/prepare_smoke.py            # scanned PDF cv-07 + DOCX cv-02
+python services/cv-extraction/examples/prepare_smoke.py all        # every readable fixture
+```
