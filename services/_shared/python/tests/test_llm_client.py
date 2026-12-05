@@ -106,6 +106,22 @@ def test_invalid_then_valid_succeeds() -> None:
     assert len(sdk.requests) == 2
 
 
+def test_retry_tells_the_model_what_was_wrong_without_values() -> None:
+    client, sdk, _ = make([response('{"name": "A", "n": 1}'), response(GOOD)])
+    client.generate_json("p", SCHEMA)
+    first, second = (r["messages"][0]["content"] for r in sdk.requests)
+    assert [b["type"] for b in first] == ["text"]  # first request has no hint
+    hint = second[-1]["text"]
+    assert "rejected" in hint and "/name" in hint and "minLength" in hint
+    assert '"A"' not in hint  # paths and keywords only, never values from the answer
+
+
+def test_missing_field_is_named_in_the_retry_hint() -> None:
+    client, sdk, _ = make([response('{"n": 1}'), response(GOOD)])
+    client.generate_json("p", SCHEMA)
+    assert "required: name" in sdk.requests[1]["messages"][0]["content"][-1]["text"]
+
+
 def test_refusal_is_retried_like_invalid_output() -> None:
     client, sdk, _ = make([response(GOOD, "refusal"), response(GOOD)])
     assert client.generate_json("p", SCHEMA)["name"] == "Alex"

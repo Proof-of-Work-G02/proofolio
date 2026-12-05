@@ -13,23 +13,28 @@ from proofolio_worker.errors import (
 )
 from proofolio_worker.handler import Handler, Result
 from proofolio_worker.logging import configure_logging, log_context
-from proofolio_worker.s3 import ObjectStore, S3Client
+from proofolio_worker.publisher import EventPublisher, SqsPublisher, new_event_fields
+from proofolio_worker.s3 import ObjectNotFound, ObjectStore, S3Client
 from proofolio_worker.validation import parse_event
 from proofolio_worker.worker import Worker
 
 __all__ = [
+    "EventPublisher",
     "Handler",
+    "ObjectNotFound",
     "ObjectStore",
     "PermanentError",
     "PoisonMessageError",
     "Result",
     "S3Client",
     "S3Config",
+    "SqsPublisher",
     "TransientError",
     "Worker",
     "WorkerConfig",
     "WorkerError",
     "configure_logging",
     "log_context",
+    "new_event_fields",
     "parse_event",
 ]

@@ -8,6 +8,7 @@ from typing import Any
 
 from proofolio_contracts.models import CvExtractRequested
 from proofolio_worker import Handler, Result
+from proofolio_worker.s3 import ObjectNotFound
 
 
 class FakeSQS:
@@ -52,6 +53,14 @@ class FakeStore:
 
     def get_json(self, bucket: str, key: str) -> Any:
         return self.objects[(bucket, key)]
+
+    def get_bytes(self, bucket: str, key: str) -> bytes:
+        try:
+            value = self.objects[(bucket, key)]
+        except KeyError:
+            raise ObjectNotFound(key) from None
+        assert isinstance(value, bytes)
+        return value
 
     def put_json(self, bucket: str, key: str, data: Any) -> None:
         self.objects[(bucket, key)] = data

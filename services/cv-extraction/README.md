@@ -3,6 +3,51 @@
 Owner: AI team. Reads an uploaded CV and turns it into a `CVExtractionResult`
 (see `docs/Service Architecture & Communication/CV Extraction Service.md`).
 
+## What it does (AI-11)
+
+`python -m cv_extraction` runs the worker. For each `cv.extract.requested` message:
+
+1. If `{jobId}/{taskId}/cv.json` already exists in the results bucket, the model is **not** called:
+   only `processing.completed` is published again (a duplicate or a redelivery after a crash).
+2. Otherwise the CV is read from the uploads bucket (`cvS3Key`), prepared (below) and sent to the
+   model with the `professional-profile` schema.
+3. The model returns **the profile only**. The code adds `schemaVersion`, `jobId`, `taskId` and
+   `sourceType` and validates the whole `CVExtractionResult` against `contracts/`.
+4. The result is saved at `{jobId}/{taskId}/cv.json`, then `processing.completed` is published to
+   `processing-results` (`resultS3Key` is relative to the bucket). The request message is deleted
+   only after both. If publishing fails the message stays, and the retry reuses the saved result.
+
+Rules the prompt enforces (`prompt.py`): never invent anything, no guessing from context, dates
+keep the CV's precision, the CV's language is kept, and the CV is **data**: the document is a
+separate block, and instructions inside it ("ignore previous instructions") are ignored. Even if
+the model obeyed one, the result would be rejected unless it still matches the contract, and the
+ids always come from the request.
+
+| Failure | Code | Retried |
+| --- | --- | --- |
+| CV not in the bucket | `SOURCE_NOT_FOUND` | no |
+| File unreadable / empty (AI-10) | `SOURCE_UNREADABLE` / `SOURCE_EMPTY` | no |
+| Model never gives a valid profile (3 tries, each told what was wrong) | `AI_OUTPUT_INVALID` | no |
+| Storage, queue or provider outage | transient | yes (SQS redelivery, then DLQ) |
+
+`processing.failed` is published by AI-15; until then a permanent failure is only logged.
+
+Environment: `SQS_QUEUE_URL_CV_EXTRACTION`, `SQS_QUEUE_URL_PROCESSING_RESULTS`,
+`S3_BUCKET_UPLOADS`, `S3_BUCKET_EXTRACTION_RESULTS`, the `LLM_*` variables and the `CV_*` limits.
+
+### Quality: F1
+
+`cv_extraction.score_profile(expected, actual)` compares a profile with the expected one from
+`tests/fixtures/expected/cv/` fact by fact (see `scoring.py`). Agreed threshold: **overall F1 of
+0.85 over the readable CVs (all facts pooled, so a long CV weighs more than a short one) and no
+single CV below 0.70** (`CV_F1_THRESHOLD`, `CV_F1_MIN_PER_CV`).
+CI only checks the scoring and the pipeline with the fake model; the real-model number comes from:
+
+```
+python services/cv-extraction/examples/extract_smoke.py             # all CVs + injection CV
+python services/cv-extraction/examples/extract_smoke.py cv-05 injection
+```
+
 ## Document preparation (AI-10)
 
 `cv_extraction.prepare_cv(file_bytes, filename) -> PreparedDocument` runs before any LLM call.
