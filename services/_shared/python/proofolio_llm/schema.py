@@ -27,7 +27,11 @@ _DROP = {
     "allOf", "not", "if", "then", "else", "dependentRequired", "dependentSchemas",
     "propertyNames", "patternProperties", "minProperties", "maxProperties",
     "uniqueItems", "minItems", "maxItems", "minLength", "maxLength", "minimum", "maximum",
-    "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "pattern", "format", "contains",
+    "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "pattern", "contains",
+}  # fmt: skip
+# String formats the API understands. Others are dropped (and mentioned in the description).
+_API_FORMATS = {
+    "date", "date-time", "time", "duration", "email", "hostname", "uri", "ipv4", "ipv6", "uuid",
 }  # fmt: skip
 # Dropped keywords worth telling the model about in the description.
 _HINTS = (
@@ -140,8 +144,10 @@ def _simplify(node: Any) -> Any:
         return node
     out: dict[str, Any] = {}
     hints = [f"{k}={node[k]}" for k in _HINTS if k in node and not isinstance(node[k], dict)]
+    if node.get("format") in _API_FORMATS:
+        hints = [h for h in hints if not h.startswith("format=")]
     for key, value in node.items():
-        if key in _DROP:
+        if key in _DROP or (key == "format" and value not in _API_FORMATS):
             continue
         if key == "properties" and isinstance(value, dict):
             out[key] = {name: _simplify(sub) for name, sub in value.items()}
@@ -155,3 +161,29 @@ def _simplify(node: Any) -> Any:
     if out.get("type") == "object" or "properties" in out:
         out["additionalProperties"] = False
     return out
+
+
+def complexity(api_schema: dict[str, Any]) -> tuple[int, int]:
+    """(optional properties, union types) of an API schema: what the API's limits count."""
+    optional = unions = 0
+
+    def walk(node: Any) -> None:
+        nonlocal optional, unions
+        if isinstance(node, list):
+            for item in node:
+                walk(item)
+        elif isinstance(node, dict):
+            props = node.get("properties")
+            if isinstance(props, dict):
+                required = set(node.get("required", []))
+                optional += sum(1 for name in props if name not in required)
+                for sub in props.values():
+                    walk(sub)
+            if "anyOf" in node or isinstance(node.get("type"), list):
+                unions += 1
+            for key, value in node.items():
+                if key != "properties":
+                    walk(value)
+
+    walk(api_schema)
+    return optional, unions

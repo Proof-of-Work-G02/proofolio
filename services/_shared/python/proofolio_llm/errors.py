@@ -2,7 +2,8 @@
 
 Only values of the error-code enum (``contracts/schemas/common/error-code``) leave this package.
 The mapping from provider situations to enum codes lives in ONE table, ``contracts/README.md``
-("Mapping internal error names to the enum"); ``classify.py`` implements exactly that table.
+("Mapping internal error names to the enum"); ``classify()`` in ``anthropic_client.py``
+implements exactly that table.
 
 * ``PermanentError`` (from AI-7): will never succeed. The worker reports it and deletes the message.
 * ``LLMTransientError``: the provider kept failing through our in-process retries. It is a

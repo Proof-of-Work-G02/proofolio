@@ -33,7 +33,8 @@ class LLMConfig:
     api_key: str | None = None
     model_extraction: str = "claude-haiku-5-5"
     model_generation: str = "claude-sonnet-5-5"
-    timeout_seconds: float = 60.0
+    timeout_seconds: float = 60.0  # per call; extraction
+    timeout_generation_seconds: float = 180.0  # per call; website generation writes much more
     max_tokens: int = 16000
     # Transient errors (429, 5xx, timeout, connection): total attempts per model call.
     max_attempts: int = 3
@@ -46,6 +47,10 @@ class LLMConfig:
     output_retries: int = 2
     price_extraction: ModelPrice = ModelPrice(0.10, 0.50)
     price_generation: ModelPrice = ModelPrice(2.0, 10.0)
+    # The API refuses structured-output schemas above these limits (HTTP 400). Over the limit we
+    # send no schema to the API, put it in the prompt instead, and rely on our own validation.
+    schema_max_optional: int = 24
+    schema_max_union: int = 16
     contracts_dir: str | None = None
     fake_fixtures_dir: str | None = None
 
@@ -55,6 +60,9 @@ class LLMConfig:
         if role == "generation":
             return self.model_generation
         raise ValueError(f"unknown model_role {role!r}")
+
+    def timeout_for(self, role: ModelRole) -> float:
+        return self.timeout_seconds if role == "extraction" else self.timeout_generation_seconds
 
     def price_for(self, role: ModelRole) -> ModelPrice:
         return self.price_extraction if role == "extraction" else self.price_generation
@@ -82,6 +90,11 @@ class LLMConfig:
             model_extraction=e.get("LLM_MODEL_EXTRACTION", "").strip() or d.model_extraction,
             model_generation=e.get("LLM_MODEL_GENERATION", "").strip() or d.model_generation,
             timeout_seconds=num("LLM_TIMEOUT_SECONDS", d.timeout_seconds),
+            timeout_generation_seconds=num(
+                "LLM_TIMEOUT_GENERATION_SECONDS", d.timeout_generation_seconds
+            ),
+            schema_max_optional=int(num("LLM_SCHEMA_MAX_OPTIONAL", d.schema_max_optional)),
+            schema_max_union=int(num("LLM_SCHEMA_MAX_UNION", d.schema_max_union)),
             max_tokens=int(num("LLM_MAX_TOKENS", d.max_tokens)),
             max_attempts=int(num("LLM_MAX_ATTEMPTS", d.max_attempts)),
             backoff_base_seconds=num("LLM_BACKOFF_BASE_SECONDS", d.backoff_base_seconds),
@@ -101,7 +114,11 @@ class LLMConfig:
             contracts_dir=e.get("CONTRACTS_DIR", "").strip() or None,
             fake_fixtures_dir=e.get("LLM_FAKE_FIXTURES_DIR", "").strip() or None,
         )
-        if cfg.max_attempts < 1 or cfg.output_retries < 0 or cfg.timeout_seconds <= 0:
+        if (
+            cfg.max_attempts < 1
+            or cfg.output_retries < 0
+            or min(cfg.timeout_seconds, cfg.timeout_generation_seconds) <= 0
+        ):
             raise ConfigError(
                 "LLM_MAX_ATTEMPTS >= 1, LLM_OUTPUT_RETRIES >= 0, LLM_TIMEOUT_SECONDS > 0"
             )

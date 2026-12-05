@@ -55,6 +55,9 @@ class SchemaViolation(Exception):
 
 
 def parse_and_validate(text: str, validator: Draft202012Validator) -> dict[str, Any]:
+    text = text.strip()
+    if text.startswith("```"):  # a model answering without structured output may add a fence
+        text = text.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
     try:
         data = json.loads(text)
     except ValueError:

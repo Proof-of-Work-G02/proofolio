@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import json
 import logging
 import random
 import time
@@ -16,13 +17,31 @@ from proofolio_contracts.models import ErrorCode
 from proofolio_llm.client import Document, SchemaViolation, output_invalid, parse_and_validate
 from proofolio_llm.config import ConfigError, LLMConfig, ModelRole
 from proofolio_llm.errors import LLMTransientError
-from proofolio_llm.schema import bundle_schema, to_api_schema
+from proofolio_llm.schema import bundle_schema, complexity, to_api_schema
 from proofolio_worker.errors import PermanentError
 
 log = logging.getLogger("proofolio_llm")
 
 CACHE_READ_FACTOR = 0.1  # cache reads cost 10 % of the input price
 CACHE_WRITE_FACTOR = 1.25  # 5-minute cache writes cost 125 %
+
+
+# Words with which the API says the DOCUMENT is the problem (unreadable or encrypted PDF, too many
+# pages). Any other HTTP 400 is our own request being wrong (schema, parameter, retired model).
+_DOCUMENT_WORDS = (
+    "pdf",
+    "document",
+    "password",
+    "encrypted",
+    "corrupt",
+    "too many pages",
+    "page limit",
+)
+_REQUEST_WORDS = ("schema", "output_config", "parameter", "model", "max_tokens", "tool", "format")
+
+
+def _error_text(exc: Exception) -> str:
+    return str(getattr(exc, "message", "") or "").lower()
 
 
 def classify(exc: Exception) -> tuple[bool, ErrorCode]:
@@ -33,12 +52,34 @@ def classify(exc: Exception) -> tuple[bool, ErrorCode]:
             return True, ErrorCode.EXTERNAL_RATE_LIMITED
         if status >= 500 or status in (408, 409):
             return True, ErrorCode.AI_PROVIDER_UNAVAILABLE
-        if status in (400, 413):  # invalid request, content too large
+        if status == 413:  # content too large
             return False, ErrorCode.SOURCE_UNREADABLE
+        if status == 400:
+            text = _error_text(exc)
+            if any(w in text for w in _DOCUMENT_WORDS) and not any(
+                w in text for w in _REQUEST_WORDS
+            ):
+                return False, ErrorCode.SOURCE_UNREADABLE
+            return False, ErrorCode.INTERNAL_ERROR  # our request is wrong: a deployment bug
         return False, ErrorCode.INTERNAL_ERROR  # bad key, permission, not found: our bug
     if isinstance(exc, anthropic.APIConnectionError):  # includes timeouts
         return True, ErrorCode.AI_PROVIDER_UNAVAILABLE
     return False, ErrorCode.INTERNAL_ERROR
+
+
+def _describe(exc: Exception) -> str:
+    """Error name, HTTP status and the API's own message (no prompt or CV in it)."""
+    parts = [type(exc).__name__]
+    if isinstance(exc, anthropic.APIStatusError):
+        parts.append(f"HTTP {exc.status_code}")
+        body = exc.body
+        error = body.get("error") if isinstance(body, dict) else None
+        if isinstance(error, dict) and error.get("type"):
+            parts.append(str(error["type"]))
+        message = _error_text(exc)
+        if message:
+            parts.append(message[:200])
+    return " ".join(parts)
 
 
 def _retry_after(exc: Exception) -> float | None:
@@ -115,11 +156,28 @@ class AnthropicLLMClient:
         full = bundle_schema(schema, cfg.contracts_dir)
         validator = Draft202012Validator(full)
         api_schema = to_api_schema(full)
+        optional, unions = complexity(api_schema)
+        structured = optional <= cfg.schema_max_optional and unions <= cfg.schema_max_union
+        if not structured:
+            # The API would answer HTTP 400 "schema too complex". Put the schema in the prompt
+            # instead: our own validation and output retries still guarantee the result.
+            log.info(
+                "schema too complex for structured output (optional=%d max=%d, unions=%d max=%d): "
+                "schema sent in the prompt",
+                optional, cfg.schema_max_optional, unions, cfg.schema_max_union,
+            )  # fmt: skip
+            prompt = (
+                f"{prompt}\n\nAnswer with ONE JSON object and nothing else (no markdown, no "
+                "explanation) that matches this JSON Schema:\n"
+                f"{json.dumps(api_schema, separators=(',', ':'))}"
+            )
         content = _content_blocks(prompt, documents)
         total = 1 + cfg.output_retries
         reason = ""
         for attempt in range(1, total + 1):
-            text = self._call(model_role, system, content, api_schema, attempt)
+            text = self._call(
+                model_role, system, content, api_schema if structured else None, attempt
+            )
             try:
                 return parse_and_validate(text, validator)
             except SchemaViolation as bad:
@@ -140,7 +198,7 @@ class AnthropicLLMClient:
         role: ModelRole,
         system: str | None,
         content: list[dict[str, Any]],
-        api_schema: dict[str, Any],
+        api_schema: dict[str, Any] | None,
         output_attempt: int,
     ) -> str:
         cfg = self._cfg
@@ -149,9 +207,10 @@ class AnthropicLLMClient:
             "model": model,
             "max_tokens": cfg.max_tokens,
             "messages": [{"role": "user", "content": content}],
-            "output_config": {"format": {"type": "json_schema", "schema": api_schema}},
-            "timeout": cfg.timeout_seconds,
+            "timeout": cfg.timeout_for(role),
         }
+        if api_schema is not None:
+            request["output_config"] = {"format": {"type": "json_schema", "schema": api_schema}}
         if system:
             request["system"] = [
                 {"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}
@@ -162,13 +221,13 @@ class AnthropicLLMClient:
                 response = self._sdk.messages.create(**request)
             except Exception as exc:  # noqa: BLE001 - classified right below
                 transient, code = classify(exc)
+                detail = _describe(exc)
                 if not transient:
-                    raise PermanentError(
-                        code, f"LLM request rejected ({type(exc).__name__})"
-                    ) from None
+                    log.warning("llm request rejected role=%s: %s", role, detail)
+                    raise PermanentError(code, f"LLM request rejected: {detail}") from None
                 if attempt >= cfg.max_attempts:
                     raise LLMTransientError(
-                        code, f"{type(exc).__name__} persisted after {attempt} attempt(s)"
+                        code, f"{detail} persisted after {attempt} attempt(s)"
                     ) from None
                 delay = self._delay(attempt, _retry_after(exc))
                 log.warning(
@@ -180,8 +239,14 @@ class AnthropicLLMClient:
             self._log_usage(
                 role, model, response, time.monotonic() - started, attempt, output_attempt
             )
-            if response.stop_reason in ("refusal", "max_tokens"):
-                return ""  # not valid JSON for the schema: counts as an invalid answer
+            if response.stop_reason == "max_tokens":
+                # The same request would be cut off again, so do not pay for retries.
+                raise PermanentError(
+                    ErrorCode.AI_OUTPUT_INVALID,
+                    f"answer cut off at max_tokens={cfg.max_tokens} (raise LLM_MAX_TOKENS)",
+                )
+            if response.stop_reason == "refusal":
+                return ""  # not valid JSON: counts as an invalid answer, retried
             return "".join(b.text for b in response.content if getattr(b, "type", "") == "text")
         raise AssertionError("unreachable")  # pragma: no cover
 

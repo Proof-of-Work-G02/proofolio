@@ -21,9 +21,10 @@ It returns a `dict` that passed the **full** contract schema, or it raises:
 
 | Raised | When | Enum code |
 |---|---|---|
-| `PermanentError` | answer invalid after 1 + 2 tries, refusal, cut off | `AI_OUTPUT_INVALID` |
-| `PermanentError` | HTTP 400 / 413, unsupported document type | `SOURCE_UNREADABLE` |
-| `PermanentError` | bad key, permissions, other 4xx | `INTERNAL_ERROR` |
+| `PermanentError` | answer invalid after 1 + 2 tries, refusal | `AI_OUTPUT_INVALID` |
+| `PermanentError` | answer cut off at `max_tokens` (not retried: it would be cut off again) | `AI_OUTPUT_INVALID` |
+| `PermanentError` | HTTP 400 about the document (unreadable, encrypted, too many pages), HTTP 413, unsupported document type | `SOURCE_UNREADABLE` |
+| `PermanentError` | any other HTTP 400 (our schema or parameter), bad key, permissions, other 4xx; the message carries the API's error type and text | `INTERNAL_ERROR` |
 | `LLMTransientError` (a `TransientError`; has `.code`) | 429 after retries | `EXTERNAL_RATE_LIMITED` |
 | `LLMTransientError` | 5xx, overloaded, timeout, connection after retries | `AI_PROVIDER_UNAVAILABLE` |
 
@@ -37,7 +38,10 @@ names to the enum"). A worker lets `TransientError` bubble up (SQS redelivers) a
    against it**, so every contract rule holds.
 2. A simplified copy goes to the API as `output_config.format` (JSON Schema structured output).
    The API rejects keywords such as `minLength` and `pattern`, so they are stripped there (and
-   mentioned in the field descriptions) but still enforced in step 1.
+   mentioned in the field descriptions) but still enforced in step 1. The API also refuses
+   schemas with more than 24 optional properties or 16 unions (HTTP 400). `cv-result` and
+   `linkedin-result` have 43, so for those the schema is written into the prompt instead and
+   `output_config` is left out. Step 1 and the retries then do all the work. Limits are config.
 3. Invalid answer: asked again, up to `LLM_OUTPUT_RETRIES` (2) more times, then `AI_OUTPUT_INVALID`.
 4. Transient error (429, 5xx, timeout, connection): up to `LLM_MAX_ATTEMPTS` (3) tries per call,
    waiting 1 s, 2 s, 4 s... (cap 15 s, ±25 % jitter), and at least `Retry-After`
@@ -53,7 +57,8 @@ names to the enum"). A worker lets `TransientError` bubble up (SQS redelivers) a
 | `LLM_PROVIDER` | `anthropic` | `fake` = no key, no network |
 | `ANTHROPIC_API_KEY` | | environment or secret manager only, never in code or logs |
 | `LLM_MODEL_EXTRACTION` / `LLM_MODEL_GENERATION` | `claude-haiku-5-5` / `claude-sonnet-5-5` | model ids only come from here |
-| `LLM_TIMEOUT_SECONDS` | 60 | per call |
+| `LLM_TIMEOUT_SECONDS`, `LLM_TIMEOUT_GENERATION_SECONDS` | 60, 180 | per call, extraction / generation |
+| `LLM_SCHEMA_MAX_OPTIONAL`, `LLM_SCHEMA_MAX_UNION` | 24, 16 | API structured-output limits |
 | `LLM_MAX_ATTEMPTS`, `LLM_BACKOFF_*`, `LLM_RETRY_AFTER_MAX_SECONDS`, `LLM_OUTPUT_RETRIES` | 3, 1 / 2 / 15 / 0.25, 60, 2 | retry numbers |
 | `LLM_MAX_TOKENS` | 16000 | output limit per call |
 | `LLM_PRICE_*` | see `.env.example` | only for the cost estimate in logs |

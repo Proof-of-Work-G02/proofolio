@@ -215,9 +215,10 @@ only the enum value leaves the service.
 | Generated website draft fails the draft or section schemas | `DRAFT_INVALID` | `AI_OUTPUT_INVALID` |
 | LLM provider 5xx, overloaded or unreachable after retries | `LLM_UNAVAILABLE` | `AI_PROVIDER_UNAVAILABLE` |
 | LLM provider timeout or connection error after retries | `LLM_TIMEOUT` | `AI_PROVIDER_UNAVAILABLE` (`TIMEOUT` stays reserved for the Core watchdog) |
-| LLM provider rejects the request (HTTP 400) or the input is too large (HTTP 413) | `LLM_BAD_REQUEST`, `LLM_CONTENT_TOO_LARGE` | `SOURCE_UNREADABLE` (permanent, never retried) |
-| LLM refuses, or the answer is cut off (`max_tokens`) | `LLM_REFUSAL`, `LLM_TRUNCATED` | `AI_OUTPUT_INVALID` (counts as an invalid answer, retried like one) |
-| LLM provider rejects our key or permissions (HTTP 401/403), or any other unexpected 4xx | `LLM_AUTH`, `LLM_CLIENT_ERROR` | `INTERNAL_ERROR` (permanent: a deployment bug, not the user's data) |
+| LLM provider says the document cannot be processed (HTTP 400 about the PDF or document: unreadable, encrypted, too many pages) or the input is too large (HTTP 413) | `LLM_DOCUMENT_REJECTED`, `LLM_CONTENT_TOO_LARGE` | `SOURCE_UNREADABLE` (permanent, never retried) |
+| LLM refuses, or the answer is invalid JSON or breaks the schema | `LLM_REFUSAL`, `LLM_OUTPUT_INVALID` | `AI_OUTPUT_INVALID` (retried twice) |
+| LLM answer is cut off at `max_tokens` | `LLM_TRUNCATED` | `AI_OUTPUT_INVALID` (not retried: the same request is cut off again) |
+| LLM provider rejects our key or permissions (HTTP 401/403), or any other 4xx including an HTTP 400 that is not about the document (bad schema or parameter, retired model) | `LLM_AUTH`, `LLM_CLIENT_ERROR` | `INTERNAL_ERROR` (permanent: a deployment bug, not the user's data) |
 | LLM provider or GitHub 429 / secondary rate limit after retries | `UPSTREAM_RATE_LIMITED` | `EXTERNAL_RATE_LIMITED` |
 | S3 read or write fails after retries | `S3_ERROR` | `STORAGE_ERROR` |
 | Render worker error or static-file upload fails | `RENDER_FAILED`, `UPLOAD_FAILED` | `PUBLISH_ASSET_ERROR` |

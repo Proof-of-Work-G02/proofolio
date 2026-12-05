@@ -38,10 +38,13 @@ GOOD = json.dumps({"name": "Alex", "n": 1})
 SECRET_PROMPT = "PROMPT-WITH-PERSONAL-DATA-Alex-Popescu"
 
 
-def status_error(status: int, headers: dict[str, str] | None = None) -> anthropic.APIStatusError:
+def status_error(
+    status: int, headers: dict[str, str] | None = None, message: str = "boom"
+) -> anthropic.APIStatusError:
     request = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
     response = httpx2.Response(status, headers=headers or {}, request=request)
-    return anthropic.APIStatusError("boom", response=response, body=None)
+    body = {"type": "error", "error": {"type": "invalid_request_error", "message": message}}
+    return anthropic.APIStatusError(message, response=response, body=body)
 
 
 def response(text: str, stop: str = "end_turn") -> Any:
@@ -103,10 +106,19 @@ def test_invalid_then_valid_succeeds() -> None:
     assert len(sdk.requests) == 2
 
 
-def test_refusal_and_cut_off_count_as_invalid_output() -> None:
-    client, sdk, _ = make([response(GOOD, "refusal"), response(GOOD, "max_tokens"), response(GOOD)])
+def test_refusal_is_retried_like_invalid_output() -> None:
+    client, sdk, _ = make([response(GOOD, "refusal"), response(GOOD)])
     assert client.generate_json("p", SCHEMA)["name"] == "Alex"
-    assert len(sdk.requests) == 3
+    assert len(sdk.requests) == 2
+
+
+def test_cut_off_answer_fails_at_once_without_paid_retries() -> None:
+    client, sdk, _ = make([response('{"name": "Al', "max_tokens"), response(GOOD)])
+    with pytest.raises(PermanentError) as err:
+        client.generate_json("p", SCHEMA)
+    assert err.value.code is ErrorCode.AI_OUTPUT_INVALID
+    assert "LLM_MAX_TOKENS" in str(err.value)
+    assert len(sdk.requests) == 1
 
 
 def test_output_retries_come_from_config() -> None:
@@ -149,7 +161,7 @@ def test_timeout_and_connection_errors_are_transient() -> None:
 @pytest.mark.parametrize(
     ("status", "code"),
     [
-        (400, ErrorCode.SOURCE_UNREADABLE),
+        (400, ErrorCode.INTERNAL_ERROR),  # our request is wrong, not the user's file
         (413, ErrorCode.SOURCE_UNREADABLE),
         (401, ErrorCode.INTERNAL_ERROR),
         (403, ErrorCode.INTERNAL_ERROR),
@@ -163,6 +175,25 @@ def test_permanent_errors_are_not_retried(status: int, code: ErrorCode) -> None:
     assert err.value.code is code
     assert len(sdk.requests) == 1
     assert sleeps == []
+
+
+def test_400_about_the_document_is_source_unreadable_and_says_why() -> None:
+    err_in = status_error(400, message="The PDF specified is password protected.")
+    client, sdk, _ = make([err_in])
+    with pytest.raises(PermanentError) as err:
+        client.generate_json("p", SCHEMA)
+    assert err.value.code is ErrorCode.SOURCE_UNREADABLE
+    assert "HTTP 400" in str(err.value)
+    assert "password protected" in str(err.value)
+
+
+def test_400_about_the_schema_is_internal_error_with_the_api_message() -> None:
+    client, _, _ = make([status_error(400, message="Schema is too complex for compilation")])
+    with pytest.raises(PermanentError) as err:
+        client.generate_json("p", SCHEMA)
+    assert err.value.code is ErrorCode.INTERNAL_ERROR
+    assert "too complex" in str(err.value)
+    assert "invalid_request_error" in str(err.value)
 
 
 def test_transient_then_success() -> None:
@@ -219,7 +250,7 @@ def test_max_attempts_from_config() -> None:
 
 
 def test_request_shape_model_pdf_cache_schema_timeout() -> None:
-    client, sdk, _ = make([response(GOOD)], timeout_seconds=42.0)
+    client, sdk, _ = make([response(GOOD)], timeout_seconds=42.0, timeout_generation_seconds=99.0)
     client.generate_json(
         "extract",
         SCHEMA,
@@ -229,7 +260,7 @@ def test_request_shape_model_pdf_cache_schema_timeout() -> None:
     )
     req = sdk.requests[0]
     assert req["model"] == "claude-sonnet-5-5"
-    assert req["timeout"] == 42.0
+    assert req["timeout"] == 99.0  # generation has its own timeout
     assert req["system"][0]["cache_control"] == {"type": "ephemeral"}
     blocks = req["messages"][0]["content"]
     assert blocks[0]["type"] == "document"
@@ -239,6 +270,12 @@ def test_request_shape_model_pdf_cache_schema_timeout() -> None:
     assert fmt["type"] == "json_schema"
     assert '"minLength"' not in json.dumps(fmt["schema"])  # API does not accept it
     assert fmt["schema"]["additionalProperties"] is False
+
+
+def test_extraction_role_uses_the_extraction_timeout() -> None:
+    client, sdk, _ = make([response(GOOD)], timeout_seconds=42.0)
+    client.generate_json("p", SCHEMA)
+    assert sdk.requests[0]["timeout"] == 42.0
 
 
 def test_extraction_role_uses_extraction_model_from_config() -> None:
@@ -361,3 +398,60 @@ def test_fixture_client_without_schema_id_is_a_clear_permanent_error() -> None:
     with pytest.raises(PermanentError) as err:
         FixtureLLMClient().generate_json("p", SCHEMA)
     assert err.value.code is ErrorCode.INTERNAL_ERROR
+
+
+# --- API complexity limits (structured outputs: 24 optional properties, 16 unions) -----------
+
+
+def test_real_contract_schemas_are_checked_against_the_api_limits() -> None:
+    """Which contract schemas can use structured output as they are today."""
+    from proofolio_llm.schema import complexity
+
+    def stats(name: str) -> tuple[int, int]:
+        return complexity(to_api_schema(bundle_schema(load_schema(name))))
+
+    assert stats("extraction/github-result")[0] <= 24
+    assert stats("extraction/cv-result")[0] > 24  # too complex: falls back to the prompt
+    assert stats("extraction/linkedin-result")[0] > 24
+
+
+def test_complex_schema_is_sent_in_the_prompt_not_to_the_api() -> None:
+    schema = load_schema("extraction/cv-result")
+    example = FixtureLLMClient().generate_json("x", schema)
+    client, sdk, _ = make([response("```json\n" + json.dumps(example) + "\n```")])
+    assert client.generate_json("Extract the CV", schema)["schemaVersion"] == 1
+    req = sdk.requests[0]
+    assert "output_config" not in req  # the API would answer HTTP 400
+    prompt = req["messages"][0]["content"][-1]["text"]
+    assert prompt.startswith("Extract the CV")
+    assert '"additionalProperties":false' in prompt  # the (simplified) schema is in the prompt
+
+
+def test_simple_schema_still_uses_structured_output() -> None:
+    client, sdk, _ = make([response(GOOD)])
+    client.generate_json("p", SCHEMA)
+    assert "output_config" in sdk.requests[0]
+
+
+def test_complex_schema_answer_is_still_validated_and_retried() -> None:
+    schema = load_schema("extraction/cv-result")
+    client, sdk, _ = make([response('{"schemaVersion": 1}')] * 3)
+    with pytest.raises(PermanentError) as err:
+        client.generate_json("p", schema)
+    assert err.value.code is ErrorCode.AI_OUTPUT_INVALID
+    assert len(sdk.requests) == 3
+
+
+def test_api_schema_keeps_supported_formats_only() -> None:
+    api = to_api_schema(
+        {
+            "type": "object",
+            "properties": {
+                "when": {"type": "string", "format": "date-time"},
+                "odd": {"type": "string", "format": "x-custom"},
+            },
+        }
+    )
+    assert api["properties"]["when"]["format"] == "date-time"
+    assert "format" not in api["properties"]["odd"]
+    assert "format=x-custom" in api["properties"]["odd"]["description"]
