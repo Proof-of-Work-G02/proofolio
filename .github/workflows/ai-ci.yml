@@ -51,6 +51,10 @@ jobs:
         run: python -m pip install -e './services/_shared/python[worker,llm,dev]'
       - name: Lint, type-check and unit-test proofolio_worker
         run: python scripts/dev.py worker-test
+      - name: Lint, type-check and unit-test the CV extraction service
+        run: |
+          python -m pip install -e './services/cv-extraction[dev]'
+          python scripts/dev.py cv-extraction-test
       - name: Validate the AI test fixtures
         run: |
           python -m pip install -r tests/fixtures/requirements.txt

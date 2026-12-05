@@ -27,7 +27,7 @@ Owner: AI team. Every person, employer, school, project, email address and phone
 | `cv-04-ioana-marinescu` | PDF, **Romanian** with diacritics | result, values kept in Romanian |
 | `cv-05-luca-bianchi` | PDF, **very short** | result with only the fields the CV shows |
 | `cv-06-priya-raman` | DOCX with a header table, awards, volunteering | result |
-| `cv-07-sofia-lindqvist-scanned` | PDF, **scanned**: a picture, no text layer | `SOURCE_UNREADABLE` |
+| `cv-07-sofia-lindqvist-scanned` | PDF, **scanned**: a picture, no text layer | success (the model reads the page images) |
 | `cv-08-kenji-arai-encrypted` | PDF, **encrypted** (password in `manifest.json`) | `SOURCE_UNREADABLE` |
 | `linkedin-01-alex-popescu-full` | LinkedIn-style PDF with every section | result |
 | `linkedin-02-marcus-oyelaran-minimal` | name, headline, location, one job | result |
@@ -104,6 +104,6 @@ Do not edit generated files by hand: the next run overwrites them. If the schema
 
 ## Notes and open questions
 
-- **Scanned CVs.** The docs say a CV "scanned without text" is `SOURCE_UNREADABLE` (CV Extraction Service, failure events; Failure Handling Design §2), so `cv-07` expects a rejection. The profile it would produce with OCR is in `expected/cv/cv-07-sofia-lindqvist-scanned.if-readable.json` (valid against the schema, not required of the service). If the team adds OCR or vision input, change the manifest to a success.
+- **Scanned CVs.** `cv-07` has no text layer and is a success: the Claude API turns every PDF page into an image, so no OCR is needed (AI-10 decision, 2026-12-05). `prepare_cv` does not check for a text layer. The expected profile is `expected/cv/cv-07-sofia-lindqvist-scanned.json`.
 - **Not a LinkedIn PDF.** No dedicated error code exists, so `SOURCE_UNREADABLE` is used.
 - The Romanian CV uses the bundled DejaVu Sans font (`tools/fonts/`, free licence in the same folder) because the standard PDF fonts cannot draw ă, ș, ț.

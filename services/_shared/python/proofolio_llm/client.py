@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol, runtime_checkable
 
-from jsonschema import Draft202012Validator
+from jsonschema import Draft202012Validator, ValidationError
 
 from proofolio_contracts.models import ErrorCode
 from proofolio_llm.config import ModelRole
@@ -54,6 +54,15 @@ class SchemaViolation(Exception):
         super().__init__(reason)
 
 
+def _describe(error: ValidationError) -> str:
+    where = f"/{'/'.join(map(str, error.absolute_path))}"
+    if error.validator == "required":
+        # jsonschema reports one error per missing property: "'jobId' is a required property".
+        name = error.message.split("'")[1] if error.message.count("'") >= 2 else "?"
+        return f"{where} (required: {name})"
+    return f"{where} ({error.validator})"
+
+
 def parse_and_validate(text: str, validator: Draft202012Validator) -> dict[str, Any]:
     text = text.strip()
     if text.startswith("```"):  # a model answering without structured output may add a fence
@@ -67,7 +76,8 @@ def parse_and_validate(text: str, validator: Draft202012Validator) -> dict[str, 
     errors = sorted(validator.iter_errors(data), key=lambda e: list(map(str, e.absolute_path)))
     if errors:
         # Paths and keywords only: the messages contain personal data from the CV.
-        shown = [f"/{'/'.join(map(str, e.absolute_path))} ({e.validator})" for e in errors[:3]]
+        # A missing property is named: that is a schema field name, never CV content.
+        shown = [_describe(e) for e in errors[:3]]
         raise SchemaViolation(f"{len(errors)} schema error(s), first: {'; '.join(shown)}")
     return data
 

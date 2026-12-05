@@ -2,7 +2,7 @@
 # Windows without make: run `python scripts/dev.py <target>` instead.
 PYTHON ?= python3
 
-TARGETS := up down smoke reset migrate migrate-down migration-test ps logs contracts-setup contracts-validate contracts-types contracts-check contracts-breaking test backend-test worker-test worker-integration fixtures-validate
+TARGETS := up down smoke reset migrate migrate-down migration-test ps logs contracts-setup contracts-validate contracts-types contracts-check contracts-breaking test backend-test worker-test cv-extraction-test worker-integration fixtures-validate
 
 .PHONY: $(TARGETS)
 $(TARGETS):

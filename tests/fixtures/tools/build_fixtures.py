@@ -772,10 +772,6 @@ def main() -> None:
             cv_expected[i] = result
         else:
             entry["failure"] = {"stage": "CV_EXTRACTION", "sourceType": "CV", **case["failure"]}
-            if layout == "scanned":
-                path = f"expected/cv/{case['id']}.if-readable.json"
-                dump(ROOT / path, result)
-                entry["expectedIfReadable"] = path
         if layout == "encrypted":
             entry["password"] = cases.ENCRYPTED_PDF_PASSWORD
         manifest["cv"].append(entry)

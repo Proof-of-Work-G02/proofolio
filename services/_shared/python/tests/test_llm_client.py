@@ -476,3 +476,20 @@ def test_api_schema_keeps_supported_formats_only() -> None:
     assert api["properties"]["when"]["format"] == "date-time"
     assert "format" not in api["properties"]["odd"]
     assert "format=x-custom" in api["properties"]["odd"]["description"]
+
+
+def test_missing_required_fields_are_named_in_the_error() -> None:
+    from jsonschema import Draft202012Validator
+
+    from proofolio_llm.client import SchemaViolation, parse_and_validate
+
+    validator = Draft202012Validator(
+        {"type": "object", "required": ["a", "b", "c"], "properties": {"d": {"type": "string"}}}
+    )
+    with pytest.raises(SchemaViolation) as info:
+        parse_and_validate('{"b": 1}', validator)
+    assert "required: a" in info.value.reason and "required: c" in info.value.reason
+    assert "required: b" not in info.value.reason
+    with pytest.raises(SchemaViolation) as info:
+        parse_and_validate('{"a": 1, "b": 1, "c": 1, "d": 5}', validator)
+    assert info.value.reason.endswith("(type)")
