@@ -1,0 +1,226 @@
+"""``LLMClient`` implemented with the official Anthropic Python SDK."""
+
+from __future__ import annotations
+
+import base64
+import logging
+import random
+import time
+from collections.abc import Callable, Sequence
+from typing import Any
+
+import anthropic
+from jsonschema import Draft202012Validator
+
+from proofolio_contracts.models import ErrorCode
+from proofolio_llm.client import Document, SchemaViolation, output_invalid, parse_and_validate
+from proofolio_llm.config import ConfigError, LLMConfig, ModelRole
+from proofolio_llm.errors import LLMTransientError
+from proofolio_llm.schema import bundle_schema, to_api_schema
+from proofolio_worker.errors import PermanentError
+
+log = logging.getLogger("proofolio_llm")
+
+CACHE_READ_FACTOR = 0.1  # cache reads cost 10 % of the input price
+CACHE_WRITE_FACTOR = 1.25  # 5-minute cache writes cost 125 %
+
+
+def classify(exc: Exception) -> tuple[bool, ErrorCode]:
+    """(transient?, enum code) for a provider error. Implements the table in contracts/README.md."""
+    if isinstance(exc, anthropic.APIStatusError):
+        status = exc.status_code
+        if status == 429:
+            return True, ErrorCode.EXTERNAL_RATE_LIMITED
+        if status >= 500 or status in (408, 409):
+            return True, ErrorCode.AI_PROVIDER_UNAVAILABLE
+        if status in (400, 413):  # invalid request, content too large
+            return False, ErrorCode.SOURCE_UNREADABLE
+        return False, ErrorCode.INTERNAL_ERROR  # bad key, permission, not found: our bug
+    if isinstance(exc, anthropic.APIConnectionError):  # includes timeouts
+        return True, ErrorCode.AI_PROVIDER_UNAVAILABLE
+    return False, ErrorCode.INTERNAL_ERROR
+
+
+def _retry_after(exc: Exception) -> float | None:
+    response = getattr(exc, "response", None)
+    raw = response.headers.get("retry-after") if response is not None else None
+    try:
+        return float(raw) if raw is not None else None
+    except ValueError:
+        return None
+
+
+def _content_blocks(prompt: str, documents: Sequence[Document] | None) -> list[dict[str, Any]]:
+    blocks: list[dict[str, Any]] = []
+    for doc in documents or ():
+        if doc.media_type == "application/pdf":
+            source = {
+                "type": "base64",
+                "media_type": "application/pdf",
+                "data": base64.standard_b64encode(doc.data).decode("ascii"),
+            }
+        elif doc.media_type == "text/plain":
+            source = {
+                "type": "text",
+                "media_type": "text/plain",
+                "data": doc.data.decode("utf-8", errors="replace"),
+            }
+        else:
+            raise PermanentError(
+                ErrorCode.SOURCE_UNREADABLE,
+                f"unsupported document type {doc.media_type!r} (PDF or plain text only)",
+            )
+        block: dict[str, Any] = {"type": "document", "source": source}
+        if doc.name:
+            block["title"] = doc.name
+        blocks.append(block)
+    blocks.append({"type": "text", "text": prompt})
+    return blocks
+
+
+class AnthropicLLMClient:
+    def __init__(
+        self,
+        config: LLMConfig,
+        sdk_client: Any | None = None,
+        sleep: Callable[[float], None] = time.sleep,
+        rng: random.Random | None = None,
+    ) -> None:
+        if sdk_client is None:
+            if not config.api_key:
+                raise ConfigError(
+                    "ANTHROPIC_API_KEY is not set (use LLM_PROVIDER=fake without a key)"
+                )
+            # max_retries=0: this class is the ONE retry layer (Failure Handling Design §4.1).
+            sdk_client = anthropic.Anthropic(
+                api_key=config.api_key, max_retries=0, timeout=config.timeout_seconds
+            )
+        self._sdk = sdk_client
+        self._cfg = config
+        self._sleep = sleep
+        self._rng = rng or random.Random()
+
+    # -- public ---------------------------------------------------------------------------------
+
+    def generate_json(
+        self,
+        prompt: str,
+        schema: dict[str, Any],
+        documents: Sequence[Document] | None = None,
+        model_role: ModelRole = "extraction",
+        *,
+        system: str | None = None,
+    ) -> dict[str, Any]:
+        cfg = self._cfg
+        full = bundle_schema(schema, cfg.contracts_dir)
+        validator = Draft202012Validator(full)
+        api_schema = to_api_schema(full)
+        content = _content_blocks(prompt, documents)
+        total = 1 + cfg.output_retries
+        reason = ""
+        for attempt in range(1, total + 1):
+            text = self._call(model_role, system, content, api_schema, attempt)
+            try:
+                return parse_and_validate(text, validator)
+            except SchemaViolation as bad:
+                reason = bad.reason
+                log.warning(
+                    "llm output invalid role=%s attempt=%d/%d: %s",
+                    model_role,
+                    attempt,
+                    total,
+                    reason,
+                )
+        raise output_invalid(reason, total)
+
+    # -- one model call, with in-process retries for transient errors ---------------------------
+
+    def _call(
+        self,
+        role: ModelRole,
+        system: str | None,
+        content: list[dict[str, Any]],
+        api_schema: dict[str, Any],
+        output_attempt: int,
+    ) -> str:
+        cfg = self._cfg
+        model = cfg.model_for(role)
+        request: dict[str, Any] = {
+            "model": model,
+            "max_tokens": cfg.max_tokens,
+            "messages": [{"role": "user", "content": content}],
+            "output_config": {"format": {"type": "json_schema", "schema": api_schema}},
+            "timeout": cfg.timeout_seconds,
+        }
+        if system:
+            request["system"] = [
+                {"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}
+            ]
+        for attempt in range(1, cfg.max_attempts + 1):
+            started = time.monotonic()
+            try:
+                response = self._sdk.messages.create(**request)
+            except Exception as exc:  # noqa: BLE001 - classified right below
+                transient, code = classify(exc)
+                if not transient:
+                    raise PermanentError(
+                        code, f"LLM request rejected ({type(exc).__name__})"
+                    ) from None
+                if attempt >= cfg.max_attempts:
+                    raise LLMTransientError(
+                        code, f"{type(exc).__name__} persisted after {attempt} attempt(s)"
+                    ) from None
+                delay = self._delay(attempt, _retry_after(exc))
+                log.warning(
+                    "llm transient error role=%s %s attempt=%d/%d, retrying in %.1fs",
+                    role, type(exc).__name__, attempt, cfg.max_attempts, delay,
+                )  # fmt: skip
+                self._sleep(delay)
+                continue
+            self._log_usage(
+                role, model, response, time.monotonic() - started, attempt, output_attempt
+            )
+            if response.stop_reason in ("refusal", "max_tokens"):
+                return ""  # not valid JSON for the schema: counts as an invalid answer
+            return "".join(b.text for b in response.content if getattr(b, "type", "") == "text")
+        raise AssertionError("unreachable")  # pragma: no cover
+
+    def _delay(self, attempt: int, retry_after: float | None) -> float:
+        cfg = self._cfg
+        base = cfg.backoff_base_seconds * cfg.backoff_factor ** (attempt - 1)
+        delay = min(
+            cfg.backoff_cap_seconds, base * (1 + self._rng.uniform(-cfg.jitter, cfg.jitter))
+        )
+        if retry_after is not None:
+            delay = max(delay, min(retry_after, cfg.retry_after_max_seconds))
+        return max(0.0, delay)
+
+    def _log_usage(
+        self,
+        role: ModelRole,
+        model: str,
+        response: Any,
+        seconds: float,
+        attempt: int,
+        out_attempt: int,
+    ) -> None:
+        u = response.usage
+        inp = u.input_tokens or 0
+        out = u.output_tokens or 0
+        c_read = getattr(u, "cache_read_input_tokens", 0) or 0
+        c_write = getattr(u, "cache_creation_input_tokens", 0) or 0
+        price = self._cfg.price_for(role)
+        cost = (
+            inp * price.input_per_mtok
+            + c_read * price.input_per_mtok * CACHE_READ_FACTOR
+            + c_write * price.input_per_mtok * CACHE_WRITE_FACTOR
+            + out * price.output_per_mtok
+        ) / 1_000_000
+        # Counts and cost only. Never the prompt, the document or the answer.
+        log.info(
+            "llm call ok role=%s model=%s input_tokens=%d output_tokens=%d "
+            "cache_read_tokens=%d cache_write_tokens=%d est_cost_usd=%.6f latency_ms=%d "
+            "call_attempt=%d output_attempt=%d stop_reason=%s",
+            role, model, inp, out, c_read, c_write, cost, int(seconds * 1000), attempt, out_attempt,
+            response.stop_reason,
+        )  # fmt: skip

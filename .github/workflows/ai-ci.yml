@@ -48,7 +48,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install the shared libraries and test tools
-        run: python -m pip install -e './services/_shared/python[worker,dev]'
+        run: python -m pip install -e './services/_shared/python[worker,llm,dev]'
       - name: Lint, type-check and unit-test proofolio_worker
         run: python scripts/dev.py worker-test
       - name: Validate the AI test fixtures

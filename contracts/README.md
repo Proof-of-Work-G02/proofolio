@@ -177,7 +177,7 @@ change) but never repurpose one.
 | `SOURCE_NOT_FOUND` | Permanent (for example an unknown GitHub user) | No |
 | `SOURCE_EMPTY` | Permanent (no usable content) | No |
 | `AI_OUTPUT_INVALID` | Permanent after LLM-output retries | Yes |
-| `AI_PROVIDER_UNAVAILABLE` | Transient, retries exhausted | Yes |
+| `AI_PROVIDER_UNAVAILABLE` | Transient, retries exhausted (5xx, overloaded, timeout) | Yes |
 | `EXTERNAL_RATE_LIMITED` | Transient, retries exhausted (GitHub, LLM provider) | Yes |
 | `STORAGE_ERROR` | Transient, retries exhausted | Yes |
 | `INTERNAL_ERROR` | Either | Yes |
@@ -214,6 +214,10 @@ only the enum value leaves the service.
 | LLM output fails schema validation after its retries | `LLM_OUTPUT_INVALID` | `AI_OUTPUT_INVALID` |
 | Generated website draft fails the draft or section schemas | `DRAFT_INVALID` | `AI_OUTPUT_INVALID` |
 | LLM provider 5xx, overloaded or unreachable after retries | `LLM_UNAVAILABLE` | `AI_PROVIDER_UNAVAILABLE` |
+| LLM provider timeout or connection error after retries | `LLM_TIMEOUT` | `AI_PROVIDER_UNAVAILABLE` (`TIMEOUT` stays reserved for the Core watchdog) |
+| LLM provider rejects the request (HTTP 400) or the input is too large (HTTP 413) | `LLM_BAD_REQUEST`, `LLM_CONTENT_TOO_LARGE` | `SOURCE_UNREADABLE` (permanent, never retried) |
+| LLM refuses, or the answer is cut off (`max_tokens`) | `LLM_REFUSAL`, `LLM_TRUNCATED` | `AI_OUTPUT_INVALID` (counts as an invalid answer, retried like one) |
+| LLM provider rejects our key or permissions (HTTP 401/403), or any other unexpected 4xx | `LLM_AUTH`, `LLM_CLIENT_ERROR` | `INTERNAL_ERROR` (permanent: a deployment bug, not the user's data) |
 | LLM provider or GitHub 429 / secondary rate limit after retries | `UPSTREAM_RATE_LIMITED` | `EXTERNAL_RATE_LIMITED` |
 | S3 read or write fails after retries | `S3_ERROR` | `STORAGE_ERROR` |
 | Render worker error or static-file upload fails | `RENDER_FAILED`, `UPLOAD_FAILED` | `PUBLISH_ASSET_ERROR` |
