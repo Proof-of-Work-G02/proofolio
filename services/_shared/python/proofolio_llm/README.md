@@ -88,5 +88,6 @@ One test against the real API, never run in CI (it costs a little money):
 
 ```sh
 export ANTHROPIC_API_KEY=...   # PowerShell: $env:ANTHROPIC_API_KEY = "..."
-python services/_shared/python/examples/llm_smoke.py
+python services/_shared/python/examples/llm_smoke.py            # cv-result and website-draft
+python services/_shared/python/examples/llm_smoke.py cv-result  # only one
 ```
