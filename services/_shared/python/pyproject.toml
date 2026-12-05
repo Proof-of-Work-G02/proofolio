@@ -9,10 +9,13 @@ dependencies = ["pydantic[email]>=2.11,<3"]
 db = ["alembic>=1.16,<2", "psycopg[binary]>=3.2,<4", "pydantic-settings>=2.7,<3", "sqlalchemy>=2.0,<2.1"]
 # proofolio_worker (AI-7). Services that run a queue worker install `proofolio-shared[worker]`.
 worker = ["boto3>=1.35,<2"]
+# proofolio_llm (AI-9). Needs the worker extra too (it reuses the error classes).
+llm = ["anthropic>=2.17,<3", "jsonschema>=4.23,<5"]
 dev = [
     "boto3-stubs[s3,sqs]>=1.35,<2",
     "mypy>=1.15,<3",
     "pytest>=8,<10",
+    "types-jsonschema>=4.23",
     "ruff>=0.11,<1",
 ]
 
@@ -26,6 +29,7 @@ include = ["proofolio_*"]
 [tool.setuptools.package-data]
 proofolio_db = ["py.typed"]
 proofolio_worker = ["py.typed"]
+proofolio_llm = ["py.typed"]
 
 [tool.ruff]
 target-version = "py312"
@@ -39,7 +43,7 @@ select = ["E", "F", "I", "UP"]
 python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
-files = ["proofolio_worker", "tests"]
+files = ["proofolio_worker", "proofolio_llm", "tests"]
 
 [[tool.mypy.overrides]]
 module = ["proofolio_contracts", "proofolio_contracts.*"]

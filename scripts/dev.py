@@ -23,7 +23,7 @@
     python scripts/dev.py backend-test        Core Backend lint, type checks and tests
     python scripts/dev.py frontend-test       frontend lint, tests, app and Storybook builds
                                               (add `smoke` after `up` for the compose-smoke check)
-    python scripts/dev.py worker-test         proofolio_worker lint, type checks and unit tests (AI-7)
+    python scripts/dev.py worker-test         proofolio_worker and proofolio_llm lint, type checks and unit tests (AI-7, AI-9)
     python scripts/dev.py worker-integration  proofolio_worker against the running stack (after `up`)
     python scripts/dev.py fixtures-validate   AI test fixtures: schemas, manifest, inputs, no real personal data (AI-8)
 
