@@ -401,12 +401,11 @@ CVS: list[dict[str, Any]] = [
         "layout": "scanned",
         "lang": "en",
         "profile": SOFIA_CV,
-        "outcome": "FAILED",
-        "failure": {"errorCode": "SOURCE_UNREADABLE", "retryable": False},
+        "outcome": "SUCCESS",
         "traits": ["pdf", "scanned", "image-only", "no-text-layer"],
         "note": (
-            "Pages are pictures with no text layer. The docs say a CV 'scanned without text' is "
-            "SOURCE_UNREADABLE; the profile is kept as expectedIfReadable in case OCR is added."
+            "Pages are pictures with no text layer. The model reads them through its PDF vision "
+            "input (AI-10: no OCR step, no text-layer check), so this is a success."
         ),
     },
     {

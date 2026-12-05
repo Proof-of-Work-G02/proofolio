@@ -107,15 +107,9 @@
         "image-only",
         "no-text-layer"
       ],
-      "outcome": "FAILED",
-      "note": "Pages are pictures with no text layer. The docs say a CV 'scanned without text' is SOURCE_UNREADABLE; the profile is kept as expectedIfReadable in case OCR is added.",
-      "failure": {
-        "stage": "CV_EXTRACTION",
-        "sourceType": "CV",
-        "errorCode": "SOURCE_UNREADABLE",
-        "retryable": false
-      },
-      "expectedIfReadable": "expected/cv/cv-07-sofia-lindqvist-scanned.if-readable.json"
+      "outcome": "SUCCESS",
+      "note": "Pages are pictures with no text layer. The model reads them through its PDF vision input (AI-10: no OCR step, no text-layer check), so this is a success.",
+      "expected": "expected/cv/cv-07-sofia-lindqvist-scanned.json"
     },
     {
       "id": "cv-08-kenji-arai-encrypted",
