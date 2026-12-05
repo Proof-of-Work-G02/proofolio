@@ -13,11 +13,16 @@ from botocore.exceptions import ClientError
 from proofolio_worker.config import S3Config
 
 
+class ObjectNotFound(KeyError):
+    """The object does not exist (S3 ``NoSuchKey``)."""
+
+
 class ObjectStore(Protocol):
     """What the worker needs from storage. Tests use an in-memory fake."""
 
     def exists(self, bucket: str, key: str) -> bool: ...
     def get_json(self, bucket: str, key: str) -> Any: ...
+    def get_bytes(self, bucket: str, key: str) -> bytes: ...
     def put_json(self, bucket: str, key: str, data: Any) -> None: ...
     def put_object(self, bucket: str, key: str, body: bytes, content_type: str) -> None: ...
 
@@ -47,6 +52,17 @@ class S3Client:
     def get_json(self, bucket: str, key: str) -> Any:
         obj = self._client.get_object(Bucket=bucket, Key=key)
         return json.loads(obj["Body"].read())
+
+    def get_bytes(self, bucket: str, key: str) -> bytes:
+        """Raw object content. Raises ``ObjectNotFound`` if the key does not exist."""
+        try:
+            obj = self._client.get_object(Bucket=bucket, Key=key)
+        except ClientError as err:
+            if err.response.get("Error", {}).get("Code") in {"404", "NoSuchKey", "NotFound"}:
+                raise ObjectNotFound(key) from None
+            raise
+        data: bytes = obj["Body"].read()
+        return data
 
     def put_json(self, bucket: str, key: str, data: Any) -> None:
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")

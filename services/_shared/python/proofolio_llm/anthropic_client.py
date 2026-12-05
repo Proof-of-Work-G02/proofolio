@@ -119,6 +119,18 @@ def _content_blocks(prompt: str, documents: Sequence[Document] | None) -> list[d
     return blocks
 
 
+def _retry_hint(reason: str) -> dict[str, Any]:
+    """Extra text block for a retry. ``reason`` comes from ``SchemaViolation``: it names schema
+    paths and keywords only, never values from the answer."""
+    return {
+        "type": "text",
+        "text": (
+            f"Your previous answer was rejected: {reason}. Answer again with ONE complete JSON "
+            "object that fixes this."
+        ),
+    }
+
+
 class _SchemaRejected(Exception):
     """HTTP 400 that blames the structured-output schema. Handled inside ``generate_json``."""
 
@@ -187,9 +199,11 @@ class AnthropicLLMClient:
         total = 1 + cfg.output_retries
         reason = ""
         for attempt in range(1, total + 1):
+            # A retry tells the model what was wrong (paths and keywords only, no CV values).
+            sent = content + [_retry_hint(reason)] if reason else content
             try:
                 text = self._call(
-                    model_role, system, content, api_schema if use_api_schema else None, attempt
+                    model_role, system, sent, api_schema if use_api_schema else None, attempt
                 )
             except _SchemaRejected:
                 # The API refused the schema for a reason the published limits do not cover
@@ -200,7 +214,8 @@ class AnthropicLLMClient:
                 use_api_schema = False
                 self._rejected.add(schema_key)  # do not waste a call on it again
                 content = _content_blocks(_prompt_with_schema(prompt, api_schema), documents)
-                text = self._call(model_role, system, content, None, attempt)
+                sent = content + [_retry_hint(reason)] if reason else content
+                text = self._call(model_role, system, sent, None, attempt)
             try:
                 return parse_and_validate(text, validator)
             except SchemaViolation as bad:
