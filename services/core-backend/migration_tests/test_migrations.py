@@ -176,25 +176,29 @@ def test_auth_uses_migrated_postgres_and_reuses_identity(
         },
     )
     app = create_app(Settings())
-    with TestClient(app, base_url="https://localhost") as client:
-        missing = client.get("/auth/me")
-        assert missing.status_code == 401
-        assert missing.json()["error"]["code"] == "UNAUTHENTICATED"
-        user_ids = []
-        for _ in range(2):
-            start = client.get("/auth/github/start", follow_redirects=False)
-            assert start.status_code == 307
-            state = parse_qs(urlsplit(start.headers["location"]).query)["state"][0]
-            callback = client.get(
-                "/auth/github/callback",
-                params={"code": "mock", "state": state},
-                follow_redirects=False,
-            )
-            assert callback.status_code == 307
-            me = client.get("/auth/me")
-            assert me.status_code == 200
-            user_ids.append(me.json()["user"]["id"])
-        assert user_ids[0] == user_ids[1]
+    try:
+        with TestClient(app, base_url="https://localhost") as client:
+            missing = client.get("/auth/me")
+            assert missing.status_code == 401
+            assert missing.json()["error"]["code"] == "UNAUTHENTICATED"
+            user_ids = []
+            for _ in range(2):
+                start = client.get("/auth/github/start", follow_redirects=False)
+                assert start.status_code == 307
+                state = parse_qs(urlsplit(start.headers["location"]).query)["state"][0]
+                callback = client.get(
+                    "/auth/github/callback",
+                    params={"code": "mock", "state": state},
+                    follow_redirects=False,
+                )
+                assert callback.status_code == 307
+                me = client.get("/auth/me")
+                assert me.status_code == 200
+                user_ids.append(me.json()["user"]["id"])
+            assert user_ids[0] == user_ids[1]
+    finally:
+        if hasattr(app.state, "session_factory"):
+            app.state.session_factory.kw["bind"].dispose()
     with migrated_engine.connect() as connection:
         assert (
             connection.scalar(
