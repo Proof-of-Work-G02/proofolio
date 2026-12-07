@@ -38,6 +38,45 @@ Copy `.env.example` to `.env.local` (ignored by git) and change it if your backe
 
 Only `src/config.ts` reads environment variables. Everywhere else, import `config` from it (or use `apiUrl()` from `src/api/url.ts`). Every `VITE_` variable ends up in the browser, so never put a secret in one.
 
+## Calling the Core Backend
+
+Use the typed client in `src/api`. It covers every operation in `contracts/openapi/core-api.yaml`, and its request and response types come from `@proofolio/contract-types` (generated from `contracts/schemas`), so a contract change shows up as a type error here.
+
+```ts
+import { api, isApiError } from "../api/index.ts";
+
+const { templates } = await api.listTemplates();
+const job = await api.createJob({ cv: file, templateId: "classic", githubUsername: "alex" });
+const status = await api.getJob(job.jobId, { signal }); // poll this
+
+try {
+  await api.publishWebsite(websiteId, { slug: "alex-popescu" });
+} catch (error) {
+  if (isApiError(error, "SLUG_TAKEN")) {
+    /* ask for another slug */
+  }
+}
+```
+
+| Method              | Endpoint                                 |
+| ------------------- | ---------------------------------------- |
+| `createJob`         | `POST /api/jobs` (multipart)             |
+| `getJob`            | `GET /api/jobs/{jobId}`                  |
+| `retryJob`          | `POST /api/jobs/{jobId}/retry`           |
+| `listTemplates`     | `GET /api/templates`                     |
+| `listWebsites`      | `GET /api/websites`                      |
+| `getWebsitePreview` | `GET /api/websites/{websiteId}/preview`  |
+| `publishWebsite`    | `POST /api/websites/{websiteId}/publish` |
+
+- Every call sends the session cookie. POST calls also send `X-CSRF-Token`.
+- A non-2xx answer throws `ApiError` with `status`, `code` (from the error-code enum), `message` (safe to show), `requestId`, `details` (422) and `retryAfterSeconds` (429). Branch on `code`, never on `message`. No answer at all throws `NetworkError`. An aborted call rejects with the signal's reason.
+- Nothing is retried automatically. `POST /api/jobs` must never be (Communication Standards §6.5).
+- **CSRF token (provisional):** the contract only says the token is `csrfToken` from `GET /auth/me`. `/auth/*` (BE-10) is not specified yet, so this lives alone in `src/api/csrf.ts` behind the `CsrfTokenSource` interface. Change only that file once BE-10 lands.
+
+### Mocks in tests
+
+`src/api/mocks/handlers.ts` holds [MSW](https://mswjs.io) handlers that answer with the contract examples in `contracts/examples/`. Call `setupMockServer()` from `src/test/mockServer.ts` at the top of a test file, and override one endpoint with `server.use(...)`. Unhandled requests fail the test. The mocks are not wired into `npm run dev`.
+
 ## Scripts
 
 | Command                   | What it does                                                             |
@@ -59,11 +98,11 @@ CI (`frontend-ci`) runs `npm ci`, `npm run lint`, `npm test`, `npm run test:stor
 
 ```
 src/
-  api/          calls to the Core Backend (the typed client comes in FE-22)
+  api/          the typed Core Backend client (FE-22); mocks/ has its MSW handlers
   components/   shared, feature-free UI components and the route layout
   features/     one folder per feature: its components, hooks and state
   pages/        one component per route; pages compose features
-  test/         test setup and helpers (renderRoute renders the real route table)
+  test/         test setup and helpers (renderRoute renders the real route table, mockServer the API mock)
   config.ts     the only place that reads environment variables
   routes.tsx    the route table
   main.tsx      entry point
