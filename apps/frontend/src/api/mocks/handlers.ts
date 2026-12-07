@@ -1,12 +1,14 @@
 /**
  * MSW request handlers for the Core Backend public API (contracts/openapi/core-api.yaml).
- * They answer the happy path with the contract examples. Override one in a test with
- * `server.use(...)` to simulate an error.
+ * `handlers` answer the happy path with the contract examples. `scenarioHandlers` holds one
+ * named error case per contract status; put it in front of `handlers` to trigger it:
+ * `server.use(...scenarioHandlers["slug-taken"])` in a test, or `?mock=slug-taken` in
+ * `npm run dev:mock` (see browser.ts).
  *
- * Usable in tests (msw/node, see src/test/mockServer.ts). Not wired into `npm run dev`.
+ * Used by tests (msw/node, src/test/mockServer.ts) and by the dev:mock browser worker.
  */
 import type { ErrorCode, ErrorResponse } from "@proofolio/contract-types";
-import { http, HttpResponse } from "msw";
+import { http, HttpResponse, type HttpHandler } from "msw";
 import { config } from "../../config.ts";
 import { fixtures, MOCK_CSRF_TOKEN } from "./fixtures.ts";
 
@@ -92,3 +94,74 @@ export const handlers = [
     );
   }),
 ];
+
+/**
+ * Named error cases. Codes and statuses come from contracts/openapi/core-api.yaml and HTTP API
+ * Contracts §6; each scenario only touches the operations the contract lists that status for.
+ */
+export const scenarioHandlers = {
+  /** 401 UNAUTHENTICATED on every /api call (expired session). /auth/me is left alone. */
+  unauthenticated: [
+    http.all(`${api}/*`, () => errorResponse(401, "UNAUTHENTICATED", "Please sign in again.")),
+  ],
+  /** 403 FORBIDDEN (not CSRF) on createJob, retryJob and publishWebsite. */
+  forbidden: [
+    http.post(`${api}/jobs`, forbidden),
+    http.post(`${api}/jobs/:jobId/retry`, forbidden),
+    http.post(`${api}/websites/:websiteId/publish`, forbidden),
+  ],
+  /** 404 NOT_FOUND on getJob, retryJob, getWebsitePreview and publishWebsite. */
+  "not-found": [
+    http.get(`${api}/jobs/:jobId`, notFound),
+    http.post(`${api}/jobs/:jobId/retry`, notFound),
+    http.get(`${api}/websites/:websiteId/preview`, notFound),
+    http.post(`${api}/websites/:websiteId/publish`, notFound),
+  ],
+  /** 409 SLUG_TAKEN on publishWebsite. */
+  "slug-taken": [
+    http.post(`${api}/websites/:websiteId/publish`, () =>
+      errorResponse(409, "SLUG_TAKEN", fixtures.errorResponse.error.message),
+    ),
+  ],
+  /** 413 FILE_TOO_LARGE on createJob. */
+  "file-too-large": [
+    http.post(`${api}/jobs`, () =>
+      errorResponse(413, "FILE_TOO_LARGE", "That file is too large. Upload a smaller file."),
+    ),
+  ],
+  /** 415 UNSUPPORTED_FILE_TYPE on createJob. */
+  "unsupported-file-type": [
+    http.post(`${api}/jobs`, () =>
+      errorResponse(415, "UNSUPPORTED_FILE_TYPE", "Upload your CV as a PDF or DOCX file."),
+    ),
+  ],
+  /** 422 VALIDATION_ERROR with field details on createJob and publishWebsite. */
+  "validation-error": [
+    http.post(`${api}/jobs`, () =>
+      errorResponse(422, "VALIDATION_ERROR", "Some fields need attention.", {
+        details: [{ field: "githubUsername", message: "This is not a valid GitHub username." }],
+      }),
+    ),
+    http.post(`${api}/websites/:websiteId/publish`, () =>
+      errorResponse(422, "VALIDATION_ERROR", "Some fields need attention.", {
+        details: [{ field: "slug", message: "Use lowercase letters, digits and hyphens." }],
+      }),
+    ),
+  ],
+} satisfies Record<string, HttpHandler[]>;
+
+export type MockScenario = keyof typeof scenarioHandlers;
+
+export const MOCK_SCENARIOS = Object.keys(scenarioHandlers) as MockScenario[];
+
+export function isMockScenario(value: string): value is MockScenario {
+  return Object.hasOwn(scenarioHandlers, value);
+}
+
+function forbidden() {
+  return errorResponse(403, "FORBIDDEN", "You don't have permission to do that.");
+}
+
+function notFound() {
+  return errorResponse(404, "NOT_FOUND", "We couldn't find that.");
+}

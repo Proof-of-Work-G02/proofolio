@@ -68,6 +68,12 @@ export interface ApiClientOptions {
   csrf: CsrfTokenSource;
   /** Defaults to the global fetch, looked up on every call so test interceptors apply. */
   fetch?: typeof fetch;
+  /**
+   * Called when an /api call answers 401 (no or expired session), before the ApiError is
+   * thrown. The app uses it to send the user to /login. Not called for a 401 from the CSRF
+   * token fetch (GET /auth/me), which only means "not signed in yet".
+   */
+  onUnauthenticated?: (error: ApiError) => void;
 }
 
 type Method = "GET" | "POST";
@@ -113,6 +119,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       const error = await toApiError(response);
       // The session's token changed (or was never valid): fetch a fresh one next time.
       if (error.code === "CSRF_INVALID") csrf.invalidate();
+      if (response.status === 401) options.onUnauthenticated?.(error);
       throw error;
     }
     try {

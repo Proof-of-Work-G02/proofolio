@@ -1,9 +1,32 @@
 /// <reference types="vitest/config" />
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { rm } from "node:fs/promises";
+import path from "node:path";
+import { defineConfig, type Plugin } from "vite";
+
+/**
+ * public/mockServiceWorker.js (from `npx msw init public/`) is only for `npm run dev:mock`.
+ * Vite copies all of public/ into a build, so remove the worker from every build that is not
+ * in mock mode.
+ */
+function dropMockWorkerFromBuild(): Plugin {
+  let outDir = "";
+  let isMockMode = false;
+  return {
+    name: "proofolio:drop-mock-worker",
+    apply: "build",
+    configResolved(resolved) {
+      outDir = path.resolve(resolved.root, resolved.build.outDir);
+      isMockMode = resolved.env.VITE_USE_MOCKS === "true";
+    },
+    async closeBundle() {
+      if (!isMockMode) await rm(path.join(outDir, "mockServiceWorker.js"), { force: true });
+    },
+  };
+}
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), dropMockWorkerFromBuild()],
   server: {
     // Matches FRONTEND_URL in the root .env.example, which the Core Backend allows for CORS.
     port: 5173,
