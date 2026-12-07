@@ -10,6 +10,9 @@ export const server = setupServer(...handlers);
 
 export function setupMockServer() {
   beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
-  afterEach(() => server.resetHandlers());
+  afterEach(() => {
+    server.resetHandlers();
+    server.events.removeAllListeners();
+  });
   afterAll(() => server.close());
 }

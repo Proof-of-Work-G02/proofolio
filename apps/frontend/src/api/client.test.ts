@@ -3,7 +3,7 @@ import { server, setupMockServer } from "../test/mockServer.ts";
 import { createApiClient } from "./client.ts";
 import { createAuthMeCsrfSource } from "./csrf.ts";
 import { ApiError, NetworkError, isApiError } from "./errors.ts";
-import { errorResponse } from "./mocks/handlers.ts";
+import { errorResponse, scenarioHandlers } from "./mocks/handlers.ts";
 import { fixtures, MOCK_CSRF_TOKEN } from "./mocks/fixtures.ts";
 
 setupMockServer();
@@ -148,21 +148,15 @@ describe("api client: errors", () => {
     expect((error as ApiError).requestId).toMatch(/^req-mock-/);
   });
 
-  it("maps 409 SLUG_TAKEN and NOT_READY", async () => {
+  it("maps 409 NOT_READY from the preview", async () => {
     server.use(
-      http.post(`${API}/websites/:id/publish`, () =>
-        HttpResponse.json(fixtures.errorResponse, { status: 409 }),
-      ),
       http.get(`${API}/websites/:id/preview`, () =>
         errorResponse(409, "NOT_READY", "Your site is still being generated."),
       ),
     );
-    const client = makeClient();
-    expect(await rejection(client.publishWebsite("w", { slug: "alex-popescu" }))).toMatchObject({
-      code: "SLUG_TAKEN",
-      requestId: "req-123",
+    expect(await rejection(makeClient().getWebsitePreview("w"))).toMatchObject({
+      code: "NOT_READY",
     });
-    expect(await rejection(client.getWebsitePreview("w"))).toMatchObject({ code: "NOT_READY" });
   });
 
   it("keeps VALIDATION_ERROR details", async () => {
@@ -223,6 +217,96 @@ describe("api client: errors", () => {
     );
     await rejection(makeClient().createJob({ cv: cv(), templateId: "classic" }));
     expect(calls).toBe(1);
+  });
+});
+
+describe("api client: one test per error status (mock scenarios)", () => {
+  it("401 UNAUTHENTICATED calls onUnauthenticated, then throws", async () => {
+    server.use(...scenarioHandlers.unauthenticated);
+    const onUnauthenticated = vi.fn();
+    const client = createApiClient({
+      baseUrl: API,
+      csrf: createAuthMeCsrfSource({ url: AUTH_ME }),
+      onUnauthenticated,
+    });
+    const error = await rejection(client.getJob("job-456"));
+    expect(error).toMatchObject({ status: 401, code: "UNAUTHENTICATED" });
+    expect(onUnauthenticated).toHaveBeenCalledExactlyOnceWith(error);
+  });
+
+  it("a 401 from the CSRF fetch (/auth/me) does not call onUnauthenticated", async () => {
+    server.use(http.get(AUTH_ME, () => errorResponse(401, "UNAUTHENTICATED", "Please sign in.")));
+    const onUnauthenticated = vi.fn();
+    const client = createApiClient({
+      baseUrl: API,
+      csrf: createAuthMeCsrfSource({ url: AUTH_ME }),
+      onUnauthenticated,
+    });
+    expect(await rejection(client.retryJob("job-456"))).toMatchObject({ status: 401 });
+    expect(onUnauthenticated).not.toHaveBeenCalled();
+  });
+
+  it("403 FORBIDDEN (not CSRF) keeps the CSRF token", async () => {
+    server.use(...scenarioHandlers.forbidden);
+    let authMeCalls = 0;
+    server.events.on("request:start", ({ request }) => {
+      if (request.url === AUTH_ME) authMeCalls += 1;
+    });
+    const client = makeClient();
+    for (let i = 0; i < 2; i += 1) {
+      expect(await rejection(client.publishWebsite("w", { slug: "a" }))).toMatchObject({
+        status: 403,
+        code: "FORBIDDEN",
+      });
+    }
+    server.events.removeAllListeners();
+    expect(authMeCalls).toBe(1);
+  });
+
+  it("404 NOT_FOUND", async () => {
+    server.use(...scenarioHandlers["not-found"]);
+    expect(await rejection(makeClient().getJob("job-999"))).toMatchObject({
+      status: 404,
+      code: "NOT_FOUND",
+    });
+  });
+
+  it("409 SLUG_TAKEN on publish", async () => {
+    server.use(...scenarioHandlers["slug-taken"]);
+    const error = await rejection(makeClient().publishWebsite("w", { slug: "alex-popescu" }));
+    expect(error).toMatchObject({
+      status: 409,
+      code: "SLUG_TAKEN",
+      message: "The requested subdomain is unavailable.",
+    });
+    expect((error as ApiError).requestId).toMatch(/^req-mock-/);
+  });
+
+  it("413 FILE_TOO_LARGE on createJob", async () => {
+    server.use(...scenarioHandlers["file-too-large"]);
+    expect(
+      await rejection(makeClient().createJob({ cv: cv(), templateId: "classic" })),
+    ).toMatchObject({ status: 413, code: "FILE_TOO_LARGE" });
+  });
+
+  it("415 UNSUPPORTED_FILE_TYPE on createJob", async () => {
+    server.use(...scenarioHandlers["unsupported-file-type"]);
+    expect(
+      await rejection(makeClient().createJob({ cv: cv(), templateId: "classic" })),
+    ).toMatchObject({ status: 415, code: "UNSUPPORTED_FILE_TYPE" });
+  });
+
+  it("422 VALIDATION_ERROR with field details", async () => {
+    server.use(...scenarioHandlers["validation-error"]);
+    expect(
+      await rejection(
+        makeClient().createJob({ cv: cv(), templateId: "classic", githubUsername: "-bad-" }),
+      ),
+    ).toMatchObject({
+      status: 422,
+      code: "VALIDATION_ERROR",
+      details: [{ field: "githubUsername", message: "This is not a valid GitHub username." }],
+    });
   });
 });
 
