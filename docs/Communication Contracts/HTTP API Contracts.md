@@ -54,6 +54,17 @@ They communicate asynchronously through Amazon SQS and exchange large processing
 
 **Base path:** `/api`
 
+Authentication endpoints are the exception: `GET /auth/google/start`,
+`GET /auth/google/callback`, `GET /auth/github/start`,
+`GET /auth/github/callback`, `GET /auth/me` and `POST /auth/logout` live at
+the root `/auth` path. The local-only `POST /auth/test-login` follows the same
+path. FE-21 and FE-23 should navigate to `/auth/{provider}/start` on the Core
+origin and call `/auth/me` with credentials after the callback redirects to the
+frontend. The reverse proxy routes both `/auth/*` and `/api/*` to Core without
+rewriting either path. The `pf_session` cookie has `Path=/`, is host-only, and
+cross-origin frontend calls must send credentials; Core's CORS allowlist uses
+`FRONTEND_URL` and permits `X-CSRF-Token`.
+
 | Method | Endpoint | Description |
 | --- | --- | --- |
 | POST | `/api/jobs` | Submit portfolio sources and create a processing job |

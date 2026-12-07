@@ -5,9 +5,11 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 from uuid import UUID, uuid4
 
 import pytest
+from fastapi.testclient import TestClient
 from proofolio_contracts.models import (
     JobStatus,
     SourceType,
@@ -23,7 +25,10 @@ from sqlalchemy.pool import NullPool
 from sqlalchemy.sql.dml import Insert, Update
 from website_service.db_models import WebsiteBase
 
+from core_backend import auth
+from core_backend.config import Settings
 from core_backend.db_models import CoreBase
+from core_backend.main import create_app
 
 ROOT = Path(__file__).resolve().parents[3]
 CORE = ROOT / "services" / "core-backend"
@@ -142,6 +147,65 @@ def db(migrated_engine: Engine) -> Iterator[Connection]:
             yield connection
         finally:
             transaction.rollback()
+
+
+def test_auth_uses_migrated_postgres_and_reuses_identity(
+    migrated_engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    example = ROOT / ".env.example"
+    for line in example.read_text(encoding="utf-8").splitlines():
+        if line and not line.startswith("#"):
+            key, value = line.split("=", 1)
+            monkeypatch.setenv(key, value)
+    monkeypatch.setenv(
+        "DATABASE_URL",
+        migrated_engine.url.set(drivername="postgresql").render_as_string(
+            hide_password=False
+        ),
+    )
+    monkeypatch.setenv("GITHUB_OAUTH_CLIENT_ID", "test-client")
+    monkeypatch.setenv("GITHUB_OAUTH_CLIENT_SECRET", "test-secret")
+    monkeypatch.setattr(
+        auth,
+        "_fetch_identity",
+        lambda provider, code, verifier, settings: {
+            "id": "be-10-postgres-test",
+            "name": "Test User",
+            "email": "auth-test@example.com",
+            "avatarUrl": "",
+        },
+    )
+    app = create_app(Settings())
+    with TestClient(app, base_url="https://localhost") as client:
+        missing = client.get("/auth/me")
+        assert missing.status_code == 401
+        assert missing.json()["error"]["code"] == "UNAUTHENTICATED"
+        user_ids = []
+        for _ in range(2):
+            start = client.get("/auth/github/start", follow_redirects=False)
+            assert start.status_code == 307
+            state = parse_qs(urlsplit(start.headers["location"]).query)["state"][0]
+            callback = client.get(
+                "/auth/github/callback",
+                params={"code": "mock", "state": state},
+                follow_redirects=False,
+            )
+            assert callback.status_code == 307
+            me = client.get("/auth/me")
+            assert me.status_code == 200
+            user_ids.append(me.json()["user"]["id"])
+        assert user_ids[0] == user_ids[1]
+    with migrated_engine.connect() as connection:
+        assert (
+            connection.scalar(
+                text(
+                    "SELECT count(*) FROM core.oauth_accounts "
+                    "WHERE provider = 'github' "
+                    "AND provider_user_id = 'be-10-postgres-test'"
+                )
+            )
+            == 1
+        )
 
 
 def insert_id(db: Connection, table: Table, **values: object) -> UUID:

@@ -8,6 +8,12 @@ NonEmptySecret = Annotated[SecretStr, Field(min_length=1)]
 
 
 class Settings(DatabaseSettings):
+    app_env: Literal["local", "dev", "prod"] = "prod"
+    google_oauth_client_id: str = ""
+    google_oauth_client_secret: SecretStr = SecretStr("")
+    github_oauth_client_id: str = ""
+    github_oauth_client_secret: SecretStr = SecretStr("")
+    oauth_redirect_base_url: AnyHttpUrl
     aws_endpoint_url_s3: AnyHttpUrl | None = None
     s3_bucket_uploads: NonEmptyString
     s3_bucket_extraction_results: NonEmptyString
