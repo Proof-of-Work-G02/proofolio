@@ -12,6 +12,7 @@ You need Node.js 22.22 or newer (`node --version`). If you use nvm, run `nvm use
 cd apps/frontend
 npm install        # first time, and whenever package.json changes
 npm run dev        # http://localhost:5173
+npm run dev:mock   # same, but every Core Backend call is answered by mocks (no backend needed)
 ```
 
 Port 5173 is fixed because the Core Backend only accepts browser calls from `FRONTEND_URL` in the root `.env.example` (`http://localhost:5173`). If something else already uses the port, stop it instead of changing the port.
@@ -38,11 +39,71 @@ Copy `.env.example` to `.env.local` (ignored by git) and change it if your backe
 
 Only `src/config.ts` reads environment variables. Everywhere else, import `config` from it (or use `apiUrl()` from `src/api/url.ts`). Every `VITE_` variable ends up in the browser, so never put a secret in one.
 
+## Calling the Core Backend
+
+Use the typed client in `src/api`. It covers every operation in `contracts/openapi/core-api.yaml`, and its request and response types come from `@proofolio/contract-types` (generated from `contracts/schemas`), so a contract change shows up as a type error here.
+
+```ts
+import { api, isApiError } from "../api/index.ts";
+
+const { templates } = await api.listTemplates();
+const job = await api.createJob({ cv: file, templateId: "classic", githubUsername: "alex" });
+const status = await api.getJob(job.jobId, { signal }); // poll this
+
+try {
+  await api.publishWebsite(websiteId, { slug: "alex-popescu" });
+} catch (error) {
+  if (isApiError(error, "SLUG_TAKEN")) {
+    /* ask for another slug */
+  }
+}
+```
+
+| Method              | Endpoint                                 |
+| ------------------- | ---------------------------------------- |
+| `createJob`         | `POST /api/jobs` (multipart)             |
+| `getJob`            | `GET /api/jobs/{jobId}`                  |
+| `retryJob`          | `POST /api/jobs/{jobId}/retry`           |
+| `listTemplates`     | `GET /api/templates`                     |
+| `listWebsites`      | `GET /api/websites`                      |
+| `getWebsitePreview` | `GET /api/websites/{websiteId}/preview`  |
+| `publishWebsite`    | `POST /api/websites/{websiteId}/publish` |
+
+- Every call sends the session cookie. POST calls also send `X-CSRF-Token`.
+- A non-2xx answer throws `ApiError` with `status`, `code` (from the error-code enum), `message` (safe to show), `requestId`, `details` (422) and `retryAfterSeconds` (429). Branch on `code`, never on `message`. No answer at all throws `NetworkError`. An aborted call rejects with the signal's reason.
+- Nothing is retried automatically. `POST /api/jobs` must never be (Communication Standards §6.5).
+- **CSRF token (provisional):** the contract only says the token is `csrfToken` from `GET /auth/me`. `/auth/*` (BE-10) is not specified yet, so this lives alone in `src/api/csrf.ts` behind the `CsrfTokenSource` interface. Change only that file once BE-10 lands.
+
+### 401: back to sign-in
+
+Any `401` from an `/api` call sends the user to `/login`. `createApiClient` takes an `onUnauthenticated` callback; `main.tsx` sets it with `setOnUnauthenticated(createLoginRedirect(router))`. A `401` from the CSRF token fetch (`GET /auth/me`) does not redirect: it only means "not signed in yet". Remembering where to return after sign-in comes with FE-23.
+
+### Mocks
+
+`src/api/mocks/handlers.ts` holds the [MSW](https://mswjs.io) handlers. `handlers` answer the happy path with the contract examples in `contracts/examples/`. `scenarioHandlers` holds one named error case per contract status (codes from `contracts/openapi/core-api.yaml` and HTTP API Contracts §6):
+
+| Scenario                | Answer                                               | Endpoints                                                   |
+| ----------------------- | ---------------------------------------------------- | ----------------------------------------------------------- |
+| `unauthenticated`       | 401 `UNAUTHENTICATED` (and the redirect to `/login`) | every `/api` call                                           |
+| `forbidden`             | 403 `FORBIDDEN`                                      | `createJob`, `retryJob`, `publishWebsite`                   |
+| `not-found`             | 404 `NOT_FOUND`                                      | `getJob`, `retryJob`, `getWebsitePreview`, `publishWebsite` |
+| `slug-taken`            | 409 `SLUG_TAKEN`                                     | `publishWebsite`                                            |
+| `file-too-large`        | 413 `FILE_TOO_LARGE`                                 | `createJob`                                                 |
+| `unsupported-file-type` | 415 `UNSUPPORTED_FILE_TYPE`                          | `createJob`                                                 |
+| `validation-error`      | 422 `VALIDATION_ERROR` with `details`                | `createJob` (`githubUsername`), `publishWebsite` (`slug`)   |
+
+**In `npm run dev:mock`**, add `?mock=<scenario>` to any page, for example `http://localhost:5173/new?mock=file-too-large`. Combine with commas (`?mock=slug-taken,forbidden`). The choice is kept for the browser tab while you navigate; `?mock=` with nothing after it goes back to the happy path. The browser console shows the active scenarios. Without a scenario, `POST /api/jobs/{jobId}/retry` answers 409 `JOB_NOT_RETRYABLE`, because the example job is not `FAILED`.
+
+`dev:mock` runs Vite in `mock` mode, which loads `.env.mock` (`VITE_USE_MOCKS=true`). `public/mockServiceWorker.js` is MSW's service worker, generated by `npx msw init public/`; run that again after upgrading `msw` (the `msw.workerDirectory` field in `package.json` keeps it updated on install). A normal `npm run build` leaves both the worker file and the mock code out.
+
+**In tests**, call `setupMockServer()` from `src/test/mockServer.ts` at the top of the file, then `server.use(...scenarioHandlers["slug-taken"])` in a test. Unhandled requests fail the test. For a one-off answer no scenario covers, use `server.use(http.get(...))` with `errorResponse()` from `handlers.ts`.
+
 ## Scripts
 
 | Command                   | What it does                                                             |
 | ------------------------- | ------------------------------------------------------------------------ |
 | `npm run dev`             | Dev server with hot reload                                               |
+| `npm run dev:mock`        | Dev server against the MSW mocks instead of the Core Backend             |
 | `npm test`                | Vitest + Testing Library, once (`npm run test:watch` to keep it running) |
 | `npm run test:storybook`  | Runs every story in Chromium with axe accessibility checks               |
 | `npm run lint`            | ESLint (with jsx-a11y for accessibility) and a Prettier check            |
@@ -59,11 +120,11 @@ CI (`frontend-ci`) runs `npm ci`, `npm run lint`, `npm test`, `npm run test:stor
 
 ```
 src/
-  api/          calls to the Core Backend (the typed client comes in FE-22)
+  api/          the typed Core Backend client (FE-22, FE-35); mocks/ has its MSW handlers
   components/   shared, feature-free UI components and the route layout
   features/     one folder per feature: its components, hooks and state
   pages/        one component per route; pages compose features
-  test/         test setup and helpers (renderRoute renders the real route table)
+  test/         test setup and helpers (renderRoute renders the real route table, mockServer the API mock)
   config.ts     the only place that reads environment variables
   routes.tsx    the route table
   main.tsx      entry point

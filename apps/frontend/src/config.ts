@@ -1,6 +1,9 @@
 /**
  * The only place that reads environment variables. Everything else imports `config`.
  *
+ * VITE_USE_MOCKS=true (set by `npm run dev:mock` through .env.mock) answers every Core
+ * Backend call from the MSW mocks in src/api/mocks instead of the network.
+ *
  * VITE_API_BASE_URL is the Core Backend origin (for example http://localhost:8000).
  * The frontend talks only to the Core Backend, and only under /api
  * (HTTP API Contracts §2.1 and §3), so the /api prefix is added here, not in the env file.
@@ -32,9 +35,17 @@ export function parseApiOrigin(raw: string | undefined, isDev: boolean): string 
 
 const apiOrigin = parseApiOrigin(import.meta.env.VITE_API_BASE_URL, import.meta.env.DEV);
 
+/**
+ * Exported on its own (not only inside `config`) so the bundler can see it is `false` in a
+ * normal build and leave the mock worker out entirely.
+ */
+export const useMocks = import.meta.env.VITE_USE_MOCKS === "true";
+
 export const config = {
   /** Core Backend origin, e.g. http://localhost:8000. */
   apiOrigin,
   /** Base URL for every API call, e.g. http://localhost:8000/api. */
   apiBaseUrl: `${apiOrigin}/api`,
+  /** True in `npm run dev:mock`: API calls are answered by the MSW browser worker. */
+  useMocks,
 } as const;
