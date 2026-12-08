@@ -26,6 +26,7 @@
     python scripts/dev.py worker-test         proofolio_worker and proofolio_llm lint, type checks and unit tests (AI-7, AI-9)
     python scripts/dev.py cv-extraction-test  CV extraction service lint, type checks and unit tests (AI-10)
     python scripts/dev.py linkedin-extraction-test  LinkedIn extraction service lint, type checks and unit tests (AI-12)
+    python scripts/dev.py github-analysis-test  GitHub analysis service lint, type checks and unit tests (AI-13)
     python scripts/dev.py worker-integration  proofolio_worker against the running stack (after `up`)
     python scripts/dev.py fixtures-validate   AI test fixtures: schemas, manifest, inputs, no real personal data (AI-8)
 
@@ -216,6 +217,14 @@ def cmd_linkedin_extraction_test() -> None:
     run([sys.executable, "-m", "pytest"], cwd=service)
 
 
+def cmd_github_analysis_test() -> None:
+    service = ROOT / "services" / "github-analysis"
+    run([sys.executable, "-m", "ruff", "check", "."], cwd=service)
+    run([sys.executable, "-m", "ruff", "format", "--check", "."], cwd=service)
+    run([sys.executable, "-m", "mypy"], cwd=service)
+    run([sys.executable, "-m", "pytest"], cwd=service)
+
+
 def cmd_worker_integration() -> None:
     shared = ROOT / "services" / "_shared" / "python"
     run(
@@ -265,6 +274,7 @@ COMMANDS = {
     "worker-test": cmd_worker_test,
     "cv-extraction-test": cmd_cv_extraction_test,
     "linkedin-extraction-test": cmd_linkedin_extraction_test,
+    "github-analysis-test": cmd_github_analysis_test,
     "worker-integration": cmd_worker_integration,
     "fixtures-validate": cmd_fixtures_validate,
     "frontend-test": cmd_frontend_test,

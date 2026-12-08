@@ -1,0 +1,795 @@
+{
+ "/users/example-user": {
+  "status": 200,
+  "headers": {},
+  "body": {
+   "login": "example-user",
+   "name": "Example User",
+   "bio": "Builds things",
+   "company": null,
+   "location": "Cluj",
+   "blog": "",
+   "html_url": "https://github.com/example-user",
+   "public_repos": 19,
+   "followers": 4
+  }
+ },
+ "/users/example-user/repos?type=owner&sort=pushed&direction=desc&per_page=100&page=1": {
+  "status": 200,
+  "headers": {},
+  "body": [
+   {
+    "name": "portfolio-api",
+    "full_name": "example-user/portfolio-api",
+    "html_url": "https://github.com/example-user/portfolio-api",
+    "description": "app-00 description",
+    "language": "Java",
+    "topics": [
+     "spring",
+     "api"
+    ],
+    "pushed_at": "2026-12-01T10:00:00Z",
+    "fork": false,
+    "private": false,
+    "visibility": "public",
+    "stargazers_count": 3
+   },
+   {
+    "name": "app-01",
+    "full_name": "example-user/app-01",
+    "html_url": "https://github.com/example-user/app-01",
+    "description": "app-01 description",
+    "language": "Python",
+    "topics": [],
+    "pushed_at": "2026-11-02T10:00:00Z",
+    "fork": false,
+    "private": false,
+    "visibility": "public",
+    "stargazers_count": 3
+   },
+   {
+    "name": "app-02",
+    "full_name": "example-user/app-02",
+    "html_url": "https://github.com/example-user/app-02",
+    "description": "app-02 description",
+    "language": "Python",
+    "topics": [],
+    "pushed_at": "2026-11-03T10:00:00Z",
+    "fork": false,
+    "private": false,
+    "visibility": "public",
+    "stargazers_count": 3
+   },
+   {
+    "name": "app-03",
+    "full_name": "example-user/app-03",
+    "html_url": "https://github.com/example-user/app-03",
+    "description": "app-03 description",
+    "language": "Python",
+    "topics": [],
+    "pushed_at": "2026-11-04T10:00:00Z",
+    "fork": false,
+    "private": false,
+    "visibility": "public",
+    "stargazers_count": 3
+   },
+   {
+    "name": "app-04",
+    "full_name": "example-user/app-04",
+    "html_url": "https://github.com/example-user/app-04",
+    "description": "app-04 description",
+    "language": "Python",
+    "topics": [],
+    "pushed_at": "2026-11-05T10:00:00Z",
+    "fork": false,
+    "private": false,
+    "visibility": "public",
+    "stargazers_count": 3
+   },
+   {
+    "name": "app-05",
+    "full_name": "example-user/app-05",
+    "html_url": "https://github.com/example-user/app-05",
+    "description": "app-05 description",
+    "language": "Python",
+    "topics": [],
+    "pushed_at": "2026-11-06T10:00:00Z",
+    "fork": false,
+    "private": false,
+    "visibility": "public",
+    "stargazers_count": 3
+   },
+   {
+    "name": "app-06",
+    "full_name": "example-user/app-06",
+    "html_url": "https://github.com/example-user/app-06",
+    "description": "app-06 description",
+    "language": "Python",
+    "topics": [],
+    "pushed_at": "2026-11-07T10:00:00Z",
+    "fork": false,
+    "private": false,
+    "visibility": "public",
+    "stargazers_count": 3
+   },
+   {
+    "name": "app-07",
+    "full_name": "example-user/app-07",
+    "html_url": "https://github.com/example-user/app-07",
+    "description": "app-07 description",
+    "language": "Python",
+    "topics": [],
+    "pushed_at": "2026-11-08T10:00:00Z",
+    "fork": false,
+    "private": false,
+    "visibility": "public",
+    "stargazers_count": 3
+   },
+   {
+    "name": "app-08",
+    "full_name": "example-user/app-08",
+    "html_url": "https://github.com/example-user/app-08",
+    "description": "app-08 description",
+    "language": "Python",
+    "topics": [],
+    "pushed_at": "2026-11-09T10:00:00Z",
+    "fork": false,
+    "private": false,
+    "visibility": "public",
+    "stargazers_count": 3
+   },
+   {
+    "name": "app-09",
+    "full_name": "example-user/app-09",
+    "html_url": "https://github.com/example-user/app-09",
+    "description": "app-09 description",
+    "language": "Python",
+    "topics": [],
+    "pushed_at": "2026-11-10T10:00:00Z",
+    "fork": false,
+    "private": false,
+    "visibility": "public",
+    "stargazers_count": 3
+   },
+   {
+    "name": "app-10",
+    "full_name": "example-user/app-10",
+    "html_url": "https://github.com/example-user/app-10",
+    "description": "app-10 description",
+    "language": "Python",
+    "topics": [],
+    "pushed_at": "2026-11-11T10:00:00Z",
+    "fork": false,
+    "private": false,
+    "visibility": "public",
+    "stargazers_count": 3
+   },
+   {
+    "name": "app-11",
+    "full_name": "example-user/app-11",
+    "html_url": "https://github.com/example-user/app-11",
+    "description": "app-11 description",
+    "language": "Python",
+    "topics": [],
+    "pushed_at": "2026-11-12T10:00:00Z",
+    "fork": false,
+    "private": false,
+    "visibility": "public",
+    "stargazers_count": 3
+   },
+   {
+    "name": "app-12",
+    "full_name": "example-user/app-12",
+    "html_url": "https://github.com/example-user/app-12",
+    "description": "app-12 description",
+    "language": "Python",
+    "topics": [],
+    "pushed_at": "2026-11-13T10:00:00Z",
+    "fork": false,
+    "private": false,
+    "visibility": "public",
+    "stargazers_count": 3
+   },
+   {
+    "name": "app-13",
+    "full_name": "example-user/app-13",
+    "html_url": "https://github.com/example-user/app-13",
+    "description": "app-13 description",
+    "language": "Python",
+    "topics": [],
+    "pushed_at": "2026-11-14T10:00:00Z",
+    "fork": false,
+    "private": false,
+    "visibility": "public",
+    "stargazers_count": 3
+   },
+   {
+    "name": "app-14",
+    "full_name": "example-user/app-14",
+    "html_url": "https://github.com/example-user/app-14",
+    "description": "app-14 description",
+    "language": "Python",
+    "topics": [],
+    "pushed_at": "2026-11-15T10:00:00Z",
+    "fork": false,
+    "private": false,
+    "visibility": "public",
+    "stargazers_count": 3
+   },
+   {
+    "name": "app-15",
+    "full_name": "example-user/app-15",
+    "html_url": "https://github.com/example-user/app-15",
+    "description": "app-15 description",
+    "language": "Python",
+    "topics": [],
+    "pushed_at": "2026-11-16T10:00:00Z",
+    "fork": false,
+    "private": false,
+    "visibility": "public",
+    "stargazers_count": 3
+   },
+   {
+    "name": "app-16",
+    "full_name": "example-user/app-16",
+    "html_url": "https://github.com/example-user/app-16",
+    "description": "app-16 description",
+    "language": "Python",
+    "topics": [],
+    "pushed_at": "2026-11-17T10:00:00Z",
+    "fork": false,
+    "private": false,
+    "visibility": "public",
+    "stargazers_count": 3
+   },
+   {
+    "name": "plain-fork",
+    "full_name": "example-user/plain-fork",
+    "html_url": "https://github.com/example-user/plain-fork",
+    "description": "plain-fork description",
+    "language": "C",
+    "topics": [],
+    "pushed_at": "2026-12-02T10:00:00Z",
+    "fork": true,
+    "private": false,
+    "visibility": "public",
+    "stargazers_count": 3
+   },
+   {
+    "name": "starred-fork",
+    "full_name": "example-user/starred-fork",
+    "html_url": "https://github.com/example-user/starred-fork",
+    "description": "starred-fork description",
+    "language": "Go",
+    "topics": [],
+    "pushed_at": "2026-12-03T10:00:00Z",
+    "fork": true,
+    "private": false,
+    "visibility": "public",
+    "stargazers_count": 3
+   }
+  ]
+ },
+ "/users/example-user/starred?per_page=100": {
+  "status": 200,
+  "headers": {},
+  "body": [
+   {
+    "full_name": "example-user/starred-fork"
+   }
+  ]
+ },
+ "/repos/example-user/portfolio-api/languages": {
+  "status": 200,
+  "headers": {},
+  "body": {
+   "Java": 9000,
+   "Dockerfile": 120
+  }
+ },
+ "/repos/example-user/portfolio-api/readme": {
+  "status": 200,
+  "headers": {},
+  "body": {
+   "encoding": "base64",
+   "content": "IyBwb3J0Zm9saW8tYXBpCkJhY2tlbmQgQVBJIGZvciBhIHBvcnRmb2xpbyBhcHBsaWNhdGlvbi4="
+  }
+ },
+ "/repos/example-user/portfolio-api/contents": {
+  "status": 200,
+  "headers": {},
+  "body": [
+   {
+    "name": "src",
+    "type": "dir",
+    "size": 0
+   },
+   {
+    "name": "pom.xml",
+    "type": "file",
+    "size": 900
+   },
+   {
+    "name": "Dockerfile",
+    "type": "file",
+    "size": 80
+   },
+   {
+    "name": "README.md",
+    "type": "file",
+    "size": 50
+   },
+   {
+    "name": "package.json",
+    "type": "file",
+    "size": 5000000
+   }
+  ]
+ },
+ "/repos/example-user/portfolio-api/contents/pom.xml": {
+  "status": 200,
+  "headers": {},
+  "body": {
+   "encoding": "base64",
+   "content": "PHByb2plY3Q+PGFydGlmYWN0SWQ+cG9ydGZvbGlvLWFwaTwvYXJ0aWZhY3RJZD48L3Byb2plY3Q+"
+  }
+ },
+ "/repos/example-user/portfolio-api/contents/Dockerfile": {
+  "status": 200,
+  "headers": {},
+  "body": {
+   "encoding": "base64",
+   "content": "RlJPTSBlY2xpcHNlLXRlbXVyaW46MjEK"
+  }
+ },
+ "/repos/example-user/app-01/languages": {
+  "status": 200,
+  "headers": {},
+  "body": {
+   "Python": 1000
+  }
+ },
+ "/repos/example-user/app-01/readme": {
+  "status": 404,
+  "headers": {},
+  "body": {
+   "message": "Not Found"
+  }
+ },
+ "/repos/example-user/app-01/contents": {
+  "status": 200,
+  "headers": {},
+  "body": [
+   {
+    "name": "main.py",
+    "type": "file",
+    "size": 10
+   }
+  ]
+ },
+ "/repos/example-user/app-02/languages": {
+  "status": 200,
+  "headers": {},
+  "body": {
+   "Python": 1000
+  }
+ },
+ "/repos/example-user/app-02/readme": {
+  "status": 404,
+  "headers": {},
+  "body": {
+   "message": "Not Found"
+  }
+ },
+ "/repos/example-user/app-02/contents": {
+  "status": 200,
+  "headers": {},
+  "body": [
+   {
+    "name": "main.py",
+    "type": "file",
+    "size": 10
+   }
+  ]
+ },
+ "/repos/example-user/app-03/languages": {
+  "status": 200,
+  "headers": {},
+  "body": {
+   "Python": 1000
+  }
+ },
+ "/repos/example-user/app-03/readme": {
+  "status": 404,
+  "headers": {},
+  "body": {
+   "message": "Not Found"
+  }
+ },
+ "/repos/example-user/app-03/contents": {
+  "status": 200,
+  "headers": {},
+  "body": [
+   {
+    "name": "main.py",
+    "type": "file",
+    "size": 10
+   }
+  ]
+ },
+ "/repos/example-user/app-04/languages": {
+  "status": 200,
+  "headers": {},
+  "body": {
+   "Python": 1000
+  }
+ },
+ "/repos/example-user/app-04/readme": {
+  "status": 404,
+  "headers": {},
+  "body": {
+   "message": "Not Found"
+  }
+ },
+ "/repos/example-user/app-04/contents": {
+  "status": 200,
+  "headers": {},
+  "body": [
+   {
+    "name": "main.py",
+    "type": "file",
+    "size": 10
+   }
+  ]
+ },
+ "/repos/example-user/app-05/languages": {
+  "status": 200,
+  "headers": {},
+  "body": {
+   "Python": 1000
+  }
+ },
+ "/repos/example-user/app-05/readme": {
+  "status": 404,
+  "headers": {},
+  "body": {
+   "message": "Not Found"
+  }
+ },
+ "/repos/example-user/app-05/contents": {
+  "status": 200,
+  "headers": {},
+  "body": [
+   {
+    "name": "main.py",
+    "type": "file",
+    "size": 10
+   }
+  ]
+ },
+ "/repos/example-user/app-06/languages": {
+  "status": 200,
+  "headers": {},
+  "body": {
+   "Python": 1000
+  }
+ },
+ "/repos/example-user/app-06/readme": {
+  "status": 404,
+  "headers": {},
+  "body": {
+   "message": "Not Found"
+  }
+ },
+ "/repos/example-user/app-06/contents": {
+  "status": 200,
+  "headers": {},
+  "body": [
+   {
+    "name": "main.py",
+    "type": "file",
+    "size": 10
+   }
+  ]
+ },
+ "/repos/example-user/app-07/languages": {
+  "status": 200,
+  "headers": {},
+  "body": {
+   "Python": 1000
+  }
+ },
+ "/repos/example-user/app-07/readme": {
+  "status": 404,
+  "headers": {},
+  "body": {
+   "message": "Not Found"
+  }
+ },
+ "/repos/example-user/app-07/contents": {
+  "status": 200,
+  "headers": {},
+  "body": [
+   {
+    "name": "main.py",
+    "type": "file",
+    "size": 10
+   }
+  ]
+ },
+ "/repos/example-user/app-08/languages": {
+  "status": 200,
+  "headers": {},
+  "body": {
+   "Python": 1000
+  }
+ },
+ "/repos/example-user/app-08/readme": {
+  "status": 404,
+  "headers": {},
+  "body": {
+   "message": "Not Found"
+  }
+ },
+ "/repos/example-user/app-08/contents": {
+  "status": 200,
+  "headers": {},
+  "body": [
+   {
+    "name": "main.py",
+    "type": "file",
+    "size": 10
+   }
+  ]
+ },
+ "/repos/example-user/app-09/languages": {
+  "status": 200,
+  "headers": {},
+  "body": {
+   "Python": 1000
+  }
+ },
+ "/repos/example-user/app-09/readme": {
+  "status": 404,
+  "headers": {},
+  "body": {
+   "message": "Not Found"
+  }
+ },
+ "/repos/example-user/app-09/contents": {
+  "status": 200,
+  "headers": {},
+  "body": [
+   {
+    "name": "main.py",
+    "type": "file",
+    "size": 10
+   }
+  ]
+ },
+ "/repos/example-user/app-10/languages": {
+  "status": 200,
+  "headers": {},
+  "body": {
+   "Python": 1000
+  }
+ },
+ "/repos/example-user/app-10/readme": {
+  "status": 404,
+  "headers": {},
+  "body": {
+   "message": "Not Found"
+  }
+ },
+ "/repos/example-user/app-10/contents": {
+  "status": 200,
+  "headers": {},
+  "body": [
+   {
+    "name": "main.py",
+    "type": "file",
+    "size": 10
+   }
+  ]
+ },
+ "/repos/example-user/app-11/languages": {
+  "status": 200,
+  "headers": {},
+  "body": {
+   "Python": 1000
+  }
+ },
+ "/repos/example-user/app-11/readme": {
+  "status": 404,
+  "headers": {},
+  "body": {
+   "message": "Not Found"
+  }
+ },
+ "/repos/example-user/app-11/contents": {
+  "status": 200,
+  "headers": {},
+  "body": [
+   {
+    "name": "main.py",
+    "type": "file",
+    "size": 10
+   }
+  ]
+ },
+ "/repos/example-user/app-12/languages": {
+  "status": 200,
+  "headers": {},
+  "body": {
+   "Python": 1000
+  }
+ },
+ "/repos/example-user/app-12/readme": {
+  "status": 404,
+  "headers": {},
+  "body": {
+   "message": "Not Found"
+  }
+ },
+ "/repos/example-user/app-12/contents": {
+  "status": 200,
+  "headers": {},
+  "body": [
+   {
+    "name": "main.py",
+    "type": "file",
+    "size": 10
+   }
+  ]
+ },
+ "/repos/example-user/app-13/languages": {
+  "status": 200,
+  "headers": {},
+  "body": {
+   "Python": 1000
+  }
+ },
+ "/repos/example-user/app-13/readme": {
+  "status": 404,
+  "headers": {},
+  "body": {
+   "message": "Not Found"
+  }
+ },
+ "/repos/example-user/app-13/contents": {
+  "status": 200,
+  "headers": {},
+  "body": [
+   {
+    "name": "main.py",
+    "type": "file",
+    "size": 10
+   }
+  ]
+ },
+ "/repos/example-user/app-14/languages": {
+  "status": 200,
+  "headers": {},
+  "body": {
+   "Python": 1000
+  }
+ },
+ "/repos/example-user/app-14/readme": {
+  "status": 404,
+  "headers": {},
+  "body": {
+   "message": "Not Found"
+  }
+ },
+ "/repos/example-user/app-14/contents": {
+  "status": 200,
+  "headers": {},
+  "body": [
+   {
+    "name": "main.py",
+    "type": "file",
+    "size": 10
+   }
+  ]
+ },
+ "/repos/example-user/app-15/languages": {
+  "status": 200,
+  "headers": {},
+  "body": {
+   "Python": 1000
+  }
+ },
+ "/repos/example-user/app-15/readme": {
+  "status": 404,
+  "headers": {},
+  "body": {
+   "message": "Not Found"
+  }
+ },
+ "/repos/example-user/app-15/contents": {
+  "status": 200,
+  "headers": {},
+  "body": [
+   {
+    "name": "main.py",
+    "type": "file",
+    "size": 10
+   }
+  ]
+ },
+ "/repos/example-user/app-16/languages": {
+  "status": 200,
+  "headers": {},
+  "body": {
+   "Python": 1000
+  }
+ },
+ "/repos/example-user/app-16/readme": {
+  "status": 404,
+  "headers": {},
+  "body": {
+   "message": "Not Found"
+  }
+ },
+ "/repos/example-user/app-16/contents": {
+  "status": 200,
+  "headers": {},
+  "body": [
+   {
+    "name": "main.py",
+    "type": "file",
+    "size": 10
+   }
+  ]
+ },
+ "/repos/example-user/plain-fork/languages": {
+  "status": 200,
+  "headers": {},
+  "body": {
+   "C": 1000
+  }
+ },
+ "/repos/example-user/plain-fork/readme": {
+  "status": 404,
+  "headers": {},
+  "body": {
+   "message": "Not Found"
+  }
+ },
+ "/repos/example-user/plain-fork/contents": {
+  "status": 200,
+  "headers": {},
+  "body": [
+   {
+    "name": "main.py",
+    "type": "file",
+    "size": 10
+   }
+  ]
+ },
+ "/repos/example-user/starred-fork/languages": {
+  "status": 200,
+  "headers": {},
+  "body": {
+   "Go": 1000
+  }
+ },
+ "/repos/example-user/starred-fork/readme": {
+  "status": 404,
+  "headers": {},
+  "body": {
+   "message": "Not Found"
+  }
+ },
+ "/repos/example-user/starred-fork/contents": {
+  "status": 200,
+  "headers": {},
+  "body": [
+   {
+    "name": "main.py",
+    "type": "file",
+    "size": 10
+   }
+  ]
+ }
+}
