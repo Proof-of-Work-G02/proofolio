@@ -59,6 +59,10 @@ jobs:
         run: |
           python -m pip install -e './services/linkedin-extraction[dev]'
           python scripts/dev.py linkedin-extraction-test
+      - name: Lint, type-check and unit-test the GitHub analysis service
+        run: |
+          python -m pip install -e './services/github-analysis[dev]'
+          python scripts/dev.py github-analysis-test
       - name: Validate the AI test fixtures
         run: |
           python -m pip install -r tests/fixtures/requirements.txt
