@@ -6,16 +6,20 @@ build-backend = "setuptools.build_meta"
 name = "proofolio-website-service"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["proofolio-shared[db]==0.1.0"]
+dependencies = ["proofolio-shared[db,worker,llm]==0.1.0"]
 
 [tool.setuptools.packages.find]
-where = ["src"]
+where = ["src", "."]
+include = ["website_service*", "website_generator*"]
+namespaces = false
 
 [tool.setuptools.package-data]
 website_service = ["py.typed"]
+website_generator = ["py.typed"]
 
 [tool.ruff]
 target-version = "py312"
+line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP"]
@@ -23,8 +27,15 @@ select = ["E", "F", "I", "UP"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["src", "migrations"]
+files = ["src", "migrations", "website_generator", "tests"]
 
 [[tool.mypy.overrides]]
 module = ["proofolio_contracts", "proofolio_contracts.*"]
 follow_untyped_imports = true
+
+[[tool.mypy.overrides]]
+module = ["jsonschema", "jsonschema.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
