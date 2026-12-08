@@ -30,6 +30,7 @@ include = ["proofolio_*"]
 proofolio_db = ["py.typed"]
 proofolio_worker = ["py.typed"]
 proofolio_llm = ["py.typed"]
+proofolio_http_auth = ["py.typed"]
 
 [tool.ruff]
 target-version = "py312"
