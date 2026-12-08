@@ -16,6 +16,7 @@ class FakeSQS:
         self.queue: list[dict[str, Any]] = []
         self.deleted: list[str] = []
         self.visibility_calls: list[tuple[str, int]] = []
+        self.receive_count = 1
         for body in bodies or []:
             self.send(body)
 
@@ -29,6 +30,8 @@ class FakeSQS:
             self.queue[kwargs["MaxNumberOfMessages"] :],
         )
         self.last_receive = kwargs
+        for i, m in enumerate(batch):
+            m.setdefault("Attributes", {"ApproximateReceiveCount": str(self.receive_count)})
         return {"Messages": batch} if batch else {}
 
     def delete_message(self, *, QueueUrl: str, ReceiptHandle: str) -> None:  # noqa: N803
@@ -98,6 +101,7 @@ class EchoHandler(Handler[CvExtractRequested]):
         self.calls = 0
         self.completed: list[tuple[str, bool]] = []
         self.failed: list[Exception] = []
+        self.failed_attempts: list[int] = []
 
     def result_key(self, event: CvExtractRequested) -> str:
         return f"{event.jobId}/{event.taskId}/cv.json"
@@ -109,5 +113,8 @@ class EchoHandler(Handler[CvExtractRequested]):
     def on_result(self, event: CvExtractRequested, result_key: str, *, reused: bool) -> None:
         self.completed.append((result_key, reused))
 
-    def on_permanent_failure(self, event: CvExtractRequested, error: Exception) -> None:
+    def on_permanent_failure(
+        self, event: CvExtractRequested, error: Exception, *, attempts: int = 1
+    ) -> None:
         self.failed.append(error)
+        self.failed_attempts.append(attempts)

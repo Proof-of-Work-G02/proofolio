@@ -12,7 +12,7 @@ status check to require on `main`.
 | `compose-smoke` | `infra/compose/**`, `scripts/dev.py`, `Makefile`, `.env.example`, migrations | `make up smoke` |
 | `frontend-ci` | `apps/frontend/**`, `packages/**`, `services/render-worker/**`, `contracts/**` | `apps/frontend`: `npm ci`, lint + Prettier, Vitest, strict type check and Vite build |
 | `backend-ci` | Core and Website services, shared Python, contracts, Compose PostgreSQL configuration, `scripts/dev.py`, `Makefile`, `.env.example` | Backend lint, type checks and unit tests plus migration and constraint tests against PostgreSQL 17 |
-| `ai-ci` | the three AI services, `services/_shared/**`, `contracts/**` | `proofolio_worker` (AI-7): ruff, mypy, unit tests, then integration tests against the Compose stack; the AI services are added as they get code |
+| `ai-ci` | the three AI services, `services/_shared/**`, `contracts/**` | `proofolio_worker` (AI-7): ruff, mypy, unit tests, then integration tests against the Compose stack; the CV and LinkedIn services are tested too |
 | `renderer-parity` | `packages/**`, `services/render-worker/**`, `services/website-service/**` | placeholder until FE-33 |
 | `terraform` | `infra/terraform/**` | placeholder until KAN-10 |
 | `nightly` | 02:00 UTC and on demand | placeholders for KAN-11 (end-to-end) and AI-17 (real model) |

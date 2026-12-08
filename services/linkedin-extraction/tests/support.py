@@ -7,7 +7,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from proofolio_contracts.models import ProcessingCompleted
+from proofolio_contracts.models import ProcessingCompleted, ProcessingFailed
 from proofolio_llm import FakeLLMClient
 from proofolio_worker import ObjectNotFound, TransientError, Worker, WorkerConfig
 from pydantic import BaseModel
@@ -68,6 +68,10 @@ class FakePublisher:
     @property
     def completed(self) -> list[ProcessingCompleted]:
         return [e for _, e in self.events if isinstance(e, ProcessingCompleted)]
+
+    @property
+    def failed(self) -> list[ProcessingFailed]:
+        return [e for _, e in self.events if isinstance(e, ProcessingFailed)]
 
 
 def expected_profile(case: dict[str, Any]) -> dict[str, Any]:

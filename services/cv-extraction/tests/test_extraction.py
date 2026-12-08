@@ -185,7 +185,7 @@ def test_failed_publish_keeps_the_message_and_the_retry_does_not_call_the_model(
 def test_missing_upload_is_a_permanent_source_not_found() -> None:
     rig = Rig()
     assert rig.run() == "failed"
-    assert not rig.llm.calls and not rig.publisher.events
+    assert not rig.llm.calls and not rig.publisher.completed
 
 
 def test_encrypted_cv_fails_before_the_model_is_called() -> None:
@@ -193,7 +193,7 @@ def test_encrypted_cv_fails_before_the_model_is_called() -> None:
     rig = Rig()
     rig.upload(cv_bytes(case))
     assert rig.run() == "failed"
-    assert not rig.llm.calls and not rig.publisher.events
+    assert not rig.llm.calls and not rig.publisher.completed
     with pytest.raises(PermanentError) as err:
         CvExtractor(FakeLLMClient()).extract(cv_bytes(case), job_id="j", task_id="t")
     assert err.value.code is ErrorCode.SOURCE_UNREADABLE
@@ -233,3 +233,32 @@ def test_a_model_that_obeys_the_injection_and_breaks_the_structure_is_rejected()
             make_injection_cv(), job_id="job-i", task_id="task-i"
         )
     assert err.value.code is ErrorCode.AI_OUTPUT_INVALID
+
+
+# --- AI-15: processing.failed -----------------------------------------------------------------
+
+
+def test_permanent_failure_publishes_processing_failed_then_deletes() -> None:
+    rig = Rig()  # nothing uploaded -> SOURCE_NOT_FOUND
+    assert rig.run() == "failed"
+    assert rig.sqs.deleted
+    (event,) = rig.publisher.failed
+    assert (event.jobId, event.taskId, event.userId) == ("job-1", "task-1", "user-1")
+    assert event.sourceType.value == "CV" and event.stage.value == "CV_EXTRACTION"
+    assert (event.errorCode.value, event.retryable, event.attempts, event.attempt) == (
+        "SOURCE_NOT_FOUND",
+        False,
+        1,
+        2,
+    )
+    assert 0 < len(event.errorMessage) <= 500
+    assert event.model_dump_json()  # valid contract model
+
+
+def test_failed_publish_of_processing_failed_keeps_the_message() -> None:
+    rig = Rig(publisher=FakePublisher(fail=True))
+    assert rig.run() == "retry"
+    assert not rig.sqs.deleted
+    rig.publisher.fail = False
+    assert rig.run() == "failed"  # redelivery reports it and deletes
+    assert len(rig.publisher.failed) == 1 and rig.sqs.deleted

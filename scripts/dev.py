@@ -25,6 +25,7 @@
                                               (add `smoke` after `up` for the compose-smoke check)
     python scripts/dev.py worker-test         proofolio_worker and proofolio_llm lint, type checks and unit tests (AI-7, AI-9)
     python scripts/dev.py cv-extraction-test  CV extraction service lint, type checks and unit tests (AI-10)
+    python scripts/dev.py linkedin-extraction-test  LinkedIn extraction service lint, type checks and unit tests (AI-12)
     python scripts/dev.py worker-integration  proofolio_worker against the running stack (after `up`)
     python scripts/dev.py fixtures-validate   AI test fixtures: schemas, manifest, inputs, no real personal data (AI-8)
 
@@ -45,7 +46,10 @@ INFRA_SERVICES = ["postgres", "elasticmq", "s3"]
 CONTRACT_TOOLING = ROOT / "contracts" / "tooling"
 
 # Migration histories, in the order they must run: websites has foreign keys to Core tables.
-MIGRATION_DIRS = [ROOT / "services" / "core-backend", ROOT / "services" / "website-service"]
+MIGRATION_DIRS = [
+    ROOT / "services" / "core-backend",
+    ROOT / "services" / "website-service",
+]
 
 
 def env_file() -> Path:
@@ -76,9 +80,18 @@ def compose(*args: str, check: bool = True) -> int:
 
 def require_docker() -> None:
     if shutil.which("docker") is None:
-        sys.exit("Docker is not installed or not on PATH. Install Docker Desktop first.")
-    if subprocess.call(["docker", "info"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) != 0:
-        sys.exit("Docker is installed but not running. Start Docker Desktop and try again.")
+        sys.exit(
+            "Docker is not installed or not on PATH. Install Docker Desktop first."
+        )
+    if (
+        subprocess.call(
+            ["docker", "info"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        )
+        != 0
+    ):
+        sys.exit(
+            "Docker is installed but not running. Start Docker Desktop and try again."
+        )
 
 
 def cmd_up(*, migrate_database: bool = True) -> None:
@@ -111,7 +124,9 @@ def migrate(direction: str, target: str) -> None:
 
 def cmd_migration_test() -> None:
     if not os.environ.get("TEST_DATABASE_URL"):
-        sys.exit("Set TEST_DATABASE_URL to a PostgreSQL maintenance URL with CREATEDB privileges.")
+        sys.exit(
+            "Set TEST_DATABASE_URL to a PostgreSQL maintenance URL with CREATEDB privileges."
+        )
     run([sys.executable, "-m", "pytest", "migration_tests"], cwd=MIGRATION_DIRS[0])
 
 
@@ -130,14 +145,18 @@ def cmd_reset() -> None:
 
 def run(cmd: list[str], cwd: Path = CONTRACT_TOOLING) -> None:
     print("+ " + " ".join(cmd), flush=True)
-    code = subprocess.call(cmd, cwd=cwd, shell=sys.platform == "win32" and cmd[0] == "npm")
+    code = subprocess.call(
+        cmd, cwd=cwd, shell=sys.platform == "win32" and cmd[0] == "npm"
+    )
     if code != 0:
         sys.exit(code)
 
 
 def node(script: str, *args: str) -> None:
     if not (CONTRACT_TOOLING / "node_modules").exists():
-        sys.exit("Contract tooling is not installed. Run: python scripts/dev.py contracts-setup")
+        sys.exit(
+            "Contract tooling is not installed. Run: python scripts/dev.py contracts-setup"
+        )
     run(["node", script, *args])
 
 
@@ -189,9 +208,27 @@ def cmd_cv_extraction_test() -> None:
     run([sys.executable, "-m", "pytest"], cwd=service)
 
 
+def cmd_linkedin_extraction_test() -> None:
+    service = ROOT / "services" / "linkedin-extraction"
+    run([sys.executable, "-m", "ruff", "check", "."], cwd=service)
+    run([sys.executable, "-m", "ruff", "format", "--check", "."], cwd=service)
+    run([sys.executable, "-m", "mypy"], cwd=service)
+    run([sys.executable, "-m", "pytest"], cwd=service)
+
+
 def cmd_worker_integration() -> None:
     shared = ROOT / "services" / "_shared" / "python"
-    run([sys.executable, "-m", "pytest", "-m", "integration", "tests/test_integration.py"], cwd=shared)
+    run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-m",
+            "integration",
+            "tests/test_integration.py",
+        ],
+        cwd=shared,
+    )
 
 
 def cmd_fixtures_validate() -> None:
@@ -201,7 +238,9 @@ def cmd_fixtures_validate() -> None:
 def cmd_frontend_test() -> None:
     app = ROOT / "apps" / "frontend"
     if not (app / "node_modules").exists():
-        sys.exit("Frontend dependencies are not installed. Run: npm ci (in apps/frontend)")
+        sys.exit(
+            "Frontend dependencies are not installed. Run: npm ci (in apps/frontend)"
+        )
     for script in ("lint", "test", "test:storybook", "build", "build-storybook"):
         run(["npm", "run", script], cwd=app)
 
@@ -225,6 +264,7 @@ COMMANDS = {
     "backend-test": cmd_backend_test,
     "worker-test": cmd_worker_test,
     "cv-extraction-test": cmd_cv_extraction_test,
+    "linkedin-extraction-test": cmd_linkedin_extraction_test,
     "worker-integration": cmd_worker_integration,
     "fixtures-validate": cmd_fixtures_validate,
     "frontend-test": cmd_frontend_test,

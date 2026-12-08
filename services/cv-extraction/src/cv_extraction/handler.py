@@ -11,11 +11,13 @@ from posixpath import basename
 from proofolio_contracts.models import (
     CvExtractRequested,
     ErrorCode,
+    FailureStage,
     ProcessingCompleted,
     SourceType,
 )
 from proofolio_worker import (
     EventPublisher,
+    FailureReporter,
     Handler,
     ObjectNotFound,
     ObjectStore,
@@ -58,6 +60,12 @@ class CvExtractionHandler(Handler[CvExtractRequested]):
         self._store = store
         self._publisher = publisher
         self._config = config
+        self._failures = FailureReporter(
+            publisher,
+            config.results_queue_url,
+            stage=FailureStage.CV_EXTRACTION,
+            source_type=SourceType.CV,
+        )
 
     def result_key(self, event: CvExtractRequested) -> str:
         return f"{event.jobId}/{event.taskId}/cv.json"
@@ -93,7 +101,9 @@ class CvExtractionHandler(Handler[CvExtractRequested]):
         )
         self._publisher.publish(self._config.results_queue_url, completed)
 
-    def on_permanent_failure(self, event: CvExtractRequested, error: Exception) -> None:
-        # processing.failed is published by AI-15 (failure handling). Until then the failure is
-        # only logged (error code, never document content).
-        log.error("cv extraction failed permanently: %s", error)
+    def on_permanent_failure(
+        self, event: CvExtractRequested, error: Exception, *, attempts: int = 1
+    ) -> None:
+        """Publish ``processing.failed`` first; the worker deletes the request message after.
+        If the publish fails this raises and the message is kept (Failure Handling Design §3.5)."""
+        self._failures.report(event, error, attempts=attempts)
