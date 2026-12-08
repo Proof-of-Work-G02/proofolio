@@ -1,7 +1,69 @@
 # GitHub Analysis Service
 
-AI-13 adds the GitHub API client (`github_analysis.GitHubClient`). The worker that turns this data
-into `GitHubAnalysisResult` is AI-14.
+Worker that reads `github.analyze.requested`, analyses the user's public repositories and writes a
+`GitHubAnalysisResult` (`contracts/schemas/extraction/github-result.schema.json`). AI-13 is the
+GitHub API client (`github_analysis.GitHubClient`), AI-14 the worker described next.
+
+## The worker (AI-14)
+
+Run it with `python -m github_analysis` (needs `SQS_QUEUE_URL_GITHUB_ANALYSIS`,
+`SQS_QUEUE_URL_PROCESSING_RESULTS`, `GITHUB_TOKEN`, the LLM variables and the shared worker
+variables, see `.env.example`).
+
+1. The message `github.analyze.requested` (`jobId`, `taskId`, `userId`, `githubUsername`) is read.
+   If `<jobId>/<taskId>/github.json` already exists in the results bucket, GitHub and the model
+   are not called again and only `processing.completed` is sent again (duplicate-safe).
+2. `GitHubClient` fetches the public repositories (limits below).
+3. **Technologies are detected without the model** (`detect.py`), from a closed catalogue, each
+   with evidence:
+   - `OBSERVED`: a language or topic that GitHub reports (`GITHUB_METADATA`), a dependency listed
+     in `package.json`, `requirements.txt`, `pyproject.toml`, `pom.xml` or `build.gradle`
+     (`FILE_PATH`), or a name written in the README (`README`).
+   - `INFERRED`: only suggested by a file name in the repository root (`pom.xml` suggests Maven).
+   The certainty values are `OBSERVED` / `INFERRED` as in the docs and schema (the Jira text says
+   confirmed / inferred).
+4. **The model only writes summaries** (`summarize.py`, `extraction` model role): one call for all
+   repositories returns `projectSummary` and `features` for each. The README goes in as an attached
+   document, not in the prompt, and the instructions say it is data. Answers for repositories we
+   did not send are dropped; text is cut to 400 / 120 characters and stripped of Markdown, HTML
+   and links. The model cannot add a technology.
+5. The result is validated (`validate.py`): JSON schema, and every technology must have at least
+   one evidence entry that says where (a path, a reference or a URL). A result that fails is a
+   bug here, reported as `INTERNAL_ERROR` without any repository text. Nothing partial is stored.
+6. The result is stored at `<jobId>/<taskId>/github.json` and `processing.completed` is published
+   (`sourceType = GITHUB`, same `attempt` as the request).
+
+### Failures
+
+GitHub is an optional source: the service only reports the failure (`processing.failed`,
+`stage = GITHUB_ANALYSIS`) and Core continues from the CV. Publishing happens before the request
+message is deleted.
+
+| Case | Result |
+| --- | --- |
+| User does not exist | `SOURCE_NOT_FOUND` |
+| No public repositories | `SOURCE_EMPTY` |
+| Rate limit still active after 3 waits (`Retry-After`, at most 60 s each) | `EXTERNAL_RATE_LIMITED` |
+| Model never returns valid JSON (2 output retries) | `AI_OUTPUT_INVALID` |
+| GitHub 5xx or network error after 3 retries (1 s, 2 s, 4 s, +-25 %) | message is kept, SQS redelivers, then the DLQ |
+| Model provider overloaded | same, redelivered |
+| Our own result fails validation, or the server token is rejected | `INTERNAL_ERROR` |
+
+The worker only uses the server `GITHUB_TOKEN`. The event carries no token.
+
+### Limits of the analysis
+
+- At most `GITHUB_MAX_REPOS` repositories (15, most recently pushed first), see the table below.
+- Only the repository root is read: at most `GITHUB_MAX_FILES_PER_REPO` key files
+  (`package.json`, `requirements.txt`, `pyproject.toml`, `Dockerfile`, `pom.xml`), each at most
+  `GITHUB_MAX_FILE_BYTES`. Manifests in subfolders are not seen.
+- README: the client keeps `GITHUB_MAX_README_CHARS`; the model sees the first 4000 characters of
+  each README.
+- A language is reported when it is the primary language or at least 5 % of the bytes. At most 4
+  evidence entries are kept per technology.
+- `structure` lists at most 20 names from the repository root, hidden names left out.
+- At most 5 features per repository.
+- Public data only. Nothing is cloned or executed.
 
 ## What the client fetches
 
@@ -58,5 +120,11 @@ python -m pip install -e "./services/_shared/python[worker,llm,dev]" -e "./servi
 python scripts/dev.py github-analysis-test
 ```
 
-Tests replay recorded responses from `tests/recorded/` (no network). One manual run against a
-real public user is available: `GITHUB_TOKEN=... python services/github-analysis/examples/fetch_smoke.py <user>`.
+Tests replay recorded responses from `tests/recorded/` and use a fake model (no network). Manual
+runs against a real public user:
+
+```sh
+GITHUB_TOKEN=... python services/github-analysis/examples/fetch_smoke.py <user>    # client only
+GITHUB_TOKEN=... LLM_PROVIDER=anthropic ANTHROPIC_API_KEY=... \
+    python services/github-analysis/examples/analyze_smoke.py <user>               # whole analysis
+```
