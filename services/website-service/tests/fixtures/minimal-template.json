@@ -1,0 +1,17 @@
+{
+  "id": "minimal",
+  "version": "1.0.0",
+  "name": "Minimal",
+  "description": "A quiet, text-first single page.",
+  "thumbnail": "thumbnail.webp",
+  "layout": "single-page",
+  "sections": {
+    "required": ["HERO"],
+    "optional": ["ABOUT", "EXPERIENCE", "PROJECTS", "CONTACT"]
+  },
+  "order": ["HERO", "ABOUT", "PROJECTS", "EXPERIENCE", "CONTACT"],
+  "limits": {
+    "PROJECTS": { "maxItems": 1 },
+    "CONTACT": { "maxItems": 1 }
+  }
+}

@@ -20,7 +20,7 @@
   CI (KAN-9):
     python scripts/dev.py test                contracts and Core Backend checks
     python scripts/dev.py migration-test      PostgreSQL migration and integrity tests
-    python scripts/dev.py backend-test        Core Backend lint, type checks and tests
+    python scripts/dev.py backend-test        Backend service lint, type checks and tests
     python scripts/dev.py frontend-test       frontend lint, tests, app and Storybook builds
                                               (add `smoke` after `up` for the compose-smoke check)
     python scripts/dev.py worker-test         proofolio_worker and proofolio_llm lint, type checks and unit tests (AI-7, AI-9)
@@ -191,6 +191,7 @@ def cmd_backend_test() -> None:
     run([sys.executable, "-m", "ruff", "check", "proofolio_db"], cwd=shared)
     run([sys.executable, "-m", "mypy", "proofolio_db"], cwd=shared)
     run([sys.executable, "-m", "pytest"], cwd=MIGRATION_DIRS[0])
+    run([sys.executable, "-m", "pytest"], cwd=MIGRATION_DIRS[1])
 
 
 def cmd_worker_test() -> None:

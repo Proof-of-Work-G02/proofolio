@@ -101,6 +101,10 @@ Notes:
 
 - `id` matches the existing `templateId` format. The docs use `template-001`; use readable ids like `classic`. Update the `template-001` examples in the contracts.
 - `limits` is what stops the AI from producing more than the layout can hold.
+- In v1, `maxItems` is the only template-specific limit. The generator uses it in the prompt
+  and enforces it on both generated and fallback drafts. The manifest has no per-section
+  character limit, so the generator asks for concise copy without imposing a numeric cap.
+  Adding character limits requires a shared contract change.
 - `themeOptions` is optional in v1. skip user theming at launch; keep the field so it can be added without breaking the schema.
 
 ## 5. Section data expected from the draft
