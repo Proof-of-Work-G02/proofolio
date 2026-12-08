@@ -338,3 +338,143 @@ input:focus-visible,
     transition-duration: 0.01ms !important;
   }
 }
+
+.template-picker {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-3);
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.template-picker__legend {
+  padding: 0;
+  margin: 0 0 var(--space-3);
+  font-weight: 600;
+}
+
+.template-picker__error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--font-size-small);
+}
+
+.template-picker__empty {
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-medium);
+  color: var(--color-text-muted);
+}
+
+.template-picker__retry {
+  justify-self: start;
+}
+
+.template-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--space-4);
+}
+
+.template-card {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface);
+}
+
+.template-card:hover:not(.template-card--skeleton) {
+  border-color: var(--color-primary);
+}
+
+.template-card--selected {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-primary);
+  background: var(--color-info-surface);
+}
+
+.template-card:focus-within {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* The radio stays in the accessibility tree; the whole card is its click target. */
+.template-card__radio {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
+.template-card__radio:focus-visible {
+  outline: none;
+}
+
+.template-card__label {
+  display: grid;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+.template-card__label::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.template-card__thumbnail {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-small);
+  background: var(--color-surface-subtle);
+}
+
+.template-card__name {
+  font-weight: 600;
+}
+
+.template-card__details {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.template-card__description,
+.template-card__sections {
+  margin: 0;
+  font-size: var(--font-size-small);
+}
+
+.template-card__sections {
+  color: var(--color-text-muted);
+}
+
+.skeleton {
+  border-radius: var(--radius-small);
+  background: var(--color-surface-subtle);
+  animation: skeleton-pulse 1.2s ease-in-out infinite alternate;
+}
+
+.skeleton--line {
+  height: 1rem;
+}
+
+.skeleton--short {
+  width: 60%;
+}
+
+@keyframes skeleton-pulse {
+  to {
+    opacity: 0.5;
+  }
+}
