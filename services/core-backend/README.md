@@ -3,6 +3,34 @@
 The FastAPI service listens on port 8000. `GET /health` returns `{"status":"ok"}`
 and checks that the HTTP process is running. All responses include `X-Request-Id`.
 
+## Authentication (BE-10)
+
+OAuth routes live at `/auth/*`, outside `/api`. The frontend starts login with a top-level
+navigation to `/auth/google/start` or `/auth/github/start`; each provider redirects to its
+`/auth/{provider}/callback`. Register those callback URLs against `OAUTH_REDIRECT_BASE_URL`.
+`/auth/me` returns the signed-in user and CSRF token; `/auth/logout` revokes the session.
+`/auth/test-login` is available only with `APP_ENV=local` and localhost frontend/callback
+origins. It is intended for local end-to-end tests, never deployment.
+
+The provider code exchange happens in Core. Both providers use PKCE S256 and a signed,
+short-lived, host-only OAuth state cookie. Only identity scopes are requested. Provider tokens
+are used once to read identity, then discarded. The provider's stable user ID identifies an
+account; matching email addresses across providers are not merged.
+
+`pf_session` is a Secure, HttpOnly, SameSite=Lax, host-only cookie with `Path=/`. The database
+stores its SHA-256 hash and a separate CSRF token. Sessions expire after seven days of inactivity;
+`/auth/me` and routes using `require_user` extend both the database expiry and cookie lifetime.
+Browser POST, PUT, PATCH and DELETE requests under `/api/` and `/auth/logout` require
+`X-CSRF-Token` from `/auth/me`. Missing or wrong tokens return `403 CSRF_INVALID`.
+Cross-origin frontend requests must use credentials; CORS allows the configured `FRONTEND_URL`
+and the `X-CSRF-Token` header. The reverse proxy must preserve the `/auth` and `/api` paths
+and route both to Core. `avatarUrl` is currently null because the established `core.users`
+schema has no avatar column.
+
+Internal HTTP signatures use `proofolio_http_auth` from `proofolio-shared` and the existing vectors in
+`contracts/hmac/test-vectors.json`. The timestamp, actor ID, path with query and raw body bytes
+are covered by the signature.
+
 ## Run locally
 
 With Python 3.12 active in a virtual environment, install from the repository root.

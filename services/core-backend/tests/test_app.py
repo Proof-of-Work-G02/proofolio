@@ -112,6 +112,23 @@ def test_cors_preflight_accepts_only_configured_origin(client: TestClient) -> No
     assert denied.json()["error"]["requestId"] == denied.headers["X-Request-Id"]
 
 
+@pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE"])
+def test_csrf_preflight_allows_browser_mutations(
+    client: TestClient, method: str
+) -> None:
+    response = client.options(
+        "/api/jobs",
+        headers={
+            "Origin": FRONTEND_ORIGIN,
+            "Access-Control-Request-Method": method,
+            "Access-Control-Request-Headers": "X-CSRF-Token",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["Access-Control-Allow-Origin"] == FRONTEND_ORIGIN
+    assert "x-csrf-token" in response.headers["Access-Control-Allow-Headers"].lower()
+
+
 def test_request_logging_includes_correlation_ids(
     app: FastAPI, client: TestClient
 ) -> None:
