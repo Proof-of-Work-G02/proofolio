@@ -1,17 +1,69 @@
+import hmac
 import logging
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from proofolio_contracts.models import ErrorCode
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.middleware.cors import CORSMiddleware
+from starlette.requests import Request
 from starlette.responses import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from core_backend.auth import _utc, db_session, session_hash
+from core_backend.db_models import SessionRecord
 from core_backend.errors import error_response
 from core_backend.logging import request_id
 
 logger = logging.getLogger(__name__)
 REQUEST_ID_HEADER = "X-Request-Id"
+
+
+class SessionSecurityMiddleware:
+    """Apply CSRF validation uniformly to current and future browser mutations."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["method"] not in {
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+        }:
+            await self.app(scope, receive, send)
+            return
+        path = scope["path"]
+        if not (path.startswith("/api/") or path == "/auth/logout"):
+            await self.app(scope, receive, send)
+            return
+        request = Request(scope)
+        response = await run_in_threadpool(_csrf_error, request)
+        if response is not None:
+            await response(scope, receive, send)
+            return
+        await self.app(scope, receive, send)
+
+
+def _csrf_error(request: Request) -> Response | None:
+    raw = request.cookies.get("pf_session")
+    with db_session(request) as db:
+        record = db.get(SessionRecord, session_hash(raw)) if raw else None
+        if record is None or _utc(record.expires_at) <= datetime.now(UTC):
+            response = error_response(
+                401, ErrorCode.UNAUTHENTICATED, "Sign in required."
+            )
+        elif not hmac.compare_digest(
+            request.headers.get("X-CSRF-Token", ""), record.csrf_token
+        ):
+            response = error_response(
+                403, ErrorCode.CSRF_INVALID, "Invalid CSRF token."
+            )
+        else:
+            response = None
+    return response
 
 
 class RequestContextMiddleware:
