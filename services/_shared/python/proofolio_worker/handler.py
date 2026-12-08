@@ -31,9 +31,11 @@ class Handler[E: BaseModel](ABC):
     def handle(self, event: E) -> Result:
         """Do the work once. Raise ``TransientError`` or ``PermanentError`` on failure."""
 
-    # Hooks that AI-15 overrides to publish processing.completed / processing.failed.
+    # Hooks a service overrides to publish processing.completed / processing.failed.
     def on_result(self, event: E, result_key: str, *, reused: bool) -> None:
         """Called after the result is in S3 (``reused`` = it was already there)."""
 
-    def on_permanent_failure(self, event: E, error: Exception) -> None:
-        """Called before the message is deleted after a ``PermanentError``."""
+    def on_permanent_failure(self, event: E, error: Exception, *, attempts: int = 1) -> None:
+        """Called before the message is deleted after a ``PermanentError``. Publish
+        ``processing.failed`` here (see ``FailureReporter``); if this raises, the message is
+        kept. ``attempts`` is how many times SQS has delivered the message (AI-15)."""

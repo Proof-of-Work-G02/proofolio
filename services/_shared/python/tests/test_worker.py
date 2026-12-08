@@ -114,7 +114,9 @@ def test_permanent_error_calls_hook_and_deletes() -> None:
 
 def test_failing_permanent_hook_keeps_message() -> None:
     class BadHook(Failing):
-        def on_permanent_failure(self, event: CvExtractRequested, error: Exception) -> None:
+        def on_permanent_failure(
+            self, event: CvExtractRequested, error: Exception, *, attempts: int = 1
+        ) -> None:
             raise RuntimeError("publish failed")
 
     worker, sqs, _, _ = make([cv_body()], BadHook(PermanentError("SOURCE_EMPTY")))

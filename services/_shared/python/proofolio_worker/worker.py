@@ -71,6 +71,7 @@ class Worker:
             MaxNumberOfMessages=cfg.max_messages,
             WaitTimeSeconds=cfg.wait_time_seconds,
             VisibilityTimeout=cfg.visibility_timeout_seconds,
+            AttributeNames=["ApproximateReceiveCount"],
         )
         messages = resp.get("Messages", [])
         if not messages:
@@ -126,9 +127,9 @@ class Worker:
             taskId=getattr(event, "taskId", None),
             eventId=str(getattr(event, "eventId", "")),
         ):
-            return self._process_event(message, event)
+            return self._process_event(message, event, _receive_count(message))
 
-    def _process_event(self, message: dict[str, Any], event: Any) -> str:
+    def _process_event(self, message: dict[str, Any], event: Any, receives: int = 1) -> str:
         event_id = str(event.eventId)
         if event_id in self._seen:
             log.info("duplicate eventId, already processed", extra={"outcome": "duplicate"})
@@ -149,13 +150,14 @@ class Worker:
                 outcome = "completed"
                 log.info("task completed", extra={"outcome": outcome})
         except PermanentError as err:
+            # Only the code is logged: the message may be built from provider or model output.
             log.error(
                 "permanent failure: %s",
-                err,
+                err.code.value,
                 extra={"errorCode": err.code.value, "outcome": "failed"},
             )
             try:
-                self.handler.on_permanent_failure(event, err)
+                self.handler.on_permanent_failure(event, err, attempts=receives)
             except Exception:
                 # Could not report it: keep the message so it is retried or dead-lettered.
                 log.exception("failure hook raised; message kept", extra={"outcome": "retry"})
@@ -179,3 +181,11 @@ class Worker:
         while len(self._seen) > _SEEN_EVENT_IDS:
             self._seen.popitem(last=False)
         return outcome
+
+
+def _receive_count(message: dict[str, Any]) -> int:
+    """How many times SQS has delivered this message (1 when the attribute is missing)."""
+    try:
+        return max(1, int(message.get("Attributes", {}).get("ApproximateReceiveCount", 1)))
+    except (TypeError, ValueError):
+        return 1

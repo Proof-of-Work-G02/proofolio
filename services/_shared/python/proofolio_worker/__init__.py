@@ -11,6 +11,7 @@ from proofolio_worker.errors import (
     TransientError,
     WorkerError,
 )
+from proofolio_worker.failure import FailureReporter, build_processing_failed
 from proofolio_worker.handler import Handler, Result
 from proofolio_worker.logging import configure_logging, log_context
 from proofolio_worker.publisher import EventPublisher, SqsPublisher, new_event_fields
@@ -19,6 +20,7 @@ from proofolio_worker.validation import parse_event
 from proofolio_worker.worker import Worker
 
 __all__ = [
+    "FailureReporter",
     "EventPublisher",
     "Handler",
     "ObjectNotFound",
@@ -33,6 +35,7 @@ __all__ = [
     "Worker",
     "WorkerConfig",
     "WorkerError",
+    "build_processing_failed",
     "configure_logging",
     "log_context",
     "new_event_fields",

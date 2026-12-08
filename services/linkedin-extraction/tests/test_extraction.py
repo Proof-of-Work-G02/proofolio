@@ -20,7 +20,8 @@ UNSUPPORTED = next(c for c in MANIFEST["linkedin"] if c["outcome"] == "FAILED")
 
 
 def pdf_bytes(case: dict[str, Any]) -> bytes:
-    return (FIXTURES / case["input"]).read_bytes()
+    data: bytes = (FIXTURES / case["input"]).read_bytes()
+    return data
 
 
 @pytest.mark.parametrize("case", SUCCESS, ids=[c["id"] for c in SUCCESS])
@@ -56,7 +57,7 @@ def test_non_linkedin_is_permanent_failure(caplog: pytest.LogCaptureFixture) -> 
     rig.upload(data)
     rig.llm.queue({})
     assert rig.run() == "failed"
-    assert rig.sqs.deleted and not rig.publisher.events
+    assert rig.sqs.deleted and not rig.publisher.completed
     assert (RESULTS, RESULT_KEY) not in rig.store.objects
     assert "SOURCE_UNREADABLE" in caplog.text
 
@@ -152,4 +153,33 @@ def test_publish_failure_retries_without_calling_model_again() -> None:
 def test_missing_upload() -> None:
     rig = Rig()
     assert rig.run() == "failed"
-    assert not rig.llm.calls and not rig.publisher.events
+    assert not rig.llm.calls and not rig.publisher.completed
+
+
+# --- AI-15: processing.failed -----------------------------------------------------------------
+
+
+def test_permanent_failure_publishes_processing_failed_then_deletes() -> None:
+    rig = Rig()  # nothing uploaded -> SOURCE_NOT_FOUND
+    assert rig.run() == "failed"
+    assert rig.sqs.deleted
+    (event,) = rig.publisher.failed
+    assert (event.jobId, event.taskId, event.userId) == ("job-1", "task-1", "user-1")
+    assert event.sourceType.value == "LINKEDIN" and event.stage.value == "LINKEDIN_EXTRACTION"
+    assert (event.errorCode.value, event.retryable, event.attempts, event.attempt) == (
+        "SOURCE_NOT_FOUND",
+        False,
+        1,
+        2,
+    )
+    assert 0 < len(event.errorMessage) <= 500
+    assert event.model_dump_json()  # valid contract model
+
+
+def test_failed_publish_of_processing_failed_keeps_the_message() -> None:
+    rig = Rig(publisher=FakePublisher(fail=True))
+    assert rig.run() == "retry"
+    assert not rig.sqs.deleted
+    rig.publisher.fail = False
+    assert rig.run() == "failed"  # redelivery reports it and deletes
+    assert len(rig.publisher.failed) == 1 and rig.sqs.deleted
