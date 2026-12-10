@@ -7,15 +7,18 @@ name = "proofolio-core-backend"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
+    "boto3>=1.35,<2",
+    "python-multipart>=0.0.20,<1",
     "fastapi>=0.115,<1",
     "httpx>=0.28,<1",
+    "pypdf>=5,<7",
     "proofolio-shared[db]==0.1.0",
     "pydantic-settings>=2.7,<3",
     "uvicorn>=0.34,<1",
 ]
 
 [project.optional-dependencies]
-dev = ["httpx>=0.28,<1", "mypy>=1.15,<2", "pytest>=8,<10", "ruff>=0.11,<1"]
+dev = ["boto3-stubs[s3]>=1.35,<2", "httpx>=0.28,<1", "mypy>=1.15,<2", "pytest>=8,<10", "ruff>=0.11,<1"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -38,3 +41,5 @@ follow_untyped_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["integration: requires the local RustFS S3 endpoint"]
+addopts = "-m 'not integration'"
