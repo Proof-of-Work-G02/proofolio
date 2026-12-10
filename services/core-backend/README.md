@@ -41,11 +41,11 @@ to 4 KiB; the request allows two files, two text parts and 64 KiB of multipart
 overhead beyond the combined file limit. Temporary parser files are closed after
 each request. No S3 PUT occurs until all fields and both files pass validation.
 
-CV format detection checks PDF magic or DOCX ZIP package structure and its content
-type declaration; LinkedIn accepts PDF magic only. The filename extension must
-agree with the detected format. Client MIME headers are not trusted. This checks
-the upload format; semantic extraction, PDF readability/encryption and whether a
-PDF is a LinkedIn export remain the extraction workers' responsibility.
+CV format detection checks PDF structure and page trees, or DOCX ZIP integrity,
+required XML parts and package relationships; LinkedIn accepts valid PDF structure
+only. The filename extension must agree with the detected format. Client MIME
+headers are not trusted. Semantic extraction, encrypted PDFs and whether a PDF is
+a LinkedIn export remain the extraction workers' responsibility.
 
 GitHub HTTPS profile URLs normalize to usernames using the shared contract's
 username pattern. Unknown template ids return `400 BAD_REQUEST`, per Template
@@ -82,8 +82,6 @@ existing auth test database and BE-12 by the test creator. This is S3 integratio
 not an end-to-end job orchestration test. The tests use `.env.example` settings.
 On Windows set `$env:PYTHONUTF8='1'` before `backend-test` so the existing
 Website Service fixture tests read Romanian text as UTF-8.
-
-The revised Jira scope and acceptance criteria are in [BE-11.md](BE-11.md).
 
 ## Run locally
 

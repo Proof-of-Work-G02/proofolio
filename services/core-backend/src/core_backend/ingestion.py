@@ -13,6 +13,7 @@ from zipfile import BadZipFile, ZipFile
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from proofolio_contracts.models import CreateJobResponse, Detail, ErrorCode
+from pypdf import PdfReader
 from python_multipart.exceptions import MultipartParseError
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import FormData, UploadFile
@@ -31,6 +32,10 @@ GITHUB_USERNAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}
 TEMPLATE_ID = re.compile(r"[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?")
 PDF_TYPE = "application/pdf"
 DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+DOCX_MAX_UNPACKED_BYTES = 50 * 1024 * 1024  # Match the CV extraction worker's default.
+PACKAGE_NS = "http://schemas.openxmlformats.org/package/2006"
+OFFICE_REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 
 
 @dataclass(frozen=True)
@@ -178,39 +183,79 @@ def validate_fields(
 
 
 def document_type(upload: UploadFile, pdf_only: bool = False) -> tuple[str, str]:
-    """Identify format without trusting the MIME header or extracting ZIP entries."""
+    """Identify a readable document container without trusting client metadata."""
     file = upload.file
     file.seek(0)
     signature = file.read(8)
     extension = ""
     if re.match(rb"%PDF-[12]\.[0-9]", signature):
-        extension = ".pdf"
+        try:
+            reader = PdfReader(file, strict=False)
+            # Password protection is reported by the extraction worker. A damaged
+            # page tree is an invalid upload and must not reach storage.
+            if reader.is_encrypted:
+                extension = ".pdf"
+            elif len(reader.pages):
+                reader.pages[0]
+                extension = ".pdf"
+        except Exception:
+            pass
     elif not pdf_only and signature.startswith(b"PK\x03\x04"):
         try:
             with ZipFile(file) as archive:
-                names = archive.namelist()
+                infos = archive.infolist()
+                names = [info.filename for info in infos]
                 required = {"[Content_Types].xml", "_rels/.rels", "word/document.xml"}
                 if required.issubset(names) and all(
                     names.count(n) == 1 for n in required
-                ):
-                    # Bound decompression of the package's type declaration.
-                    info = archive.getinfo("[Content_Types].xml")
-                    if info.file_size <= 64 * 1024:
-                        xml = archive.read(info)
-                        if b"<!DOCTYPE" in xml or b"<!ENTITY" in xml:
-                            raise ValueError("Invalid package declaration")
-                        manifest = ElementTree.fromstring(xml)
-                        for item in manifest:
-                            if (
-                                item.tag
-                                == "{http://schemas.openxmlformats.org/package/2006/content-types}Override"
-                                and item.get("PartName") == "/word/document.xml"
-                                and item.get("ContentType") == DOCX_TYPE + ".main+xml"
-                            ):
-                                extension = ".docx"
-        except (BadZipFile, ValueError, RuntimeError, OSError, NotImplementedError):
-            pass
-        except ElementTree.ParseError:
+                ) and sum(info.file_size for info in infos) <= DOCX_MAX_UNPACKED_BYTES:
+                    # Check CRCs and the Office package's required XML parts.
+                    if archive.testzip() is not None:
+                        raise BadZipFile("Damaged DOCX member")
+                    for name in ("[Content_Types].xml", "_rels/.rels"):
+                        if archive.getinfo(name).file_size > 64 * 1024:
+                            raise ValueError("Oversized DOCX declaration")
+                    manifest_xml = archive.read("[Content_Types].xml")
+                    rels_xml = archive.read("_rels/.rels")
+                    document_xml = archive.read("word/document.xml")
+                    if any(
+                        token in xml
+                        for xml in (manifest_xml, rels_xml, document_xml)
+                        for token in (b"<!DOCTYPE", b"<!ENTITY")
+                    ):
+                        raise ValueError("Invalid DOCX XML declaration")
+                    manifest = ElementTree.fromstring(manifest_xml)
+                    rels = ElementTree.fromstring(rels_xml)
+                    document = ElementTree.fromstring(document_xml)
+                    has_content_type = any(
+                        item.tag == f"{{{PACKAGE_NS}/content-types}}Override"
+                        and item.get("PartName") == "/word/document.xml"
+                        and item.get("ContentType") == DOCX_TYPE + ".main+xml"
+                        for item in manifest
+                    )
+                    has_document_relation = any(
+                        item.tag == f"{{{PACKAGE_NS}/relationships}}Relationship"
+                        and item.get("Type")
+                        == f"{OFFICE_REL_NS}/officeDocument"
+                        and item.get("Target")
+                        in {"word/document.xml", "/word/document.xml"}
+                        for item in rels
+                    )
+                    if (
+                        has_content_type
+                        and has_document_relation
+                        and document.tag == f"{{{WORD_NS}}}document"
+                        and document.find(f"{{{WORD_NS}}}body") is not None
+                    ):
+                        extension = ".docx"
+        except (
+            BadZipFile,
+            ValueError,
+            RuntimeError,
+            OSError,
+            NotImplementedError,
+            ElementTree.ParseError,
+        ):
             pass
     file.seek(0)
     if not extension or PurePath(upload.filename or "").suffix.lower() != extension:

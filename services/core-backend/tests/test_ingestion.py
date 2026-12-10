@@ -44,6 +44,15 @@ LINKEDIN = fixture_document("linkedin", ".pdf")
 FilePart = tuple[str, tuple[str | None, bytes | str, str]]
 
 
+def broken_docx_xml() -> bytes:
+    output = io.BytesIO()
+    with ZipFile(io.BytesIO(DOCX)) as source, ZipFile(output, "w") as target:
+        for name in source.namelist():
+            content = b"<broken" if name == "word/document.xml" else source.read(name)
+            target.writestr(name, content)
+    return output.getvalue()
+
+
 class MemoryStorage:
     def __init__(self) -> None:
         self.objects: dict[str, tuple[bytes, str]] = {}
@@ -236,8 +245,11 @@ INVALID_CASES = [
     ("docx_as_pdf", 415, "UNSUPPORTED_FILE_TYPE", None),
     ("empty", 415, "UNSUPPORTED_FILE_TYPE", None),
     ("fake_pdf", 415, "UNSUPPORTED_FILE_TYPE", None),
+    ("header_only_pdf", 415, "UNSUPPORTED_FILE_TYPE", None),
     ("zip_as_docx", 415, "UNSUPPORTED_FILE_TYPE", None),
+    ("broken_docx_xml", 415, "UNSUPPORTED_FILE_TYPE", None),
     ("linkedin_docx", 415, "UNSUPPORTED_FILE_TYPE", None),
+    ("linkedin_header_only", 415, "UNSUPPORTED_FILE_TYPE", None),
     ("large_cv", 413, "FILE_TOO_LARGE", None),
     ("large_linkedin", 413, "FILE_TOO_LARGE", None),
 ]
@@ -285,13 +297,21 @@ def test_invalid_upload_stores_nothing(
             "cv",
             ("cv.pdf", b"" if case == "empty" else b"not a PDF", "application/pdf"),
         )
+    elif case == "header_only_pdf":
+        files[0] = ("cv", ("cv.pdf", b"%PDF-1.7\n", "application/pdf"))
     elif case == "zip_as_docx":
         buffer = io.BytesIO()
         with ZipFile(buffer, "w") as archive:
             archive.writestr("test.txt", "not a document")
         files[0] = ("cv", ("cv.docx", buffer.getvalue(), "application/octet-stream"))
+    elif case == "broken_docx_xml":
+        files[0] = ("cv", ("cv.docx", broken_docx_xml(), "application/octet-stream"))
     elif case == "linkedin_docx":
         files.append(("linkedinPdf", ("profile.pdf", DOCX, "application/pdf")))
+    elif case == "linkedin_header_only":
+        files.append(
+            ("linkedinPdf", ("profile.pdf", b"%PDF-1.7\n", "application/pdf"))
+        )
     elif case.startswith("large_"):
         auth_app.state.settings.upload_max_bytes = len(PDF)
         large: FilePart = (
