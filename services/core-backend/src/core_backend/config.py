@@ -8,6 +8,10 @@ NonEmptySecret = Annotated[SecretStr, Field(min_length=1)]
 
 
 class Settings(DatabaseSettings):
+    upload_max_bytes: int = Field(default=10 * 1024 * 1024, gt=0)
+    aws_region: str = "eu-central-1"
+    s3_access_key_id: str | None = None
+    s3_secret_access_key: SecretStr | None = None
     app_env: Literal["local", "dev", "prod"] = "prod"
     google_oauth_client_id: str = ""
     google_oauth_client_secret: SecretStr = SecretStr("")

@@ -2,7 +2,7 @@ from http import HTTPStatus
 
 from fastapi import Request
 from fastapi.exceptions import RequestValidationError
-from proofolio_contracts.models import Error, ErrorCode, ErrorResponse
+from proofolio_contracts.models import Detail, Error, ErrorCode, ErrorResponse
 from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
 
@@ -27,13 +27,15 @@ def error_response(
     code: ErrorCode,
     message: str,
     headers: dict[str, str] | None = None,
+    details: list[Detail] | None = None,
 ) -> JSONResponse:
     current_id = request_id.get()
     assert current_id is not None, "HTTP error responses require request ID middleware"
-    body = ErrorResponse(error=Error(code=code, message=message, requestId=current_id))
+    body = ErrorResponse(
+        error=Error(code=code, message=message, requestId=current_id, details=details)
+    )
     content = body.model_dump(mode="json", exclude_none=True)
     return JSONResponse(content, status_code=status, headers=headers)
-
 
 
 async def handle_http_error(_request: Request, exc: Exception) -> JSONResponse:
@@ -57,9 +59,7 @@ async def handle_http_error(_request: Request, exc: Exception) -> JSONResponse:
     )
 
 
-async def handle_validation_error(
-    _request: Request, exc: Exception
-) -> JSONResponse:
+async def handle_validation_error(_request: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, RequestValidationError):
         raise exc
 

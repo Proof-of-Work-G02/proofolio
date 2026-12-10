@@ -31,6 +31,60 @@ Internal HTTP signatures use `proofolio_http_auth` from `proofolio-shared` and t
 `contracts/hmac/test-vectors.json`. The timestamp, actor ID, path with query and raw body bytes
 are covered by the signature.
 
+## Job ingestion (BE-11)
+
+`POST /api/jobs` accepts multipart `cv` and `templateId`, with optional
+`githubUsername` and `linkedinPdf`. Existing session and CSRF checks run before
+the body is parsed. `UPLOAD_MAX_BYTES` defaults to 10485760 bytes (10 MiB) **per
+file**, including streamed requests without Content-Length. Text parts are limited
+to 4 KiB; the request allows two files, two text parts and 64 KiB of multipart
+overhead beyond the combined file limit. Temporary parser files are closed after
+each request. No S3 PUT occurs until all fields and both files pass validation.
+
+CV format detection checks PDF magic or DOCX ZIP package structure and its content
+type declaration; LinkedIn accepts PDF magic only. The filename extension must
+agree with the detected format. Client MIME headers are not trusted. This checks
+the upload format; semantic extraction, PDF readability/encryption and whether a
+PDF is a LinkedIn export remain the extraction workers' responsibility.
+
+GitHub HTTPS profile URLs normalize to usernames using the shared contract's
+username pattern. Unknown template ids return `400 BAD_REQUEST`, per Template
+System Spec §7 and OpenAPI. `template_exists` currently accepts `classic` and
+`minimal`; BE-13 replaces that isolated stub with the bundled registry lookup.
+Invalid field values return `422 VALIDATION_ERROR` with safe field details.
+
+Private objects use `S3_BUCKET_UPLOADS` (`portfolio-uploads`), with keys
+`{userId}/{jobId}/cv.pdf` or `cv.docx`, and `linkedin-profile.pdf`. Ingestion
+generates the UUID job id. The S3 adapter uses the existing endpoint and S3
+credentials locally, or the AWS credential chain in deployment. Bucket policy
+must remain private (KAN-8); PUT never supplies a public ACL. Storage calls make
+at most three attempts with the Failure Handling Design §4.1 backoff. A failed
+upload attempts to remove all keys attempted by this request, then returns 503.
+Cleanup is best effort during an S3 outage; failure is logged without document data.
+
+Job creation depends on BE-12 via `app.state.job_creator`. Until connected,
+valid requests return `503 SERVICE_UNAVAILABLE` before any S3 write.
+See the Jira task for its scope.
+
+### Ingestion checks
+
+Unit/HTTP tests are part of `python scripts/dev.py backend-test`. With the local
+stack running (`python scripts/dev.py up --skip-migrations`), run from repo root:
+
+```sh
+python -m pytest services/core-backend/tests/test_ingestion.py -m integration
+```
+
+This explicitly selected suite runs the same endpoint cases against RustFS and
+checks unsigned GET returns 403. Each test creates and removes its own private
+bucket; it never clears `portfolio-uploads`. PostgreSQL is replaced by the
+existing auth test database and BE-12 by the test creator. This is S3 integration,
+not an end-to-end job orchestration test. The tests use `.env.example` settings.
+On Windows set `$env:PYTHONUTF8='1'` before `backend-test` so the existing
+Website Service fixture tests read Romanian text as UTF-8.
+
+The revised Jira scope and acceptance criteria are in [BE-11.md](BE-11.md).
+
 ## Run locally
 
 With Python 3.12 active in a virtual environment, install from the repository root.
