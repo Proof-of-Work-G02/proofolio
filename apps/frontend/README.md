@@ -2,7 +2,7 @@
 
 The Proofolio web app: React 19, TypeScript (strict), Vite and React Router. Owner: Frontend team.
 
-It talks to one server only, the Core Backend, and only under `/api` (HTTP API Contracts §2.1 and §3).
+It talks to one server only, the Core Backend. Application operations use `/api`; authentication uses the root `/auth` routes (HTTP API Contracts §2.1 and §3).
 
 ## Run it
 
@@ -17,15 +17,15 @@ npm run dev:mock   # same, but every Core Backend call is answered by mocks (no 
 
 Port 5173 is fixed because the Core Backend only accepts browser calls from `FRONTEND_URL` in the root `.env.example` (`http://localhost:5173`). If something else already uses the port, stop it instead of changing the port.
 
-The pages so far are empty placeholders:
+The app routes are:
 
-| URL                            | Page                |
-| ------------------------------ | ------------------- |
-| `/login`                       | Sign in             |
-| `/new`                         | Create your website |
-| `/jobs/:jobId`                 | Job status          |
-| `/websites/:websiteId/preview` | Website preview     |
-| anything else                  | Page not found      |
+| URL                            | Page                                              |
+| ------------------------------ | ------------------------------------------------- |
+| `/login`                       | Local demo sign-in; Google and GitHub coming soon |
+| `/new`                         | Create your website (protected)                   |
+| `/jobs/:jobId`                 | Job status (protected)                            |
+| `/websites/:websiteId/preview` | Website preview (protected)                       |
+| anything else                  | Page not found                                    |
 
 `/` redirects to `/new` until there is a start page.
 
@@ -72,15 +72,23 @@ try {
 - Every call sends the session cookie. POST calls also send `X-CSRF-Token`.
 - A non-2xx answer throws `ApiError` with `status`, `code` (from the error-code enum), `message` (safe to show), `requestId`, `details` (422) and `retryAfterSeconds` (429). Branch on `code`, never on `message`. No answer at all throws `NetworkError`. An aborted call rejects with the signal's reason.
 - Nothing is retried automatically. `POST /api/jobs` must never be (Communication Standards §6.5).
-- **CSRF token (provisional):** the contract only says the token is `csrfToken` from `GET /auth/me`. `/auth/*` (BE-10) is not specified yet, so this lives alone in `src/api/csrf.ts` behind the `CsrfTokenSource` interface. Change only that file once BE-10 lands.
+- **CSRF token:** the shared in-memory `AuthClient` implements `CsrfTokenSource`; its `getToken()` reuses the `csrfToken` from `GET /auth/me`. The standalone `createAuthMeCsrfSource` remains available for focused API-client tests.
 
 ### 401: back to sign-in
 
-Any `401` from an `/api` call sends the user to `/login`. `createApiClient` takes an `onUnauthenticated` callback; `main.tsx` sets it with `setOnUnauthenticated(createLoginRedirect(router))`. A `401` from the CSRF token fetch (`GET /auth/me`) does not redirect: it only means "not signed in yet". Remembering where to return after sign-in comes with FE-23.
+`AuthProvider` calls `GET /auth/me` on app load and keeps the opaque `user` object and `csrfToken` in memory. Until BE-10 publishes the auth response schema, the frontend expects `{ user: object, csrfToken: string }`. Protected routes show a session-check spinner and send signed-out visitors to `/login`.
+
+**Continue with demo account** calls Core's existing `POST /auth/test-login` endpoint. Core enables it only with `APP_ENV=local` and localhost frontend/callback origins; it creates a generic local session without exercising OAuth. `npm run dev:mock` simulates that endpoint through MSW and does not need Core. Google and GitHub are separate, disabled buttons until their OAuth integration is ready.
+
+On return from OAuth, the provider checks `/auth/me` again and routes back to the protected destination. Only that sanitized path is held in `sessionStorage` across the full-page redirect; identity and CSRF data are never written to browser storage. Sign out sends `POST /auth/logout` with the `X-CSRF-Token` header.
+
+Any `401` from an `/api` call clears in-memory auth state, remembers the current destination, and sends the user to `/login`. A `401` from `/auth/me` means signed out and does not trigger a redirect loop.
+
+The demo button is always shown in the frontend; Core enforces that the test-login endpoint is available only in local mode.
 
 ### Mocks
 
-`src/api/mocks/handlers.ts` holds the [MSW](https://mswjs.io) handlers. `handlers` answer the happy path with the contract examples in `contracts/examples/`. `scenarioHandlers` holds one named error case per contract status (codes from `contracts/openapi/core-api.yaml` and HTTP API Contracts §6):
+`src/api/mocks/handlers.ts` holds the [MSW](https://mswjs.io) handlers. `handlers` answer the happy path with the contract examples in `contracts/examples/`, plus `/auth/me` and `/auth/logout`. `scenarioHandlers` holds one named error case per contract status (codes from `contracts/openapi/core-api.yaml` and HTTP API Contracts §6):
 
 | Scenario                | Answer                                               | Endpoints                                                   |
 | ----------------------- | ---------------------------------------------------- | ----------------------------------------------------------- |

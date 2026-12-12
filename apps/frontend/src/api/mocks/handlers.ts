@@ -15,6 +15,32 @@ import { fixtures, MOCK_CSRF_TOKEN } from "./fixtures.ts";
 const api = config.apiBaseUrl;
 
 let requestCounter = 0;
+type MockAuthState = "default" | "authenticated" | "unauthenticated";
+let mockAuthState: MockAuthState = "default";
+
+function authMeResponse() {
+  if (mockAuthState === "unauthenticated") {
+    return errorResponse(401, "UNAUTHENTICATED", "Please sign in.");
+  }
+  return HttpResponse.json({
+    user: mockAuthState === "authenticated" ? { name: "Local Test User" } : {},
+    csrfToken: MOCK_CSRF_TOKEN,
+  });
+}
+
+function unauthenticatedAuthMeResponse() {
+  if (mockAuthState === "authenticated") return authMeResponse();
+  return errorResponse(401, "UNAUTHENTICATED", "Please sign in again.");
+}
+
+export function resetMockAuthState(): void {
+  mockAuthState = "default";
+}
+
+function mockTestLoginResponse() {
+  mockAuthState = "authenticated";
+  return HttpResponse.json({ userId: "local-test-user" });
+}
 
 /** A contract ErrorResponse with a matching X-Request-Id header. */
 export function errorResponse(
@@ -40,8 +66,16 @@ function csrfRejected(request: Request) {
 }
 
 export const handlers = [
-  // PROVISIONAL: /auth/me is not specified yet (BE-10). Only csrfToken is mocked.
-  http.get(`${config.apiOrigin}/auth/me`, () => HttpResponse.json({ csrfToken: MOCK_CSRF_TOKEN })),
+  http.get(`${config.apiOrigin}/auth/me`, () => authMeResponse()),
+
+  http.post(`${config.apiOrigin}/auth/logout`, ({ request }) => {
+    const rejected = csrfRejected(request);
+    if (rejected) return rejected;
+    mockAuthState = "unauthenticated";
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.post(`${config.apiOrigin}/auth/test-login`, () => mockTestLoginResponse()),
 
   http.post(`${api}/jobs`, async ({ request }) => {
     const rejected = csrfRejected(request);
@@ -100,9 +134,10 @@ export const handlers = [
  * Contracts §6; each scenario only touches the operations the contract lists that status for.
  */
 export const scenarioHandlers = {
-  /** 401 UNAUTHENTICATED on every /api call (expired session). /auth/me is left alone. */
+  /** 401 UNAUTHENTICATED on protected calls and /auth/me (expired session). */
   unauthenticated: [
     http.all(`${api}/*`, () => errorResponse(401, "UNAUTHENTICATED", "Please sign in again.")),
+    http.get(`${config.apiOrigin}/auth/me`, () => unauthenticatedAuthMeResponse()),
   ],
   /** 403 FORBIDDEN (not CSRF) on createJob, retryJob and publishWebsite. */
   forbidden: [

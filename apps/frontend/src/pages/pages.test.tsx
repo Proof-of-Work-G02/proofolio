@@ -1,43 +1,65 @@
 import { screen } from "@testing-library/react";
+import { http } from "msw";
+import { errorResponse } from "../api/mocks/handlers.ts";
+import { server, setupMockServer } from "../test/mockServer.ts";
 import { renderRoute } from "../test/renderRoute.tsx";
 
+setupMockServer();
+
+const AUTH_ME = "http://localhost:8000/auth/me";
+
 describe("pages", () => {
-  it("renders the login page at /login", () => {
+  it("renders the login page at /login", async () => {
+    server.use(http.get(AUTH_ME, () => errorResponse(401, "UNAUTHENTICATED", "Please sign in.")));
     renderRoute("/login");
-    expect(screen.getByRole("heading", { level: 1, name: "Sign in" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Sign in" })).toBeInTheDocument();
+    expect(document.querySelector(".page-layout--login")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Proofolio" }).querySelector("img")).toHaveAttribute(
+      "src",
+      "/proofolio-mark.png",
+    );
   });
 
-  it("renders the new website page at /new", () => {
+  it("renders the new website page at /new", async () => {
     renderRoute("/new");
     expect(
-      screen.getByRole("heading", { level: 1, name: "Create your website" }),
+      await screen.findByRole("heading", { level: 1, name: "Create your website" }),
     ).toBeInTheDocument();
   });
 
-  it("renders the job status page at /jobs/:jobId", () => {
+  it("renders the job status page at /jobs/:jobId", async () => {
     renderRoute("/jobs/job-123");
-    expect(screen.getByRole("heading", { level: 1, name: "Job status" })).toBeInTheDocument();
-    expect(screen.getByText("Job job-123")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Job status" }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("Job job-123")).toBeInTheDocument();
   });
 
-  it("renders the website preview page at /websites/:websiteId/preview", () => {
+  it("renders the website preview page at /websites/:websiteId/preview", async () => {
     renderRoute("/websites/site-456/preview");
-    expect(screen.getByRole("heading", { level: 1, name: "Website preview" })).toBeInTheDocument();
-    expect(screen.getByText("Website site-456")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Website preview" }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("Website site-456")).toBeInTheDocument();
   });
 
-  it("shows the not-found page for unknown URLs", () => {
+  it("shows the not-found page for unknown URLs", async () => {
     renderRoute("/does-not-exist");
-    expect(screen.getByRole("heading", { level: 1, name: "Page not found" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Page not found" }),
+    ).toBeInTheDocument();
   });
 
-  it("shows the not-found page for /websites/:websiteId without /preview", () => {
+  it("shows the not-found page for /websites/:websiteId without /preview", async () => {
     renderRoute("/websites/site-456");
-    expect(screen.getByRole("heading", { level: 1, name: "Page not found" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Page not found" }),
+    ).toBeInTheDocument();
   });
 
-  it("redirects / to /new", () => {
+  it("redirects / to /new", async () => {
     const router = renderRoute("/");
+    await screen.findByRole("heading", { level: 1, name: "Create your website" });
     expect(router.state.location.pathname).toBe("/new");
   });
 });
