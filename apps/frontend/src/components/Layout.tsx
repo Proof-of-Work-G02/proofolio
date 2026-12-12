@@ -1,9 +1,40 @@
-import { Link, Outlet } from "react-router";
+import { Link, Outlet, useLocation } from "react-router";
+import { useAuth } from "../auth/AuthProvider.tsx";
 import { PageLayout } from "./PageLayout.tsx";
 
 export function Layout() {
+  const { pathname } = useLocation();
+  const { status, logout, logoutError, isLoggingOut } = useAuth();
+  const logoutAction =
+    status === "authenticated" ? (
+      <div className="page-layout__logout-actions">
+        {logoutError && (
+          <p className="page-layout__logout-error" role="alert">
+            {logoutError}
+          </p>
+        )}
+        <button
+          className="button button--secondary"
+          type="button"
+          disabled={isLoggingOut}
+          onClick={() => void logout()}
+        >
+          {isLoggingOut ? "Signing out..." : "Sign out"}
+        </button>
+      </div>
+    ) : undefined;
+
   return (
-    <PageLayout logo={<Link to="/">Proofolio</Link>}>
+    <PageLayout
+      logo={
+        <Link className="page-layout__brand" to="/">
+          <img className="page-layout__brand-mark" src="/proofolio-mark.png" alt="" />
+          <span>Proofolio</span>
+        </Link>
+      }
+      logoutAction={logoutAction}
+      {...(pathname === "/login" ? { className: "page-layout--login" } : {})}
+    >
       <Outlet />
     </PageLayout>
   );

@@ -4,11 +4,12 @@ export interface PageLayoutProps {
   logo: ReactNode;
   logoutAction?: ReactNode;
   children: ReactNode;
+  className?: string;
 }
 
-export function PageLayout({ logo, logoutAction, children }: PageLayoutProps) {
+export function PageLayout({ logo, logoutAction, children, className }: PageLayoutProps) {
   return (
-    <div className="page-layout">
+    <div className={className ? `page-layout ${className}` : "page-layout"}>
       <header className="page-layout__header">
         <div className="page-layout__logo">{logo}</div>
         {logoutAction && <div className="page-layout__logout">{logoutAction}</div>}

@@ -1,6 +1,6 @@
 import { config } from "../config.ts";
 import { createApiClient } from "./client.ts";
-import { createAuthMeCsrfSource } from "./csrf.ts";
+import { createAuthClient } from "../auth/client.ts";
 import type { ApiError } from "./errors.ts";
 
 let unauthenticatedHandler: ((error: ApiError) => void) | null = null;
@@ -14,11 +14,13 @@ export function setOnUnauthenticated(handler: ((error: ApiError) => void) | null
   unauthenticatedHandler = handler;
 }
 
+/** Shared in-memory auth session and CSRF source for the provider and API client. */
+export const authClient = createAuthClient({ origin: config.apiOrigin });
+
 /** The app's Core Backend client. Import this; build your own only in tests. */
 export const api = createApiClient({
   baseUrl: config.apiBaseUrl,
-  // PROVISIONAL: see csrf.ts. /auth/me lives outside /api, so it is built from the origin.
-  csrf: createAuthMeCsrfSource({ url: `${config.apiOrigin}/auth/me` }),
+  csrf: authClient,
   onUnauthenticated: (error) => unauthenticatedHandler?.(error),
 });
 

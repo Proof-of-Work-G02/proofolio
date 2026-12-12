@@ -3,6 +3,8 @@ import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router";
 import { setOnUnauthenticated } from "./api/index.ts";
 import { createLoginRedirect } from "./api/loginRedirect.ts";
+import { AuthProvider } from "./auth/AuthProvider.tsx";
+import { notifySessionExpired } from "./auth/sessionEvents.ts";
 import { useMocks } from "./config.ts";
 import "./styles/tokens.css";
 import "./styles/components.css";
@@ -20,11 +22,16 @@ if (useMocks) {
 }
 
 const router = createBrowserRouter(routes);
-// Any 401 from /api sends the user to /login (FE-35). Route guards come in FE-23.
-setOnUnauthenticated(createLoginRedirect(router));
+const redirectToLogin = createLoginRedirect(router);
+setOnUnauthenticated(() => {
+  notifySessionExpired();
+  redirectToLogin();
+});
 
 createRoot(root).render(
   <StrictMode>
-    <RouterProvider router={router} />
+    <AuthProvider>
+      <RouterProvider router={router} />
+    </AuthProvider>
   </StrictMode>,
 );
