@@ -78,6 +78,19 @@ describe("authentication routes", () => {
     expect(localStorage.length).toBe(0);
   });
 
+  it("returns from the OAuth callback landing page to the saved protected URL", async () => {
+    sessionStorage.setItem(RETURN_TO_KEY, "/jobs/job-123?tab=overview#tasks");
+    const router = renderApp("/new");
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/jobs/job-123");
+      expect(router.state.location.search).toBe("?tab=overview");
+      expect(router.state.location.hash).toBe("#tasks");
+    });
+    expect(await screen.findByRole("heading", { name: "Job status" })).toBeInTheDocument();
+    expect(sessionStorage.getItem(RETURN_TO_KEY)).toBeNull();
+  });
+
   it("uses the local test-login endpoint for the demo account", async () => {
     const fetcher = vi.fn<typeof fetch>((input, init) => globalThis.fetch(input, init));
     server.use(...scenarioHandlers.unauthenticated);

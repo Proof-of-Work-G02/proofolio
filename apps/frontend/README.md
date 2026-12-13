@@ -80,7 +80,7 @@ try {
 
 **Continue with demo account** calls Core's existing `POST /auth/test-login` endpoint. Core enables it only with `APP_ENV=local` and localhost frontend/callback origins; it creates a generic local session without exercising OAuth. `npm run dev:mock` simulates that endpoint through MSW and does not need Core. Google and GitHub are separate, disabled buttons until their OAuth integration is ready.
 
-On return from OAuth, the provider checks `/auth/me` again and routes back to the protected destination. Only that sanitized path is held in `sessionStorage` across the full-page redirect; identity and CSRF data are never written to browser storage. Sign out sends `POST /auth/logout` with the `X-CSRF-Token` header.
+After OAuth redirects to `/new`, `AuthProvider` checks `/auth/me` and `ProtectedRoute` consumes the saved protected destination. Only that sanitized path is held in `sessionStorage` across the full-page redirect; identity and CSRF data are never written to browser storage. Sign out sends `POST /auth/logout` with the `X-CSRF-Token` header.
 
 Any `401` from an `/api` call clears in-memory auth state, remembers the current destination, and sends the user to `/login`. A `401` from `/auth/me` means signed out and does not trigger a redirect loop.
 

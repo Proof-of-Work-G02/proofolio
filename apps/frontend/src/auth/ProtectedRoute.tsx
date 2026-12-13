@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { useAuth } from "./AuthProvider.tsx";
 import { AuthLoading } from "./AuthLoading.tsx";
-import { saveReturnPath } from "./returnTo.ts";
+import { saveReturnPath, takeReturnPath } from "./returnTo.ts";
 
 export function ProtectedRoute() {
   const { status, error, refresh } = useAuth();
@@ -10,6 +10,15 @@ export function ProtectedRoute() {
   const navigate = useNavigate();
 
   useEffect(() => {
+    if (status === "authenticated") {
+      const returnPath = takeReturnPath();
+      const currentPath = `${location.pathname}${location.search}${location.hash}`;
+      if (returnPath !== null && returnPath !== currentPath) {
+        navigate(returnPath, { replace: true });
+      }
+      return;
+    }
+
     if (status !== "unauthenticated") return;
     const returnPath = `${location.pathname}${location.search}${location.hash}`;
     saveReturnPath(returnPath);
