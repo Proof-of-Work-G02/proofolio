@@ -3,16 +3,16 @@
   min-height: calc(100vh - 4rem);
   place-items: center;
   padding: clamp(1rem, 5vw, 3rem) 0;
-  background: radial-gradient(ellipse at 50% 20%, rgb(221 101 77 / 8%), transparent 58%);
+  background: radial-gradient(ellipse at 50% 20%, var(--color-login-accent-glow), transparent 58%);
 }
 
 .login-card {
   width: min(100%, 29rem);
   padding: clamp(1.75rem, 6vw, 3rem);
-  border: 1px solid #e6e0d6;
+  border: 1px solid var(--color-login-border);
   border-radius: 1rem;
-  background: #fffefa;
-  box-shadow: 0 1.25rem 3.5rem rgb(41 37 31 / 8%);
+  background: var(--color-login-surface);
+  box-shadow: 0 1.25rem 3.5rem var(--color-login-shadow);
 }
 
 .login-card__brand {
@@ -20,7 +20,7 @@
   align-items: center;
   gap: 0.6rem;
   margin-bottom: 2rem;
-  color: #202936;
+  color: var(--color-login-text);
   font-weight: 700;
 }
 
@@ -33,7 +33,7 @@
 
 .login-card__eyebrow {
   margin: 0 0 0.5rem;
-  color: #a24937;
+  color: var(--color-login-accent);
   font-size: var(--font-size-small);
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -42,7 +42,7 @@
 
 .login-card h1 {
   margin: 0;
-  color: #202936;
+  color: var(--color-login-text);
   font-family: Georgia, "Times New Roman", serif;
   font-size: clamp(2rem, 6vw, 2.6rem);
   line-height: 1.15;
@@ -50,7 +50,7 @@
 
 .login-card__description {
   margin: 0.8rem 0 1.75rem;
-  color: #5b626a;
+  color: var(--color-login-text-muted);
 }
 
 .login-card__providers {
@@ -65,10 +65,10 @@
   justify-content: center;
   gap: 0.75rem;
   padding: 0.65rem 1rem;
-  border: 1px solid #d6d1c9;
+  border: 1px solid var(--color-login-provider-border);
   border-radius: 0.55rem;
-  color: #202936;
-  background: #fff;
+  color: var(--color-login-text);
+  background: var(--color-surface);
   font: inherit;
   font-weight: 650;
   text-decoration: none;
@@ -81,14 +81,14 @@
 
 .login-provider:hover {
   transform: translateY(-1px);
-  border-color: #b7afa4;
-  background: #fbf8f2;
+  border-color: var(--color-login-provider-hover-border);
+  background: var(--color-login-provider-hover-surface);
 }
 
 .login-provider:disabled {
-  border-color: #e2ded7;
-  color: #777b80;
-  background: #f7f5f1;
+  border-color: var(--color-login-disabled-border);
+  color: var(--color-login-disabled-text);
+  background: var(--color-login-disabled-surface);
   cursor: not-allowed;
 }
 
@@ -97,7 +97,7 @@
 }
 
 .login-provider__google {
-  color: #4285f4;
+  color: var(--color-login-google);
   font-size: 1.2rem;
   font-weight: 800;
 }
@@ -109,7 +109,7 @@
 
 .login-card__hint {
   margin: 1.25rem 0 0;
-  color: #73777b;
+  color: var(--color-login-hint);
   font-size: var(--font-size-small);
   text-align: center;
 }
@@ -117,10 +117,10 @@
 .login-card__error {
   padding: 0.75rem 1rem;
   margin: 0 0 1rem;
-  border: 1px solid #e6b6ac;
+  border: 1px solid var(--color-login-error-border);
   border-radius: 0.5rem;
-  color: #8d3022;
-  background: #fff1ed;
+  color: var(--color-login-error-text);
+  background: var(--color-login-error-surface);
 }
 
 .auth-loading {

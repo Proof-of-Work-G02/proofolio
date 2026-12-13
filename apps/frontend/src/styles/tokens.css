@@ -26,6 +26,26 @@
   --color-info-surface: #eff6ff;
   --color-focus: #075fcc;
 
+  --color-login-page: #f8f6f1;
+  --color-login-surface: #fffefa;
+  --color-login-border: #e6e0d6;
+  --color-login-text: #202936;
+  --color-login-text-muted: #5b626a;
+  --color-login-accent: #a24937;
+  --color-login-accent-glow: rgb(221 101 77 / 8%);
+  --color-login-shadow: rgb(41 37 31 / 8%);
+  --color-login-provider-border: #d6d1c9;
+  --color-login-provider-hover-border: #b7afa4;
+  --color-login-provider-hover-surface: #fbf8f2;
+  --color-login-disabled-border: #e2ded7;
+  --color-login-disabled-text: #777b80;
+  --color-login-disabled-surface: #f7f5f1;
+  --color-login-google: #4285f4;
+  --color-login-hint: #73777b;
+  --color-login-error-border: #e6b6ac;
+  --color-login-error-text: #8d3022;
+  --color-login-error-surface: #fff1ed;
+
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;

@@ -3,10 +3,11 @@ import { http } from "msw";
 import { errorResponse } from "../api/mocks/handlers.ts";
 import { server, setupMockServer } from "../test/mockServer.ts";
 import { renderRoute } from "../test/renderRoute.tsx";
+import { config } from "../config.ts";
 
 setupMockServer();
 
-const AUTH_ME = "http://localhost:8000/auth/me";
+const AUTH_ME = `${config.apiOrigin}/auth/me`;
 
 describe("pages", () => {
   it("renders the login page at /login", async () => {

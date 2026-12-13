@@ -306,11 +306,11 @@ input:focus-visible,
 }
 
 .page-layout--login {
-  background: #f8f6f1;
+  background: var(--color-login-page);
 }
 
 .page-layout--login .page-layout__header {
-  border-bottom-color: #e6e0d6;
+  border-bottom-color: var(--color-login-border);
   background: transparent;
 }
 
