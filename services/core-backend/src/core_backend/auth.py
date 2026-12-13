@@ -27,14 +27,18 @@ OAUTH_COOKIE = "pf_oauth"
 
 
 def db_session(request: Request) -> Session:
-    if not hasattr(request.app.state, "session_factory"):
-        settings: Settings = request.app.state.settings
+    return session_factory(request.app)()
+
+
+def session_factory(app: Any) -> sessionmaker[Session]:
+    if not hasattr(app.state, "session_factory"):
+        settings: Settings = app.state.settings
         engine = create_engine(
             psycopg_url(str(settings.database_url)), pool_pre_ping=True
         )
-        request.app.state.session_factory = sessionmaker(engine, expire_on_commit=False)
-    factory: sessionmaker[Session] = request.app.state.session_factory
-    return factory()
+        app.state.session_factory = sessionmaker(engine, expire_on_commit=False)
+    factory: sessionmaker[Session] = app.state.session_factory
+    return factory
 
 
 def session_hash(raw: str) -> str:

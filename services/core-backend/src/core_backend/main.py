@@ -1,11 +1,22 @@
+import asyncio
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, suppress
 from typing import Literal
+from uuid import UUID
 
+import boto3
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
+from proofolio_outbox import OutboxRelay
+from sqlalchemy import func, select, update
+from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException
 
 from core_backend.auth import router as auth_router
+from core_backend.auth import session_factory
 from core_backend.config import Settings
+from core_backend.db_models import CoreOutbox, Job
 from core_backend.errors import handle_http_error, handle_validation_error
 from core_backend.ingestion import InvalidFields, handle_invalid_fields
 from core_backend.ingestion import router as ingestion_router
@@ -16,11 +27,86 @@ from core_backend.middleware import (
     SessionSecurityMiddleware,
     UnexpectedErrorMiddleware,
 )
+from core_backend.orchestration import create_job
+
+logger = logging.getLogger(__name__)
+
+
+def _job_dispatched(db: Session, row: CoreOutbox) -> None:
+    """Advance only after every request event for this job was sent."""
+    if row.event_type not in {
+        "cv.extract.requested",
+        "github.analyze.requested",
+        "linkedin.extract.requested",
+    }:
+        return
+    job_id = UUID(str(row.payload["jobId"]))
+    # Serialize completion checks across relay instances for the same job.
+    db.execute(
+        select(Job.__table__.c.id).where(Job.__table__.c.id == job_id).with_for_update()
+    ).scalar_one()
+    # Flush the current sent_at before checking the other events.
+    db.flush()
+    pending = db.scalar(
+        select(func.count())
+        .select_from(CoreOutbox)
+        .where(
+            CoreOutbox.payload["jobId"].as_string() == row.payload["jobId"],
+            CoreOutbox.sent_at.is_(None),
+        )
+    )
+    if pending == 0:
+        db.execute(
+            update(Job)
+            .where(
+                Job.__table__.c.id == job_id,
+                Job.status == "QUEUED",
+            )
+            .values(status="PROCESSING", status_changed_at=func.now())
+        )
+
+
+async def _relay_loop(app: FastAPI, settings: Settings) -> None:
+    queue_urls = {
+        "cv-extraction": str(settings.sqs_queue_url_cv_extraction),
+        "github-analysis": str(settings.sqs_queue_url_github_analysis),
+        "linkedin-extraction": str(settings.sqs_queue_url_linkedin_extraction),
+        "website-generation": str(settings.sqs_queue_url_website_generation),
+    }
+    sqs = boto3.client(
+        "sqs",
+        endpoint_url=str(settings.aws_endpoint_url_sqs)
+        if settings.aws_endpoint_url_sqs
+        else None,
+        region_name=settings.aws_region,
+    )
+    relay = OutboxRelay(
+        session_factory(app), CoreOutbox, queue_urls, sqs, _job_dispatched
+    )
+    while True:
+        try:
+            attempted = await asyncio.to_thread(relay.run_once)
+        except Exception:
+            logger.exception("Outbox relay failed")
+            attempted = False
+        if not attempted:
+            await asyncio.sleep(1)
 
 
 def create_app(settings: Settings) -> FastAPI:
-    app = FastAPI(openapi_url=None, redirect_slashes=False)
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        relay = asyncio.create_task(_relay_loop(app, settings))
+        try:
+            yield
+        finally:
+            relay.cancel()
+            with suppress(asyncio.CancelledError):
+                await relay
+
+    app = FastAPI(openapi_url=None, redirect_slashes=False, lifespan=lifespan)
     app.state.settings = settings
+    app.state.job_creator = lambda sources: create_job(sources, session_factory(app))
     app.add_exception_handler(HTTPException, handle_http_error)
     app.add_exception_handler(RequestValidationError, handle_validation_error)
     app.add_exception_handler(InvalidFields, handle_invalid_fields)
