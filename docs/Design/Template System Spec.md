@@ -39,12 +39,15 @@ packages/
   templates/
     registry.json           # generated at build time, list of all manifests
     classic/
-      template.json
-      components/           # optional per-section overrides
-      theme.css
-      thumbnail.webp
+      1.0.0/                # released version bundles are immutable
+        template.json
+        theme.css
+        thumbnail.webp
     minimal/
-      ...
+      1.0.0/
+        template.json
+        theme.css
+        thumbnail.webp
 contracts/schemas/website/
   website-draft.schema.json
   sections/hero.schema.json ... contact.schema.json   # new, section 5
@@ -68,6 +71,10 @@ Why this over a `templates` table:
 Published output pins the version: `websites.template_id` stays `classic`, and a new column `template_version` (for example `1.2.0`) records what was published, so a later template update never silently changes a live site. Needs a small DB addition.
 
 Templates live as versioned code packages in the repo. Third-party or user-uploaded templates are out of v1; they would need a registry table and sandboxing.
+
+Each release is stored under `<templateId>/<semver>/`; never modify a released version in
+place. Add a new version directory for visual or manifest changes so a draft's
+`templateVersion` continues to resolve to the original bundle.
 
 ## 4. Template manifest
 
@@ -174,7 +181,7 @@ New endpoint through the Core Backend, consistent with "frontend talks only to t
       "version": "1.0.0",
       "name": "Classic",
       "description": "Single-page layout with a sticky header.",
-      "thumbnailUrl": "https://static.ourdomain.com/templates/classic/thumbnail.webp",
+      "thumbnailUrl": "https://static.ourdomain.com/templates/classic/1.0.0/thumbnail.webp",
       "sections": { "required": ["HERO", "ABOUT"], "optional": ["EXPERIENCE", "EDUCATION", "SKILLS", "PROJECTS", "CONTACT"] }
     }
   ]
@@ -183,6 +190,8 @@ New endpoint through the Core Backend, consistent with "frontend talks only to t
 
 - The Core Backend serves this from `registry.json` bundled at build time (no DB read, no call to the Website Service).
 - Thumbnails are static assets on the platform's own CDN path, not the per-user wildcard domain.
+  The URL includes the template version, for example
+  `https://static.ourdomain.com/templates/classic/1.0.0/thumbnail.webp`.
 - The frontend template picker shows the cards; the chosen `id` goes into `POST /api/jobs` as `templateId`, exactly as the contract already defines.
 - Core Backend validates `templateId` against the registry on job creation and returns `400` for unknown ids. The docs' consistency rule "each website uses a valid template identifier" is enforced there.
 - Optionally the picker could show a live preview using sample data and the same renderer, instead of a static thumbnail. Cheap to add once the renderer exists; not needed for v1.

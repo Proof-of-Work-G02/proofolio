@@ -1,7 +1,6 @@
 /**
- * Mock data taken from the contract examples in contracts/examples/. The contracts CI
- * validates those files against the JSON Schemas, so the mocks cannot drift from the contract
- * without that check failing. JSON imports lose literal types, hence the casts.
+ * Most mock data comes from contracts/examples/. The template list comes from the generated
+ * registry so local picker previews stay in step with released templates.
  */
 import type {
   CreateJobResponse,
@@ -16,9 +15,19 @@ import createJobResponse from "../../../../../contracts/examples/create-job-resp
 import errorResponse from "../../../../../contracts/examples/error-response.json";
 import jobStatusResponse from "../../../../../contracts/examples/job-status-response.json";
 import publishResponse from "../../../../../contracts/examples/publish-response.json";
-import templateListResponse from "../../../../../contracts/examples/template-list-response.json";
 import websiteListResponse from "../../../../../contracts/examples/website-list-response.json";
 import websitePreview from "../../../../../contracts/examples/website-preview.json";
+import templateRegistry from "../../../../../packages/templates/registry.json";
+
+// build:templates validates the generated registry before it is imported here.
+const generatedTemplateList = templateRegistry as TemplateListResponse;
+const localTemplateListResponse: TemplateListResponse = {
+  templates: generatedTemplateList.templates.map((template) => ({
+    ...template,
+    // Vite serves the copied bundle locally; production URLs remain in registry.json.
+    thumbnailUrl: `/templates/${template.id}/${template.version}/thumbnail.webp`,
+  })),
+};
 
 export const fixtures = {
   createJobResponse: createJobResponse as CreateJobResponse,
@@ -26,7 +35,7 @@ export const fixtures = {
   jobStatusResponse: jobStatusResponse as JobStatusResponse,
   /** status PUBLISHING (the 202 answer). */
   publishResponse: publishResponse as PublishResponse,
-  templateListResponse: templateListResponse as TemplateListResponse,
+  templateListResponse: localTemplateListResponse,
   websiteListResponse: websiteListResponse as WebsiteListResponse,
   websitePreview: websitePreview as WebsitePreview,
   /** 409 SLUG_TAKEN. */

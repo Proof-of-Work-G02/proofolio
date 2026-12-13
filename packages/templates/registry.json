@@ -1,0 +1,44 @@
+{
+  "templates": [
+    {
+      "id": "classic",
+      "version": "1.0.0",
+      "name": "Classic",
+      "description": "A confident, dark portfolio with crisp sections and a bright accent.",
+      "thumbnailUrl": "https://static.ourdomain.com/templates/classic/1.0.0/thumbnail.webp",
+      "sections": {
+        "required": [
+          "HERO",
+          "ABOUT"
+        ],
+        "optional": [
+          "EXPERIENCE",
+          "EDUCATION",
+          "SKILLS",
+          "PROJECTS",
+          "CONTACT"
+        ]
+      }
+    },
+    {
+      "id": "minimal",
+      "version": "1.0.0",
+      "name": "Minimal",
+      "description": "A warm, editorial portfolio with generous space and quiet typography.",
+      "thumbnailUrl": "https://static.ourdomain.com/templates/minimal/1.0.0/thumbnail.webp",
+      "sections": {
+        "required": [
+          "HERO"
+        ],
+        "optional": [
+          "ABOUT",
+          "EXPERIENCE",
+          "EDUCATION",
+          "SKILLS",
+          "PROJECTS",
+          "CONTACT"
+        ]
+      }
+    }
+  ]
+}
