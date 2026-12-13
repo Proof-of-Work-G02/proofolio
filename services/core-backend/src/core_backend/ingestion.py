@@ -1,4 +1,4 @@
-"""BE-11 ingestion; BE-12 supplies the durable job-creation callback."""
+"""Upload validation and private source storage for job creation."""
 
 import logging
 import re
@@ -325,7 +325,7 @@ async def upload_job(
         sources = await run_in_threadpool(
             store_sources, storage, user.id, template, github, cv, cv_type, linkedin
         )
-        # After handoff, BE-12 owns recovery. Do not delete files on an ambiguous
+        # After handoff, the outbox owns recovery. Do not delete files on an ambiguous
         # commit failure: a durable job may already refer to them.
         return await run_in_threadpool(creator, sources)
     finally:

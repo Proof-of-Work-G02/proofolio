@@ -62,9 +62,11 @@ at most three attempts with the Failure Handling Design §4.1 backoff. A failed
 upload attempts to remove all keys attempted by this request, then returns 503.
 Cleanup is best effort during an S3 outage; failure is logged without document data.
 
-Job creation depends on BE-12 via `app.state.job_creator`. Until connected,
-valid requests return `503 SERVICE_UNAVAILABLE` before any S3 write.
-See the Jira task for its scope.
+Job creation writes the job, submitted source tasks, and validated request events
+to the Core outbox in one transaction. A background relay sends pending events to
+their configured SQS queues and advances the job to `PROCESSING` once all request
+events are sent. SQS may receive a duplicate if the relay stops after publishing;
+consumers use the task ID for idempotency.
 
 ### Ingestion checks
 

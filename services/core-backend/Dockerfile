@@ -2,11 +2,14 @@ FROM python:3.12-slim
 
 WORKDIR /app
 ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1
+    PYTHONDONTWRITEBYTECODE=1 \
+    CONTRACTS_SCHEMA_DIR=/app/contracts/schemas
 
 COPY services/_shared/python/pyproject.toml ./shared/pyproject.toml
 COPY services/_shared/python/proofolio_contracts/ ./shared/proofolio_contracts/
 COPY services/_shared/python/proofolio_db/ ./shared/proofolio_db/
+COPY services/_shared/python/proofolio_outbox/ ./shared/proofolio_outbox/
+COPY contracts/schemas/ ./contracts/schemas/
 COPY services/core-backend/pyproject.toml ./core/pyproject.toml
 COPY services/core-backend/src/ ./core/src/
 RUN pip install --no-cache-dir ./shared ./core

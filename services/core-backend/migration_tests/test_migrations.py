@@ -2,9 +2,11 @@ import os
 import subprocess
 import sys
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
+from threading import Barrier
 from urllib.parse import parse_qs, urlsplit
 from uuid import UUID, uuid4
 
@@ -18,17 +20,30 @@ from proofolio_contracts.models import (
     WebsiteStatus,
 )
 from proofolio_db.migrations import psycopg_url
+from proofolio_outbox import OutboxRelay
 from psycopg import Error as PostgresError
-from sqlalchemy import URL, Connection, Engine, Table, create_engine, inspect, text
+from sqlalchemy import (
+    URL,
+    Connection,
+    Engine,
+    Table,
+    create_engine,
+    inspect,
+    select,
+    text,
+)
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import NullPool
 from sqlalchemy.sql.dml import Insert, Update
 from website_service.db_models import WebsiteBase
 
 from core_backend import auth
 from core_backend.config import Settings
-from core_backend.db_models import CoreBase
-from core_backend.main import create_app
+from core_backend.db_models import CoreBase, CoreOutbox, Job, User
+from core_backend.ingestion import IngestedSources
+from core_backend.main import _job_dispatched, create_app
+from core_backend.orchestration import create_job
 
 ROOT = Path(__file__).resolve().parents[3]
 CORE = ROOT / "services" / "core-backend"
@@ -564,3 +579,50 @@ def test_outboxes_are_independent(db: Connection) -> None:
         assert row.queue == queue
         assert row.event_type == event
         assert row.sent_at is None
+
+
+def test_concurrent_relays_advance_job_after_all_events(
+    migrated_engine: Engine,
+) -> None:
+    factory = sessionmaker(migrated_engine, expire_on_commit=False)
+    user_id, job_id = uuid4(), uuid4()
+    with factory.begin() as session:
+        session.add(
+            User(id=user_id, email=f"relay-{user_id}@example.com", name="Relay Test")
+        )
+    create_job(
+        IngestedSources(user_id, job_id, "classic", "u/j/cv.pdf", "alex", None),
+        factory,
+    )
+
+    class FakeSqs:
+        def send_message(self, *, QueueUrl: str, MessageBody: str) -> None:
+            assert QueueUrl in {"cv", "github"}
+            assert MessageBody
+
+    barrier = Barrier(2)
+
+    def after_send(session: Session, row: CoreOutbox) -> None:
+        # Both transactions have locked distinct outbox rows before either
+        # checks whether the job is fully dispatched.
+        barrier.wait(timeout=30)
+        _job_dispatched(session, row)
+
+    urls = {"cv-extraction": "cv", "github-analysis": "github"}
+    relays = [
+        OutboxRelay(factory, CoreOutbox, urls, FakeSqs(), after_send) for _ in range(2)
+    ]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(relay.run_once) for relay in relays]
+        assert all(future.result(timeout=40) for future in futures)
+    assert all(not relay.retry_after for relay in relays)
+    with factory() as session:
+        job = session.get(Job, job_id)
+        assert job is not None and job.status == "PROCESSING"
+        rows = session.scalars(
+            select(CoreOutbox).where(
+                CoreOutbox.payload["jobId"].as_string() == str(job_id)
+            )
+        ).all()
+        assert len(rows) == 2
+        assert all(row.sent_at is not None for row in rows)
