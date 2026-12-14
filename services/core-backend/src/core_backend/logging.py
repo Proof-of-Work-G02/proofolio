@@ -17,7 +17,20 @@ class JsonFormatter(logging.Formatter):
             "message": record.getMessage(),
             "requestId": request_id.get(),
         }
-        for field in ("event", "statusCode", "errorCode", "jobId", "taskId"):
+        for field in (
+            "event",
+            "statusCode",
+            "errorCode",
+            "jobId",
+            "taskId",
+            "eventId",
+            "attempt",
+            "attempts",
+            "stage",
+            "outcome",
+            "messageId",
+            "receiveCount",
+        ):
             if field in record.__dict__:
                 payload[field] = record.__dict__[field]
         return json.dumps(payload)
