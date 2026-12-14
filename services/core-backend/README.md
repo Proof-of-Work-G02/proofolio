@@ -49,8 +49,8 @@ a LinkedIn export remain the extraction workers' responsibility.
 
 GitHub HTTPS profile URLs normalize to usernames using the shared contract's
 username pattern. Unknown template ids return `400 BAD_REQUEST`, per Template
-System Spec §7 and OpenAPI. `template_exists` currently accepts `classic` and
-`minimal`; BE-13 replaces that isolated stub with the bundled registry lookup.
+System Spec §7 and OpenAPI; `is_known_template` checks them against the bundled
+registry.
 Invalid field values return `422 VALIDATION_ERROR` with safe field details.
 
 Private objects use `S3_BUCKET_UPLOADS` (`portfolio-uploads`), with keys
@@ -84,6 +84,22 @@ existing auth test database and BE-12 by the test creator. This is S3 integratio
 not an end-to-end job orchestration test. The tests use `.env.example` settings.
 On Windows set `$env:PYTHONUTF8='1'` before `backend-test` so the existing
 Website Service fixture tests read Romanian text as UTF-8.
+
+## Job status and templates (BE-13)
+
+`GET /api/jobs/{jobId}` returns the signed-in user's job. Unknown, malformed and
+other users' ids all return `404`. `websiteId` appears once the website exists,
+`slug` and `url` once the job is `PUBLISHED`, and `error` only when it is `FAILED`.
+The code that handles result events must set `failed_stage`, `error_code`,
+`error_message` and `failed_retryable` together, and `slug` and `published_url`
+when it handles `website.published`.
+
+`GET /api/templates` (signed in) is served from `registry.json`, read once at
+startup and kept in memory. The path is `TEMPLATE_REGISTRY_PATH`, or
+`packages/templates/registry.json` in a checkout. `STATIC_ASSET_BASE_URL` (https,
+required) is the base of `thumbnailUrl`. The image build fails on an invalid
+registry and records the bundled versions in `/app/template-versions.txt`.
+Until FE-29, the committed registry is a hand-made `classic` and `minimal` fixture.
 
 ## Run locally
 

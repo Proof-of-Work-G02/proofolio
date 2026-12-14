@@ -20,6 +20,7 @@ from core_backend.db_models import CoreOutbox, Job
 from core_backend.errors import handle_http_error, handle_validation_error
 from core_backend.ingestion import InvalidFields, handle_invalid_fields
 from core_backend.ingestion import router as ingestion_router
+from core_backend.jobs import router as jobs_router
 from core_backend.middleware import (
     REQUEST_ID_HEADER,
     CoreCORSMiddleware,
@@ -28,6 +29,8 @@ from core_backend.middleware import (
     UnexpectedErrorMiddleware,
 )
 from core_backend.orchestration import create_job
+from core_backend.templates import load_registry
+from core_backend.templates import router as templates_router
 
 logger = logging.getLogger(__name__)
 
@@ -96,6 +99,7 @@ async def _relay_loop(app: FastAPI, settings: Settings) -> None:
 def create_app(settings: Settings) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        load_registry()  # Fail at startup, not on the first request.
         relay = asyncio.create_task(_relay_loop(app, settings))
         try:
             yield
@@ -123,6 +127,8 @@ def create_app(settings: Settings) -> FastAPI:
     app.add_middleware(RequestContextMiddleware)
     app.include_router(auth_router)
     app.include_router(ingestion_router)
+    app.include_router(jobs_router)
+    app.include_router(templates_router)
 
     @app.get("/health")
     async def health() -> dict[str, Literal["ok"]]:
