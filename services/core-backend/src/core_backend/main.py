@@ -1,11 +1,13 @@
 import asyncio
 import logging
+import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from typing import Literal
 from uuid import UUID
 
 import boto3
+from botocore.config import Config
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from proofolio_outbox import OutboxRelay
@@ -29,10 +31,17 @@ from core_backend.middleware import (
     UnexpectedErrorMiddleware,
 )
 from core_backend.orchestration import create_job
+from core_backend.results import (
+    ProcessingResultsHandler,
+    ResultsConsumer,
+    aggregation_not_available,
+    s3_result_store,
+)
 from core_backend.templates import load_registry
 from core_backend.templates import router as templates_router
 
 logger = logging.getLogger(__name__)
+RESULTS_WAIT_SECONDS = 20  # SQS long poll
 
 
 def _job_dispatched(db: Session, row: CoreOutbox) -> None:
@@ -96,14 +105,53 @@ async def _relay_loop(app: FastAPI, settings: Settings) -> None:
             await asyncio.sleep(1)
 
 
+def _start_results_consumer(app: FastAPI, settings: Settings) -> threading.Event:
+    """Run the processing-results consumer in a daemon thread.
+
+    A long poll cannot be interrupted, so shutdown only sets the stop flag and
+    never waits for the thread; it exits after its current poll.
+    """
+    sqs = boto3.client(
+        "sqs",
+        endpoint_url=str(settings.aws_endpoint_url_sqs)
+        if settings.aws_endpoint_url_sqs
+        else None,
+        region_name=settings.aws_region,
+        config=Config(
+            connect_timeout=5,
+            read_timeout=RESULTS_WAIT_SECONDS + 10,
+            retries={"max_attempts": 3, "mode": "standard"},
+        ),
+    )
+    handler = ProcessingResultsHandler(
+        session_factory(app),
+        s3_result_store(settings),
+        # Profile Aggregation (BE-15) replaces the placeholder through app state.
+        getattr(app.state, "aggregate", aggregation_not_available),
+    )
+    consumer = ResultsConsumer(
+        sqs,
+        str(settings.sqs_queue_url_processing_results),
+        handler,
+        wait_seconds=RESULTS_WAIT_SECONDS,
+    )
+    stop = threading.Event()
+    threading.Thread(
+        target=consumer.run, args=(stop,), name="processing-results", daemon=True
+    ).start()
+    return stop
+
+
 def create_app(settings: Settings) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         load_registry()  # Fail at startup, not on the first request.
         relay = asyncio.create_task(_relay_loop(app, settings))
+        results = _start_results_consumer(app, settings)
         try:
             yield
         finally:
+            results.set()
             relay.cancel()
             with suppress(asyncio.CancelledError):
                 await relay

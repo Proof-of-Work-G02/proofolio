@@ -102,6 +102,35 @@ registry is an array of complete manifests, including every released version; th
 endpoint returns only the latest version per template id. The image build fails on
 an invalid registry and records all bundled versions in `/app/template-versions.txt`.
 
+## Processing results (BE-14)
+
+A daemon thread long-polls `processing-results` and handles `processing.completed`
+and `processing.failed` (`core_backend.results`). Each result locks its job row, so
+results for one job apply one at a time, and every status change is a
+compare-and-set. A duplicate, a stale `attempt`, a task that is no longer `PENDING`
+or any event for a `FAILED` job is acknowledged without changes.
+
+- `processing.completed`: the file at `resultS3Key` in `S3_BUCKET_EXTRACTION_RESULTS`
+  is read and validated against its result schema, and its `jobId` and `taskId` must
+  match the event. A valid file marks the task `COMPLETED` and adds an
+  `extraction_results` row with the key and a JSONB copy. An invalid file marks the
+  task `FAILED` with `AI_OUTPUT_INVALID`.
+- `processing.failed`: the task becomes `FAILED` with the event's `errorCode` and
+  `errorMessage`. The event's `attempts` is logged, because `job_tasks` has no column
+  for it.
+- A failed CV fails the job: `failed_stage`, `error_code`, `error_message`,
+  `failed_retryable`, `failed_at` and `status_changed_at` are set together. A failed
+  GitHub or LinkedIn task appends a `JobWarning` to `jobs.warnings`.
+- Once every task is terminal and the CV is `COMPLETED`, the job moves from `QUEUED`
+  or `PROCESSING` to `AGGREGATING`. Only the caller that made this change runs
+  aggregation, after commit, through `app.state.aggregate`. Until BE-15 provides
+  aggregation, a placeholder logs the job id.
+- Unknown job or task ids, a task from another job, a wrong `sourceType` or
+  `userId`, and messages that fail their schema are not deleted, so they reach
+  `processing-results-dlq` after `maxReceiveCount`. Database and S3 errors also
+  leave the message for redelivery. `website.*` events are left on the queue until
+  BE-18 handles them.
+
 ## Run locally
 
 With Python 3.12 active in a virtual environment, install from the repository root.
