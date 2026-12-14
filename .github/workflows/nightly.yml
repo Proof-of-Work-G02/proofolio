@@ -1,12 +1,17 @@
 # Nightly and on-demand checks (KAN-9). Not required checks on pull requests.
 #   * end-to-end test against the Compose stack with LLM_PROVIDER=fake (placeholder until KAN-11)
-#   * real-model evaluation (placeholder until AI-17; would cost money, so it stays off for now)
+#   * real-model evaluation (AI-17): explicitly opt in via workflow_dispatch; never on schedule.
 # Scheduled workflows only run from the default branch, so this starts once it is on main.
 name: nightly
 on:
   schedule:
     - cron: "0 2 * * *" # 02:00 UTC
   workflow_dispatch:
+    inputs:
+      run_real_model:
+        description: "Run paid Anthropic evaluation on synthetic fixtures"
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -16,7 +21,28 @@ jobs:
     steps:
       - run: echo "Placeholder. KAN-11 replaces this with the end-to-end test (Compose stack, LLM_PROVIDER=fake)."
   real-model-eval:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_real_model == true
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 30
     steps:
-      - run: echo "Placeholder. AI-17 replaces this; it calls a paid model, so enable it only when the team agrees."
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install evaluation dependencies
+        run: |
+          python -m pip install -e './services/_shared/python[worker,llm,dev]' \
+            -e './services/cv-extraction' -e './services/linkedin-extraction' \
+            -e './services/github-analysis' -e './services/website-service'
+      - name: Evaluate with the real provider (paid)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python scripts/dev.py eval --provider anthropic
+      - name: Upload real evaluation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-evaluation-real
+          path: build/eval/report.json
+          if-no-files-found: warn
+          retention-days: 14

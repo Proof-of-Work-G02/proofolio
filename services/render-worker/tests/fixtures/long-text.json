@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "websiteId": "website-900",
+  "profileId": "profile-900",
+  "templateId": "classic",
+  "templateVersion": "1.0.0",
+  "status": "PREVIEW_READY",
+  "content": {
+    "sections": [
+      {
+        "id": "hero",
+        "type": "HERO",
+        "data": {
+          "title": "Alexandra-Ecaterina Constantinescu-Vlădescu de la Universitatea Babeș-Bolyai",
+          "subtitle": "Full-stack engineer focused on accessible, well-tested web applications and data tooling"
+        }
+      },
+      {
+        "id": "about",
+        "type": "ABOUT",
+        "data": {
+          "text": "Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly.",
+          "location": "Cluj-Napoca, Romania"
+        }
+      },
+      {
+        "id": "projects",
+        "type": "PROJECTS",
+        "data": {
+          "items": [
+            {
+              "name": "a-really-long-repository-name-that-keeps-going-and-going-for-layout-testing",
+              "description": "Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. Builds dependable data pipelines and explains them clearly. ",
+              "url": "https://github.com/example-user/long-name",
+              "technologies": [
+                "TypeScript",
+                "React",
+                "PostgreSQL",
+                "Docker",
+                "Terraform",
+                "AWS Lambda"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "contact",
+        "type": "CONTACT",
+        "data": {
+          "email": "alexandra@example.com",
+          "phone": "+40 700 000 000"
+        }
+      }
+    ]
+  }
+}

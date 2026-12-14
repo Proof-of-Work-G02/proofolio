@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "websiteId": "website-900",
+  "profileId": "profile-900",
+  "templateId": "classic",
+  "templateVersion": "1.0.0",
+  "status": "PREVIEW_READY",
+  "content": {
+    "sections": [
+      {
+        "id": "hero",
+        "type": "HERO",
+        "data": {
+          "title": "Maria Ionescu"
+        }
+      }
+    ]
+  }
+}

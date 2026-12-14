@@ -158,10 +158,22 @@ services:
   #   build: ../../services/website-service
   #   ports: ["8001:8000"]
   #
-  # render-worker:        # HTTP service locally, Lambda image on AWS
-  #   build: ../../services/render-worker
-  #   ports: ["8010:8080"]
-  #
+  # Render worker (FE-33): HTTP service locally, Lambda container image on AWS.
+  # Start it with `docker compose up render-worker`; RENDER_WORKER_URL points at it.
+  render-worker:
+    build:
+      context: ../..
+      dockerfile: services/render-worker/Dockerfile
+    entrypoint: ["node", "services/render-worker/dist/server.mjs"]
+    env_file:
+      - ${PROOFOLIO_ENV_FILE:-../../.env.example}
+    environment:
+      PORT: "8080"
+    ports: ["8010:8080"]
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+
   cv-extraction:
     <<: *worker
     build:

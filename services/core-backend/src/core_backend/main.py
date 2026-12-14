@@ -15,6 +15,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException
 
+from core_backend.aggregation import ProfileAggregator
 from core_backend.auth import router as auth_router
 from core_backend.auth import session_factory
 from core_backend.config import Settings
@@ -35,7 +36,6 @@ from core_backend.preview import router as preview_router
 from core_backend.results import (
     ProcessingResultsHandler,
     ResultsConsumer,
-    aggregation_not_available,
     s3_result_store,
 )
 from core_backend.templates import load_registry
@@ -124,11 +124,13 @@ def _start_results_consumer(app: FastAPI, settings: Settings) -> threading.Event
             retries={"max_attempts": 3, "mode": "standard"},
         ),
     )
+    store = s3_result_store(settings)
+    factory = session_factory(app)
     handler = ProcessingResultsHandler(
-        session_factory(app),
-        s3_result_store(settings),
-        # Profile Aggregation (BE-15) replaces the placeholder through app state.
-        getattr(app.state, "aggregate", aggregation_not_available),
+        factory,
+        store,
+        # Tests may replace Profile Aggregation (BE-15) through app state.
+        getattr(app.state, "aggregate", None) or ProfileAggregator(factory, store),
     )
     consumer = ResultsConsumer(
         sqs,

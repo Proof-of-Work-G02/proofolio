@@ -1,0 +1,251 @@
+:root {
+  color-scheme: light;
+  --pf-bg: #fbf8f2;
+  --pf-surface: #fffdf9;
+  --pf-ink: #282722;
+  --pf-muted: #57554f;
+  --pf-line: #ded8ce;
+  --pf-accent: #8a3d25;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--pf-bg);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--pf-bg);
+  color: var(--pf-ink);
+  font-family: "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.75;
+}
+
+a {
+  color: var(--pf-accent);
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  color: #642b1c;
+}
+
+a:focus-visible {
+  outline: 3px solid var(--pf-accent);
+  outline-offset: 4px;
+  border-radius: 0.15rem;
+}
+
+.pf-site {
+  width: min(100% - 3rem, 62rem);
+  margin-inline: auto;
+  padding-block: 2rem 6rem;
+}
+
+.pf-hero {
+  padding: clamp(3.5rem, 10vw, 8rem) 0 3.5rem;
+  border-bottom: 1px solid var(--pf-line);
+}
+
+.pf-hero-title,
+.pf-section-title {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 400;
+}
+
+.pf-hero-title {
+  max-width: 18ch;
+  margin: 0;
+  font-size: clamp(2.75rem, 8vw, 5.5rem);
+  letter-spacing: -0.045em;
+  line-height: 1.04;
+  overflow-wrap: anywhere;
+}
+
+.pf-hero-subtitle {
+  max-width: 54ch;
+  margin: 1.25rem 0 0;
+  color: var(--pf-muted);
+  font-size: clamp(1.05rem, 2vw, 1.2rem);
+}
+
+.pf-hero-nav {
+  margin-top: 1.5rem;
+}
+
+.pf-hero-links,
+.pf-contact-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pf-hero-link,
+.pf-contact-link {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  color: var(--pf-accent);
+  font-weight: 600;
+}
+
+.pf-main {
+  display: grid;
+  gap: clamp(2.5rem, 6vw, 4.5rem);
+  padding-top: 3rem;
+}
+
+.pf-section {
+  min-width: 0;
+}
+
+.pf-section-title {
+  margin: 0 0 1rem;
+  font-size: clamp(1.6rem, 3vw, 2rem);
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.pf-about-text,
+.pf-experience-description,
+.pf-project-description {
+  max-width: 70ch;
+  color: var(--pf-muted);
+}
+
+.pf-about-location,
+.pf-experience-company,
+.pf-experience-dates,
+.pf-education-degree,
+.pf-education-dates {
+  color: var(--pf-muted);
+}
+
+.pf-experience-list,
+.pf-education-list,
+.pf-projects-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pf-experience-card,
+.pf-education-card,
+.pf-project-card {
+  height: 100%;
+  border: 1px solid var(--pf-line);
+  border-radius: 0.45rem;
+  padding: 1.25rem;
+  background: var(--pf-surface);
+  break-inside: avoid;
+}
+
+.pf-experience-position,
+.pf-education-institution,
+.pf-project-name {
+  margin: 0;
+  font-size: 1.08rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.pf-experience-company,
+.pf-experience-dates,
+.pf-education-degree,
+.pf-education-dates {
+  margin: 0.35rem 0 0;
+  font-size: 0.95rem;
+}
+
+.pf-experience-description,
+.pf-project-description {
+  margin: 0.75rem 0 0;
+}
+
+.pf-project-link {
+  color: var(--pf-ink);
+}
+
+.pf-project-technologies,
+.pf-skills-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.9rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pf-project-technology,
+.pf-skills-item {
+  border: 1px solid var(--pf-line);
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  color: var(--pf-muted);
+  font-size: 0.88rem;
+}
+
+.pf-skills-groups {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.pf-skills-group-label {
+  margin: 0;
+  color: var(--pf-muted);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.pf-contact-list {
+  color: var(--pf-muted);
+}
+
+@media (max-width: 40rem) {
+  .pf-site {
+    width: min(100% - 2rem, 62rem);
+    padding-block: 1rem 3rem;
+  }
+
+  .pf-hero {
+    padding-block: 3.5rem 2.5rem;
+  }
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+    --pf-bg: #fff;
+    --pf-surface: #fff;
+    --pf-ink: #111827;
+    --pf-muted: #374151;
+    --pf-line: #9ca3af;
+    --pf-accent: #6b2e1d;
+  }
+
+  html,
+  body {
+    background: #fff;
+    color: #111827;
+  }
+
+  .pf-site {
+    width: 100%;
+    padding: 0;
+  }
+
+  a {
+    color: #111827;
+  }
+}

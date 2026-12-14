@@ -23,6 +23,7 @@
     python scripts/dev.py migration-test      PostgreSQL migration and integrity tests
     python scripts/dev.py backend-test        Backend service lint, type checks and tests
     python scripts/dev.py frontend-test       frontend lint, tests, app and Storybook builds
+    python scripts/dev.py render-worker-test  render worker lint, type check, tests (golden, HMAC, parity) and build (FE-33)
                                               (add `smoke` after `up` for the compose-smoke check)
     python scripts/dev.py worker-test         proofolio_worker and proofolio_llm lint, type checks and unit tests (AI-7, AI-9)
     python scripts/dev.py cv-extraction-test  CV extraction service lint, type checks and unit tests (AI-10)
@@ -30,6 +31,8 @@
     python scripts/dev.py github-analysis-test  GitHub analysis service lint, type checks and unit tests (AI-13)
     python scripts/dev.py worker-integration  proofolio_worker against the running stack (after `up`)
     python scripts/dev.py fixtures-validate   AI test fixtures: schemas, manifest, inputs, no real personal data (AI-8)
+    python scripts/dev.py eval                 AI-17 quality and safety report (fake by default)
+    python scripts/dev.py eval --provider anthropic  opt-in real-model evaluation (paid)
 
 Uses .env when it exists, otherwise .env.example. DB commands need the Python 3.12 backend environment.
 """
@@ -258,6 +261,10 @@ def cmd_fixtures_validate() -> None:
     run([sys.executable, str(ROOT / "tests" / "fixtures" / "validate_fixtures.py")])
 
 
+def cmd_eval() -> None:
+    run([sys.executable, "-m", "scripts.evaluation", *sys.argv[2:]], cwd=ROOT)
+
+
 def cmd_frontend_test() -> None:
     app = ROOT / "apps" / "frontend"
     if not (app / "node_modules").exists():
@@ -266,6 +273,16 @@ def cmd_frontend_test() -> None:
         )
     for script in ("lint", "test", "test:storybook", "build", "build-storybook"):
         run(["npm", "run", script], cwd=app)
+
+
+def cmd_render_worker_test() -> None:
+    renderer = ROOT / "packages" / "site-renderer"
+    worker = ROOT / "services" / "render-worker"
+    run(["npm", "ci", "--no-audit", "--no-fund"], cwd=renderer)
+    run(["npm", "run", "build"], cwd=renderer)
+    run(["npm", "ci", "--no-audit", "--no-fund"], cwd=worker)
+    for script in ("lint", "typecheck", "test", "build"):
+        run(["npm", "run", script], cwd=worker)
 
 
 COMMANDS = {
@@ -292,7 +309,9 @@ COMMANDS = {
     "github-analysis-test": cmd_github_analysis_test,
     "worker-integration": cmd_worker_integration,
     "fixtures-validate": cmd_fixtures_validate,
+    "eval": cmd_eval,
     "frontend-test": cmd_frontend_test,
+    "render-worker-test": cmd_render_worker_test,
 }
 DOCKER_COMMANDS = {"up", "down", "smoke", "reset", "ps", "logs", "demo-cv"}
 
