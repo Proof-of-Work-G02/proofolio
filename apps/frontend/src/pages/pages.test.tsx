@@ -1,4 +1,5 @@
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 import { errorResponse } from "../api/mocks/handlers.ts";
 import { server, setupMockServer } from "../test/mockServer.ts";
@@ -26,6 +27,22 @@ describe("pages", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Create your website" }),
     ).toBeInTheDocument();
+  });
+
+  it("submits the source form at /new and goes to the job's progress page", async () => {
+    const user = userEvent.setup();
+    const router = renderRoute("/new");
+    await user.upload(
+      await screen.findByLabelText("Your CV"),
+      new File(["%PDF-1.7"], "cv.pdf", { type: "application/pdf" }),
+    );
+    await user.click(await screen.findByRole("radio", { name: "Classic" }));
+    await user.click(screen.getByRole("button", { name: "Build my site" }));
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Job status" }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/jobs/job-456");
   });
 
   it("renders the job status page at /jobs/:jobId", async () => {
