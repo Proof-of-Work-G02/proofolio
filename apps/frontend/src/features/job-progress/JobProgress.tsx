@@ -143,6 +143,7 @@ export function JobProgress({ jobId, client = api }: JobProgressProps) {
           <Link
             className="button button--primary"
             to={`/websites/${encodeURIComponent(job.websiteId)}/preview`}
+            state={{ jobId: job.jobId }}
           >
             Open preview
           </Link>
