@@ -223,7 +223,7 @@ When the user approves the generated website, they select a preferred subdomain 
 
 The Frontend sends the publishing request to the Core Backend API, including the selected slug.
 
-The Core Backend Service validates the user's identity and website ownership, then forwards the authorized request to the Website Service. Publishing is asynchronous: the request returns `202 Accepted` and the frontend polls the job status.
+The Core Backend Service validates the user's session, CSRF token, and website ownership, then forwards the HMAC-signed request to the Website Service. The frontend polls the job status after the request is accepted.
 
 **Internal Endpoint:**
 
@@ -231,11 +231,11 @@ The Core Backend Service validates the user's identity and website ownership, th
 
 The Website Service, on the publish request:
 
-1. Retrieves the approved website draft from PostgreSQL.
-2. Receives the user-selected subdomain slug.
-3. Validates the slug format and checks reserved subdomain names.
-4. Rejects the request with `409 SLUG_TAKEN` if another user owns the slug. If the same user republishes, the older website with that slug becomes `UNPUBLISHED`. Slugs cannot be renamed after the first publish.
-5. In one transaction moves the website to `PUBLISHING`, reserves the slug (enforced by a `UNIQUE` constraint) and writes a `website.publish.requested` outbox row, then returns `202 Accepted`.
+1. Verifies the signature and timestamp and uses the signed actor identity.
+2. Validates the slug format and checks reserved subdomain names.
+3. Checks website ownership, the stored draft, and publication eligibility.
+4. Rejects the request with `409 SLUG_TAKEN` if another user holds the slug. An eligible takeover transfers the slug from an older website owned by the same user and marks that website `UNPUBLISHED`. A website in `PUBLISHING` keeps its reservation. Slugs cannot be renamed after the first publish.
+5. Under the [BE-20 proposal](Database%20Architecture/Database%20Architecture.md#42-website-service-ownership), invokes the Core-owned routine to move the authorized job from `PREVIEW_READY` to `PUBLISHING` in the same PostgreSQL transaction as slug reservation, website updates, and the `website.publish.requested` outbox insert. Any failure rolls back the transaction. The API returns `202 Accepted` after commit, and the outbox relay publishes the event.
 
 The Website Publisher Module then:
 
@@ -402,10 +402,10 @@ The Website Publisher is responsible for publishing approved website drafts unde
 
 **Responsibilities:**
 
-- Receive authorized publishing requests from the Core Backend Service through HTTP REST and return `202 Accepted`.
+- Accept signed requests from the Core Backend Service through the Website Service API. The acceptance transaction follows Step 9.
 - Retrieve the approved website draft from PostgreSQL.
 - Receive and validate the user's selected subdomain slug.
-- Verify that the requested slug is not reserved or already in use.
+- Reject reserved slugs and evaluate existing reservations, including eligible takeovers.
 - Atomically reserve the unique slug in PostgreSQL.
 - Reject conflicting publishing requests with `409 Conflict`.
 - Validate and prepare static HTML, CSS, JavaScript and other website assets.
@@ -593,7 +593,7 @@ Once generation completes successfully, the Website Service publishes `website.g
 
 The Core Backend Service consumes the event and makes the generated website available for frontend preview.
 
-After explicit user approval, the publish request returns `202` and the Website Service queues `website.publish.requested` to the `website-publishing` queue. The Website Publisher consumes it and, on success, sends `website.published` to the `processing-results` queue; on failure it sends `website.failed` and the job returns to `PREVIEW_READY`.
+After explicit user approval, the publish request returns `202` once the acceptance transaction in Step 9 commits. The Website Service relay sends the committed `website.publish.requested` event to `website-publishing`. The Website Publisher consumes it and sends `website.published` to `processing-results` on success. On failure it sends `website.failed` and the job returns to `PREVIEW_READY`.
 
 ### 7.6 Messaging Principles
 

@@ -465,7 +465,7 @@ The following endpoints describe the Core Backend API responsibilities. Routes, 
 | `POST` | `/api/jobs` | Submit portfolio sources and create a processing job |
 | `GET` | `/api/jobs/{jobId}` | Retrieve processing status |
 | `GET` | `/api/websites/{websiteId}/preview` | Retrieve the generated website preview through Website Service |
-| `POST` | `/api/websites/{websiteId}/publish` | Forward an authorized website publishing request (returns `202`) |
+| `POST` | `/api/websites/{websiteId}/publish` | Authenticate and forward a signed publish request (returns `202` on acceptance) |
 | `POST` | `/api/jobs/{jobId}/retry` | Retry a failed job (valid only for a `FAILED` job with `retryable = true`) |
 | `GET` | `/api/websites` | List the signed-in user's websites ("My sites") |
 | `DELETE` | `/api/me` | Delete the user's data: sessions, OAuth accounts, jobs, tasks, results, profiles, websites, and the S3 objects under the user's keys |
@@ -496,7 +496,9 @@ The Website Service returns the generated draft required for preview.
 
 **POST — Publish Website**
 
-The Core Backend Service receives the user's selected subdomain slug (`{ "slug": "alex-popescu" }`), validates user authorization, moves the job to `PUBLISHING` and forwards the publishing request to the Website Service, which answers `202 Accepted`. Publishing is idempotent for the same website and slug. The frontend polls the job status until it is `PUBLISHED`, or `PREVIEW_READY` after a failed publish.
+Core validates the user's session, CSRF token, and website ownership, then forwards the slug and actor in an HMAC-signed request. Under the [BE-20 proposal](../Database%20Architecture/Database%20Architecture.md#42-website-service-ownership), the Website Service independently validates the request and invokes the Core-owned `core.begin_website_publish` routine in its PostgreSQL transaction. The routine compares the job, owner, website reference, and current status before moving the job from `PREVIEW_READY` to `PUBLISHING`. Slug reservation, website updates, and outbox insertion commit with that transition. If any step fails, the transaction rolls back.
+
+Core relays `202 Accepted` after the Website Service commits. Publishing is idempotent for the same website and slug. The frontend polls until the job is `PUBLISHED`, or until it returns to `PREVIEW_READY` after a failed publish.
 
 If the requested slug is already taken, the Website Service returns `409 Conflict`, which is propagated to the Frontend.
 
@@ -532,7 +534,7 @@ Removes the user's records and stored files (and unpublishes and removes publish
 15. The Website Service sends a `website.generated` message to the Amazon SQS `processing-results` queue.
 16. The Core Backend Service processes the event and makes the generated website available for frontend preview.
 17. The user reviews the preview and selects Publish.
-18. The Core Backend Service validates the request, moves the job to `PUBLISHING` and forwards the publishing request to the Website Service through HTTP REST; the response is `202`.
+18. Core checks the session, CSRF token, and ownership and forwards the signed request. Under the BE-20 proposal in §6.3, the Website Service validates the request and opens a single transaction to invoke the Core-owned `PREVIEW_READY → PUBLISHING` job transition, reserve the slug, update the website, and insert the outbox row. The response is `202` after commit.
 19. The Website Service renders and publishes the website asynchronously and sends a `website.published` message to the Amazon SQS `processing-results` queue.
 20. The Core Backend Service sets the job to `PUBLISHED`; the polling Frontend receives the published website URL.
 
@@ -542,9 +544,11 @@ Removes the user's records and stored files (and unpublishes and removes publish
 
 **Aggregation rule.** Aggregation starts when every requested task is terminal (`COMPLETED` or `FAILED`) **and the CV task is `COMPLETED`**. The CV is the required source. A failed GitHub or LinkedIn task does not fail the job: it is left out of the profile and recorded in `jobs.warnings`. A failed CV task fails the job.
 
-**Failure events consumed.** `processing.failed` marks the task `FAILED` and stores `error_code`, `error_message`, `failed_at`. `website.failed` with `stage = WEBSITE_GENERATION` fails the job; with `stage = WEBSITE_PUBLISHING` it returns the job from `PUBLISHING` to `PREVIEW_READY` without failing it. Core moves the job to `PUBLISHING` when it forwards a publish request.
+**Failure events consumed.** `processing.failed` marks the task `FAILED` and stores `error_code`, `error_message`, `failed_at`. `website.failed` with `stage = WEBSITE_GENERATION` fails the job. With `stage = WEBSITE_PUBLISHING`, it returns the job from `PUBLISHING` to `PREVIEW_READY`.
 
-**Allowed job transitions** (applied only with a compare-and-set; zero changed rows means a duplicate or stale event and the message is acknowledged):
+**Publish acceptance.** Under the BE-20 proposal in §6.3, the Core-owned routine applies `PREVIEW_READY → PUBLISHING` inside the Website Service's transaction. A failed compare-and-set rejects the new publish attempt. A later failure in the acceptance transaction rolls back the job transition and all reservation, website, and outbox changes.
+
+**Allowed job transitions.** Transitions use compare-and-set. When the result consumer handles a duplicate or stale event and the compare-and-set changes zero rows, it acknowledges the message.
 
 ```
 QUEUED -> PROCESSING -> AGGREGATING -> GENERATING -> PREVIEW_READY -> PUBLISHING -> PUBLISHED

@@ -280,9 +280,17 @@ It is responsible for:
 
 The Website Service reads unified profile data produced by the Core Backend Service.
 
-It must not write directly to profiles or other data owned by Core Backend.
-For publishing, the Core-owned routine described in [§11.1](#111-database-access)
-applies the Core job transition inside the Website Service's transaction.
+The Website Service has no direct write permissions on Core-owned tables.
+
+**BE-20 publishing proposal.** The branch implements a narrow cross-team
+exception that lets the Website Service invoke a Core-owned routine inside
+its publish transaction. The routine applies only the authorized
+`PREVIEW_READY → PUBLISHING` job transition. Core retains ownership of
+`core.jobs` and controls the write through the routine. This allows the job
+transition to commit or roll back with slug reservation, website updates, and
+the outbox insert. The proposal requires explicit approval from the Backend,
+Frontend, and AI teams before adoption. See [§11.1](#111-database-access) for
+the routine's permission boundary.
 
 ### 4.3 AI Processing Services
 
@@ -508,7 +516,7 @@ Publishing is asynchronous:
 
 1. The user selects a slug and calls the publish endpoint.
 2. The Website Service validates the slug.
-3. In one transaction, PostgreSQL moves the website to `PUBLISHING` (compare-and-set), reserves the slug, and writes an outbox row for `website.publish.requested`. The HTTP call returns `202 Accepted`.
+3. Under the BE-20 proposal in §4.2, the Website Service invokes the Core-owned job transition, reserves the slug, moves the website to `PUBLISHING`, and writes the `website.publish.requested` outbox row in one transaction. The HTTP call returns `202 Accepted` after commit.
 4. The Website Publisher consumes the event, renders the site with the render worker, and uploads the static files to S3, with `index.html` last.
 5. The website is marked `PUBLISHED` and the publishing metadata is updated.
 
@@ -538,7 +546,7 @@ Status transitions use a compare-and-set, for example `UPDATE jobs SET status = 
 Rules:
 
 - **Slug takeover:** in one transaction the owner's older website with that slug becomes `UNPUBLISHED` and its `slug` is set to NULL, and the newer website claims the slug. `UNIQUE(websites.slug)` stays the authority; a slug owned by another user is `SLUG_TAKEN` (`409`). Slugs cannot be renamed after the first publish in v1.
-- **Async publish:** `PUBLISHING` is set by compare-and-set from `PREVIEW_READY` or `PUBLISH_FAILED` when `website.publish.requested` is queued; a failed publish sets `PUBLISH_FAILED` and the job returns to `PREVIEW_READY`.
+- **Async publish.** An eligible website moves from `PREVIEW_READY` or `PUBLISH_FAILED` to `PUBLISHING`. Under the BE-20 proposal in §4.2, the associated job moves from `PREVIEW_READY` to `PUBLISHING` through the Core-owned routine in the same transaction. An accepted publication that later fails moves the website to `PUBLISH_FAILED` and returns the job to `PREVIEW_READY`.
 - **Task statuses** are `PENDING`, `COMPLETED`, `FAILED`; `job_tasks.attempt` drops stale results after a retry.
 - **Data deletion:** `DELETE /api/me` removes the user's rows (sessions, oauth accounts, jobs, tasks, results, profiles, websites), the S3 objects under the user's keys and the published files; sessions are removed first.
 - Source warnings live only in `jobs.warnings` (entries `{sourceType, errorCode, message}`), not inside the profile JSON.
@@ -735,14 +743,18 @@ The Website Service publishes `website.generated` after successful persistence.
 
 ### 9.6 Website Publication
 
-After user approval, the Website Service receives an authorized HTTP publishing request.
+After user approval, Core validates the session, CSRF token, and website
+ownership, then forwards a signed HTTP request. The Website Service
+independently verifies the signature, actor, ownership, and slug.
 
-In one PostgreSQL transaction, the Website Service reserves the slug, sets the
-website to `PUBLISHING`, and writes a `website.publish.requested` outbox row.
-The Core-owned `core.begin_website_publish` routine compares the job, owner,
-website reference, and current status before moving the job from
-`PREVIEW_READY` to `PUBLISHING` in the same transaction. The API returns
-`202 Accepted` after that transaction commits.
+Under the BE-20 proposal in §4.2, the Website Service invokes the Core-owned
+`core.begin_website_publish` routine, reserves the slug, sets the website to
+`PUBLISHING`, and inserts a `website.publish.requested` outbox row in one
+PostgreSQL transaction. The routine compares the job, owner, website
+reference, and current status before moving the job from `PREVIEW_READY` to
+`PUBLISHING`. Any failure rolls back the job and website changes, including
+any slug takeover and outbox insert. The API returns `202 Accepted` after
+commit, and the Website Service relay publishes the committed outbox row.
 
 The Website Publisher then renders the static files, uploads them to S3 and updates the website metadata in PostgreSQL.
 
@@ -763,8 +775,7 @@ Examples include:
 - Creating a processing job, its required tasks and its outbox rows.
 - Updating task status and recording its authoritative result.
 - Persisting a unified profile and its corresponding workflow state.
-- Starting a publish: status change, slug reservation and outbox row.
-- Slug takeover.
+- Starting a publish under the BE-20 proposal in §4.2 includes the Core job transition, website status change, slug reservation or takeover, and Website Service outbox insert.
 
 ### 10.2 Concurrent Processing
 
@@ -813,14 +824,14 @@ Services receive only the permissions necessary for their responsibilities.
 
 The Website Service has read-only access to Core-owned profile data and write access to its own website records.
 
-Core migration `core_0003` creates the `SECURITY DEFINER` function
-`core.begin_website_publish(uuid, uuid, uuid)` and revokes execution from
-`PUBLIC`. In environments with separate database roles, grant `EXECUTE` on
-this function only to the Website Service role, using its existing `USAGE`
-access to the `core` schema. The role requires no write privilege on
-`core.jobs`. The function runs with its Core owner's permissions, uses a fixed
-search path, and updates only the publication status and timestamps of the
-matching job.
+Core migration `core_0003` implements the BE-20 proposal in §4.2. It creates
+the `SECURITY DEFINER` function `core.begin_website_publish(uuid, uuid, uuid)`
+and revokes execution from `PUBLIC`. In environments with separate service
+roles, the Website Service role requires an explicit `EXECUTE` grant on
+this function and its existing `USAGE` access to the `core` schema. This
+exception confers no direct write permissions on Core tables. The function
+runs with its Core owner's permissions, uses a fixed search path, and
+updates only the publication status and timestamps of the matching job.
 
 AI Processing Services do not need direct PostgreSQL access.
 

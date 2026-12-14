@@ -64,7 +64,7 @@ Responsible for publishing approved websites under unique user subdomains.
 
 **Responsibilities:**
 
-- Receive publishing requests from the Core Backend Service. The HTTP call returns `202`; the work is driven by the `website.publish.requested` event on the `website-publishing` queue.
+- Accept signed publishing requests through the Website Service HTTP endpoint (§6.3). The outbox relay sends `website.publish.requested` to the `website-publishing` queue for the async publisher.
 - Retrieve the approved website draft from PostgreSQL.
 - Receive the user's selected subdomain slug.
 - Validate the slug format and verify its availability.
@@ -96,7 +96,7 @@ Responsible for publishing approved websites under unique user subdomains.
 - Reserved subdomains such as `www`, `api`, `admin` and `app` cannot be selected.
 - Subdomain uniqueness is enforced at the database level.
 - The slug is selected and reserved during website publishing, not during user registration.
-- A user who already owns a slug through an older website may publish a newer website to it (slug takeover); the older website becomes `UNPUBLISHED`. Renaming a published slug is not supported in version 1.
+- A user may transfer the slug of an older website they own to a newer website. The older website becomes `UNPUBLISHED`. A website in `PUBLISHING` keeps its reservation. Renaming a published slug is unsupported in version 1.
 
 **Example:**
 
@@ -117,8 +117,8 @@ The Website Service receives asynchronous processing messages through Amazon SQS
 | --- | --- | --- |
 | Profile Aggregation Module | Amazon SQS (`website-generation`) | Receive `profile.ready` to start website generation |
 | Core Backend Service | HTTP REST | Retrieve generated website for preview |
-| Core Backend Service | HTTP REST | Request publication of the approved website using the selected subdomain (returns `202`) |
-| Core Backend Service (via the Website Service outbox) | Amazon SQS (`website-publishing`) | Receive `website.publish.requested` to run the publication |
+| Core Backend Service | HTTP REST (HMAC-signed) | Request publication of the approved website using the selected subdomain |
+| Website Service outbox relay | Amazon SQS (`website-publishing`) | Deliver `website.publish.requested` to the async publisher |
 
 **Communication Flow:**
 
@@ -127,9 +127,9 @@ The Website Service receives asynchronous processing messages through Amazon SQS
 3. The Core Backend Service retrieves the generated draft for frontend preview.
 4. The user reviews the generated website.
 5. The user selects a preferred subdomain and chooses Publish.
-6. The Core Backend Service validates the user's authorization and forwards the publishing request to the Website Publisher.
-7. The Website Publisher validates and reserves the unique subdomain, sets the website to `PUBLISHING`, queues `website.publish.requested` and returns `202`.
-8. The Publisher consumes the event, renders and uploads the site, and publishes `website.published` (or `website.failed`).
+6. Core checks the session, CSRF token, and ownership, then forwards the signed request to the Website Service API.
+7. The API independently validates the request. Under the BE-20 proposal in §6.3, the API invokes the Core-owned `PREVIEW_READY → PUBLISHING` job transition in the same PostgreSQL transaction as slug reservation, website updates, and outbox insertion. It returns `202` after commit.
+8. The Website Service outbox relay sends `website.publish.requested`. The async publisher consumes it, renders and uploads the site, and publishes `website.published` or `website.failed`.
 
 The frontend communicates exclusively through the Core Backend API rather than accessing internal Website Service endpoints directly.
 
@@ -143,7 +143,7 @@ The frontend communicates exclusively through the Core Backend API rather than a
 | External AI Provider | HTTPS REST API | Generate personalized website content |
 | Amazon S3 | AWS SDK / S3 API | Upload published static website files and assets |
 | Amazon SQS (`processing-results`) | AWS SDK / SQS API | Send `website.generated`, `website.published` and `website.failed` events to Core Backend Service |
-| Amazon SQS (`website-publishing`) | AWS SDK / SQS API | Receive `website.publish.requested` events from Core Backend Service (own DLQ) |
+| Amazon SQS (`website-publishing`) | AWS SDK / SQS API | Relay `website.publish.requested` from the Website Service outbox for its async publisher (own DLQ) |
 | Render worker (Lambda) | HTTP locally, Lambda invoke on AWS | Turn the approved draft into static files |
 
 ### Website Hosting & Subdomain Routing
@@ -254,7 +254,7 @@ Checking slug availability before publishing is not sufficient on its own, becau
 
 The publishing operation must atomically reserve the slug in PostgreSQL before uploading the corresponding website files.
 
-If the slug is already taken or reserved, the publishing request is rejected with a conflict response.
+A competing reservation returns a conflict. An eligible same-owner takeover transfers the slug in the same transaction.
 
 **Example:**
 
@@ -339,7 +339,8 @@ The message carries identifiers only, never the full profile. Repeated delivery 
 
 **Event:** `website.publish.requested`
 
-**Producer:** Website Publisher Module (HTTP handler, through the Website Service outbox)  
+**Producer:** Website Service API, through its outbox relay
+
 **Consumer:** Website Publisher Module  
 **Technology:** Amazon SQS Standard  
 **Queue:** `website-publishing` (with `website-publishing-dlq`)
@@ -450,13 +451,11 @@ The Core Backend Service sends an authorized publishing request containing the u
 
 **Accepting the request (synchronous part):**
 
-1. Receive the publishing request.
-2. Retrieve the approved website draft.
-3. Validate the requested slug format.
-4. Check whether the slug is reserved or already used.
-5. Atomically reserve the slug in PostgreSQL, enforcing the unique constraint.
-6. Set the website to `PUBLISHING` and write `website.publish.requested` to the outbox.
-7. Return `202 Accepted`.
+1. Verify the HMAC signature and timestamp and use the signed actor identity. Validate the slug's format and reject reserved names.
+2. Lock the candidate website and slug-holder rows, independently check website ownership, and evaluate existing publication status, draft availability, and takeover eligibility.
+3. For a new attempt, use the [proposed Core-owned routine](../Database%20Architecture/Database%20Architecture.md#42-website-service-ownership) `core.begin_website_publish` in the same PostgreSQL transaction. The routine compares the job, owner, website reference, and current status to advance the job from `PREVIEW_READY` to `PUBLISHING`.
+4. Reserve the slug under `UNIQUE(slug)`, including any eligible takeover, set the website to `PUBLISHING`, and write `website.publish.requested` to the Website Service outbox. Any failure rolls back the job transition, the reservation or takeover, the website updates, and the outbox insert.
+5. Return `202 Accepted` after commit. The Website Service outbox relay publishes the event to `website-publishing`.
 
 **Publishing (asynchronous part, on `website.publish.requested`):**
 
@@ -476,7 +475,7 @@ The Core Backend Service sends an authorized publishing request containing the u
 }
 ```
 
-Publishing is idempotent for the same website and slug: a repeated request returns `202` while publishing and `200` with the public URL once published. Publishing an already published website under a different slug is a conflict (`SLUG_CONFLICT`).
+Publishing is idempotent for the same website and slug. A repeated request returns `202` while publishing and `200` with the public URL once published. For otherwise valid requests, publishing an `UNPUBLISHED` website or changing the slug of a `PUBLISHED` website returns `409 SLUG_CONFLICT`. Requesting a different slug while the website is `PUBLISHING` returns `409 NOT_READY`.
 
 When publication completes, the website becomes accessible at `https://stefan-dobrincu.ourdomain.com` and the result reaches the Core Backend Service through `website.published`.
 
@@ -506,6 +505,8 @@ The Core Backend Service is responsible for validating user identity and website
 
 Calls from the Core Backend are signed with HMAC service-to-service authentication. The Core Backend forwards the acting user in the `X-Actor-User-Id` header; this header is context only, not authentication, and the Website Service trusts it only from an authenticated internal caller (Communication Standards §6.6).
 
+The proposed job transition is available to the Website Service role through an explicit `EXECUTE` grant on the Core-owned routine. `PUBLIC` execution is revoked, and the Website Service has no direct write permissions on Core tables. See [Database Architecture §11.1](../Database%20Architecture/Database%20Architecture.md#111-database-access).
+
 The Website Service must enforce slug uniqueness independently of frontend availability checks.
 
 ---
@@ -521,10 +522,10 @@ The Website Service must enforce slug uniqueness independently of frontend avail
 7. The user reviews the generated website.
 8. The user selects a preferred subdomain slug.
 9. The user chooses Publish.
-10. The Core Backend Service validates the user's authorization and sends the publishing request to the Website Publisher.
-11. The Website Publisher retrieves the approved website draft.
-12. The Publisher validates the selected slug and atomically reserves it using PostgreSQL's unique constraint.
-13. The Publisher sets the website to `PUBLISHING`, queues `website.publish.requested` and returns `202`.
+10. Core checks the session, CSRF token, and ownership and sends the signed request to the Website Service API.
+11. The API verifies the signature and actor and validates the requested slug.
+12. The API checks that the signed actor owns the website and that the website is eligible to publish.
+13. Under the BE-20 proposal in §6.3, the API invokes the Core-owned job transition from `PREVIEW_READY` to `PUBLISHING`, reserves the slug, sets the website to `PUBLISHING`, and inserts the outbox row in one PostgreSQL transaction. The API returns `202` after commit and the outbox relay sends `website.publish.requested`.
 14. The Publisher consumes the event from the `website-publishing` queue and calls the render worker to prepare the static HTML, CSS and assets.
 15. The generated files are uploaded to Amazon S3 under the corresponding slug prefix, `index.html` last.
 16. The website publishing metadata, public URL and status are updated in PostgreSQL.

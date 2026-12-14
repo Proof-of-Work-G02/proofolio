@@ -89,11 +89,13 @@ with a letter or digit. The service validates reserved names and returns
 
 An accepted request reserves the slug using `UNIQUE(slug)`, sets the website
 and job to `PUBLISHING`, and writes `website.publish.requested` to the Website
-outbox in one transaction. Core migration `core_0003` supplies the job
-compare-and-set routine. When the services use separate PostgreSQL roles, a
-database administrator grants the existing Website Service role `EXECUTE` on
-`core.begin_website_publish(uuid, uuid, uuid)`. The service retains read
-access to the Core profile columns it already uses.
+outbox in one transaction. Core migration `core_0003` supplies the
+compare-and-set routine for the [proposed BE-20 design](../../docs/Database%20Architecture/Database%20Architecture.md#42-website-service-ownership),
+pending explicit approval from the Backend, Frontend, and AI teams. The
+migration revokes `PUBLIC` execution. When the services use separate
+PostgreSQL roles, the Website Service role needs an explicit `EXECUTE` grant
+on `core.begin_website_publish(uuid, uuid, uuid)`. Its direct access to Core
+tables is read-only.
 
 For takeover, the slug holder must be an older website owned by the same
 user. An active `PUBLISHING` reservation remains in place. A successful

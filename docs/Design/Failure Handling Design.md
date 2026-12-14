@@ -225,11 +225,11 @@ Owner: Core Backend.
 | `AGGREGATING` | All requested tasks completed, profile being built | No |
 | `GENERATING` | `profile.ready` published, website draft being generated | No |
 | `PREVIEW_READY` | Draft available for preview | No (user decides) |
-| `PUBLISHING` | **New.** User requested publication, in progress | No |
+| `PUBLISHING` | Publication request accepted, in progress | No |
 | `PUBLISHED` | Website live | Yes |
 | `FAILED` | Job cannot continue | Yes |
 
-> Add `PUBLISHING`. The HTTP contract lists `PUBLISHED` but has no state for the time when publishing is running, and recovery from a half-finished publish (Communication Standards §9.4) needs one.
+The job status API reports `PUBLISHING` once an accepted publish has committed (HTTP API Contracts §3.2 and Communication Standards §9.4).
 
 Additional columns on `jobs`:
 
@@ -262,7 +262,7 @@ Additional columns: `attempt` (integer, default 1), `error_code`, `error_message
 
 ### 6.3 Website status (`websites.status`)
 
-Owner: Website Service. Synchronised to the job by events (`website.generated`, `website.failed`, `website.published`).
+Owner: Website Service. Generation, publication completion, and failure are synchronized to the job through `website.generated`, `website.published`, and `website.failed`. Under the [BE-20 proposal](../Database%20Architecture/Database%20Architecture.md#42-website-service-ownership), publish acceptance records `PUBLISHING` on both rows in the same PostgreSQL transaction.
 
 | Status | Meaning | Terminal |
 | --- | --- | --- |
@@ -272,6 +272,7 @@ Owner: Website Service. Synchronised to the job by events (`website.generated`, 
 | `PUBLISHING` | Slug reserved, assets being uploaded | No |
 | `PUBLISH_FAILED` | Publishing failed after slug reservation | No (can be retried) |
 | `PUBLISHED` | Static files uploaded, URL live | Yes |
+| `UNPUBLISHED` | The site released its slug in a takeover | Yes |
 
 Additional columns: `generation_lease_expires_at`, `error_code`, `error_message`.
 
@@ -286,7 +287,7 @@ Additional columns: `generation_lease_expires_at`, `error_code`, `error_message`
 
 ### 6.4 Allowed transitions
 
-A transition is applied only with a compare-and-set, for example `UPDATE jobs SET status = :new WHERE id = :id AND status = ANY(:allowed_from)`. If zero rows change, the event is a duplicate or stale one and is acknowledged without side effects. This implements the rule in SQS Event Contracts §8.2 ("reject transitions that would overwrite newer durable states").
+A transition is applied only with a compare-and-set, for example `UPDATE jobs SET status = :new WHERE id = :id AND status = ANY(:allowed_from)`. The result consumer acknowledges a duplicate or stale message without side effects when the compare-and-set changes zero rows (SQS Event Contracts §8.2).
 
 **Job**
 
@@ -300,6 +301,7 @@ QUEUED ──► PROCESSING ──► AGGREGATING ──► GENERATING ──►
 Notes:
 
 - `FAILED` is reachable from any non-terminal state. From `PROCESSING` it happens only for a CV failure, a timeout, or when no required task can complete. An optional-source failure does not move the job to `FAILED` (§6.2).
+- Under the BE-20 proposal in §6.3, the Website Service invokes the Core-owned routine to compare-and-set the authorized job from `PREVIEW_READY` to `PUBLISHING` in the same transaction as the slug reservation, website updates, and outbox insert. If the compare-and-set rejects the new attempt or another step fails, the transaction rolls back.
 - A failure during publishing returns the job to `PREVIEW_READY` and the website to `PUBLISH_FAILED`. The draft is still fine, so the user does not lose it. The job is **not** `FAILED` in this case. (Confirmed.)
 - `PUBLISHED` and `FAILED` accept no further transitions, except the user-initiated retry in §8.
 

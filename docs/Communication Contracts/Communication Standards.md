@@ -609,6 +609,8 @@ AI Processing Services must not directly modify Core Backend PostgreSQL tables.
 
 The Website Service may read Core-owned unified profiles according to the established architecture but must not modify them.
 
+The [BE-20 publishing proposal](../Database%20Architecture/Database%20Architecture.md#42-website-service-ownership) lets the Website Service invoke a Core-owned job transition through a restricted PostgreSQL routine. Core retains ownership of the job and the Website Service has no direct write permissions on Core tables.
+
 The Core Backend accesses Website Service functionality through its agreed communication interfaces.
 
 ### 9.2 Consistency Across PostgreSQL, S3, and SQS
@@ -638,14 +640,9 @@ A relay crash can publish an event twice, which consumers tolerate.
 
 Website publishing requires coordination between PostgreSQL, SQS, the render worker and S3.
 
-The publish request (synchronous part) does the following in one transaction:
+Core checks the session, CSRF token, and ownership and forwards the signed request. The Website Service independently validates the request. Under the BE-20 proposal in §9.1, the Website Service invokes the Core-owned compare-and-set from `PREVIEW_READY` to `PUBLISHING` for the job within its PostgreSQL transaction. Slug reservation, the website transition to `PUBLISHING`, and the `website.publish.requested` outbox insert are part of the same transaction. If a step fails, all changes in that transaction roll back.
 
-1. Validates the publication request.
-2. Moves the website to `PUBLISHING` with a compare-and-set.
-3. Atomically reserves the selected slug.
-4. Writes the `website.publish.requested` outbox row.
-
-The HTTP call then returns `202 Accepted`.
+The HTTP call returns `202 Accepted` for a new attempt after commit. The Website Service outbox relay publishes the committed event.
 
 The Website Publisher consumes `website.publish.requested` from the `website-publishing` queue and:
 
@@ -666,7 +663,7 @@ Late or duplicate messages must not overwrite newer durable states.
 
 The authoritative job status is maintained by Core Backend.
 
-A transition is applied with a compare-and-set, for example `UPDATE jobs SET status = :new WHERE id = :id AND status = ANY(:allowed_from)`. If zero rows change, the event is a duplicate or stale one and is acknowledged without side effects.
+A transition is applied with a compare-and-set, for example `UPDATE jobs SET status = :new WHERE id = :id AND status = ANY(:allowed_from)`. A result consumer acknowledges duplicate or stale events without side effects when the compare-and-set changes zero rows. The synchronous publish handler rejects a new attempt when the Core job transition changes zero rows.
 
 Website generation and publication states are maintained by the Website Service and synchronized with Core Backend through the agreed interfaces. The frontend learns about both by polling the job status.
 
