@@ -97,9 +97,10 @@ when it handles `website.published`.
 `GET /api/templates` (signed in) is served from `registry.json`, read once at
 startup and kept in memory. The path is `TEMPLATE_REGISTRY_PATH`, or
 `packages/templates/registry.json` in a checkout. `STATIC_ASSET_BASE_URL` (https,
-required) is the base of `thumbnailUrl`. The image build fails on an invalid
-registry and records the bundled versions in `/app/template-versions.txt`.
-Until FE-29, the committed registry is a hand-made `classic` and `minimal` fixture.
+required) is the base of `thumbnailUrl`, which includes the template version. The
+registry is an array of complete manifests, including every released version; the
+endpoint returns only the latest version per template id. The image build fails on
+an invalid registry and records all bundled versions in `/app/template-versions.txt`.
 
 ## Processing results (BE-14)
 

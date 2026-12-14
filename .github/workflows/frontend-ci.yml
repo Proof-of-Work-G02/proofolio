@@ -46,8 +46,15 @@ jobs:
         with:
           node-version-file: apps/frontend/.nvmrc
           cache: npm
-          cache-dependency-path: apps/frontend/package-lock.json
+          cache-dependency-path: |
+            apps/frontend/package-lock.json
+            packages/site-renderer/package-lock.json
+            packages/templates/package-lock.json
       - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund --prefix ../../packages/templates
+      - run: npm run build:templates --prefix ../..
+      - run: npm ci --no-audit --no-fund --prefix ../../packages/site-renderer
+      - run: npm test --prefix ../../packages/site-renderer
       - run: npm run lint
       - run: npm test
       - run: npx playwright install --with-deps chromium
