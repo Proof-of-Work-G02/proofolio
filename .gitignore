@@ -229,3 +229,4 @@ node_modules/
 .terraform/
 *.tfstate*
 .DS_Store
+apps/frontend/public/template-previews/

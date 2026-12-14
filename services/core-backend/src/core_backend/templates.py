@@ -6,6 +6,7 @@ in memory; templates are never stored in the database.
 
 from fastapi import APIRouter, Depends, Request
 from proofolio_contracts.models import TemplateListResponse, TemplateSummary
+from proofolio_templates import latest_templates
 from proofolio_templates import load_registry as load_registry
 from proofolio_templates import registry_path as registry_path
 
@@ -16,7 +17,7 @@ router = APIRouter()
 
 
 def is_known_template(template_id: str) -> bool:
-    return template_id in load_registry()
+    return any(item.id == template_id for item in load_registry())
 
 
 @router.get(
@@ -35,18 +36,20 @@ def list_templates(request: Request) -> TemplateListResponse:
                     "version": item.version,
                     "name": item.name,
                     "description": item.description,
-                    "thumbnailUrl": f"{base}/templates/{item.id}/{item.thumbnail}",
+                    "thumbnailUrl": (
+                        f"{base}/templates/{item.id}/{item.version}/{item.thumbnail}"
+                    ),
                     "sections": item.sections.model_dump(mode="json"),
                 }
             )
-            for item in load_registry().values()
+            for item in latest_templates().values()
         ]
     )
 
 
 def main() -> None:
     """Validate the registry and print "<id> <version>" lines for the image build."""
-    for item in load_registry().values():
+    for item in load_registry():
         print(item.id, item.version)
 
 

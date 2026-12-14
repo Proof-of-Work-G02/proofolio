@@ -20,7 +20,7 @@ from proofolio_contracts.models import (
 )
 from proofolio_db.migrations import psycopg_url
 from proofolio_outbox import OutboxRelay
-from proofolio_templates import load_registry
+from proofolio_templates import latest_templates
 from sqlalchemy import create_engine, event, func, select, text, update
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -185,7 +185,7 @@ class Intake:
         ready: ProfileReady | None = None,
     ) -> None:
         ProfileReadyConsumer(
-            self.store, self.sqs, QUEUE_URL, DLQ_URL, load_registry(), generator
+            self.store, self.sqs, QUEUE_URL, DLQ_URL, latest_templates(), generator
         ).handle((ready or self.ready).model_dump_json(), handle, str(uuid4()))
 
     def websites(self) -> list[Website]:
@@ -267,7 +267,7 @@ def test_finished_duplicate_and_template_version(intake: Intake) -> None:
     (website,) = intake.websites()
     assert website.status == "PREVIEW_READY"
     assert website.template_id == "minimal"  # The job row selects classic.
-    assert website.template_version == load_registry()["minimal"].version
+    assert website.template_version == latest_templates()["minimal"].version
     assert len(intake.outbox()) == 1
     assert intake.sqs.deleted == ["original", "duplicate"]
 
@@ -407,7 +407,7 @@ def test_mismatched_profile_is_sent_to_dlq_before_ack(intake: Intake, field: str
 
 def test_malformed_contract_is_left_to_sqs_redrive(intake: Intake) -> None:
     inbox = ProfileReadyConsumer(
-        intake.store, intake.sqs, QUEUE_URL, DLQ_URL, load_registry(), stub_draft
+        intake.store, intake.sqs, QUEUE_URL, DLQ_URL, latest_templates(), stub_draft
     )
     body = intake.ready.model_dump(mode="json")
     body["occurredAt"] = "2026-01-03T11:00:00+02:00"

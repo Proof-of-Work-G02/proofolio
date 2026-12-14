@@ -10,7 +10,7 @@ from botocore.config import Config
 from fastapi import FastAPI
 from proofolio_db.migrations import psycopg_url
 from proofolio_outbox import OutboxRelay
-from proofolio_templates import load_registry
+from proofolio_templates import latest_templates
 from proofolio_worker.logging import log_context
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -70,7 +70,7 @@ async def _run_loop(run_once: Callable[[], bool], stop: asyncio.Event) -> None:
 def create_app(settings: Settings, generator: Generator = generate_draft) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        templates = load_registry()
+        templates = latest_templates()
         for name in (
             "events/profile.ready",
             "events/website.generated",
