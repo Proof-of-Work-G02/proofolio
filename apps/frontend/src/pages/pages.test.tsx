@@ -1,6 +1,7 @@
-import { screen } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { http } from "msw";
+import { http, HttpResponse } from "msw";
+import { fixtures } from "../api/mocks/fixtures.ts";
 import { errorResponse, scenarioHandlers } from "../api/mocks/handlers.ts";
 import { server, setupMockServer } from "../test/mockServer.ts";
 import { renderRoute } from "../test/renderRoute.tsx";
@@ -97,5 +98,113 @@ describe("pages", () => {
     const router = renderRoute("/");
     await screen.findByRole("heading", { level: 1, name: "Create your website" });
     expect(router.state.location.pathname).toBe("/new");
+  });
+
+  it("looks up jobId on direct preview open, publishes via 202 polling, and shows the live URL", async () => {
+    let websitesCalls = 0;
+    server.events.on("request:start", ({ request }) => {
+      if (new URL(request.url).pathname === "/api/websites") websitesCalls += 1;
+    });
+
+    renderRoute("/websites/website-456/preview");
+    await screen.findByTitle("Website preview");
+
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Publish" }));
+      fireEvent.change(screen.getByLabelText("Site address"), {
+        target: { value: "alex-direct" },
+      });
+      fireEvent.click(
+        within(screen.getByRole("dialog")).getByRole("button", { name: /^Publish$/ }),
+      );
+
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(websitesCalls).toBe(1);
+      expect(screen.getByRole("status")).toHaveTextContent("Publishing...");
+
+      await act(() => vi.advanceTimersByTimeAsync(3_000));
+      expect(screen.getByRole("status")).toHaveTextContent("Publishing...");
+
+      await act(() => vi.advanceTimersByTimeAsync(3_000));
+      expect(
+        screen.getByRole("link", { name: "https://alex-direct.ourdomain.com" }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Copy" })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("uses the jobId handed over from /jobs/:jobId without calling GET /api/websites", async () => {
+    const user = userEvent.setup();
+    let websitesCalls = 0;
+    server.events.on("request:start", ({ request }) => {
+      if (new URL(request.url).pathname === "/api/websites") websitesCalls += 1;
+    });
+    server.use(
+      http.get(
+        `${config.apiBaseUrl}/jobs/job-456`,
+        () => HttpResponse.json({ ...fixtures.jobStatusResponse, status: "PREVIEW_READY" }),
+        { once: true },
+      ),
+    );
+
+    renderRoute("/jobs/job-456");
+    await user.click(await screen.findByRole("link", { name: "Open preview" }));
+    await screen.findByTitle("Website preview");
+
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Publish" }));
+      fireEvent.change(screen.getByLabelText("Site address"), {
+        target: { value: "alex-handed" },
+      });
+      fireEvent.click(
+        within(screen.getByRole("dialog")).getByRole("button", { name: /^Publish$/ }),
+      );
+
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(websitesCalls).toBe(0);
+
+      // Polling goes straight to GET /api/jobs/job-456 -> PUBLISHING -> PUBLISHED.
+      await act(() => vi.advanceTimersByTimeAsync(3_000));
+      await act(() => vi.advanceTimersByTimeAsync(3_000));
+      expect(
+        screen.getByRole("link", { name: "https://alex-handed.ourdomain.com" }),
+      ).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("returns to the preview with a Try again banner when publishing fails", async () => {
+    server.use(...scenarioHandlers["publish-failed"]);
+    renderRoute("/websites/website-456/preview");
+    await screen.findByTitle("Website preview");
+
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Publish" }));
+      fireEvent.change(screen.getByLabelText("Site address"), {
+        target: { value: "failing-slug" },
+      });
+      fireEvent.click(
+        within(screen.getByRole("dialog")).getByRole("button", { name: /^Publish$/ }),
+      );
+
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      await act(() => vi.advanceTimersByTimeAsync(3_000));
+      await act(() => vi.advanceTimersByTimeAsync(3_000));
+
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(screen.getByRole("alert")).toHaveTextContent("Publishing failed, your draft is safe.");
+
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+      expect(screen.getByLabelText("Site address")).toHaveValue("failing-slug");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
