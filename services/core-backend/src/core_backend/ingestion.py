@@ -24,6 +24,7 @@ from core_backend.auth import require_user
 from core_backend.config import Settings
 from core_backend.db_models import User
 from core_backend.errors import error_response
+from core_backend.templates import is_known_template
 from core_backend.upload_storage import UploadStorage, get_upload_storage
 
 router = APIRouter()
@@ -55,11 +56,6 @@ JobCreator = Callable[[IngestedSources], CreateJobResponse]
 
 def get_job_creator(request: Request) -> JobCreator | None:
     return getattr(request.app.state, "job_creator", None)
-
-
-def template_exists(template_id: str) -> bool:
-    """BE-13 replaces this isolated stub with the bundled registry lookup."""
-    return template_id in {"classic", "minimal"}
 
 
 class InvalidFields(Exception):
@@ -314,7 +310,7 @@ async def upload_job(
         raise HTTPException(400) from None
     try:
         cv, template, github, linkedin = validate_fields(form)
-        if not template_exists(template):
+        if not is_known_template(template):
             raise HTTPException(400)
         cv_type = await run_in_threadpool(document_type, cv)
         if linkedin:

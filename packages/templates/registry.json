@@ -1,0 +1,33 @@
+[
+  {
+    "id": "classic",
+    "version": "1.0.0",
+    "name": "Classic",
+    "description": "Single-page layout with a sticky header.",
+    "thumbnail": "thumbnail.webp",
+    "layout": "single-page",
+    "sections": {
+      "required": ["HERO", "ABOUT"],
+      "optional": ["EXPERIENCE", "EDUCATION", "SKILLS", "PROJECTS", "CONTACT"]
+    },
+    "order": ["HERO", "ABOUT", "EXPERIENCE", "PROJECTS", "SKILLS", "EDUCATION", "CONTACT"],
+    "limits": {
+      "PROJECTS": { "maxItems": 6 },
+      "SKILLS": { "maxItems": 20 },
+      "EXPERIENCE": { "maxItems": 8 }
+    }
+  },
+  {
+    "id": "minimal",
+    "version": "1.0.0",
+    "name": "Minimal",
+    "description": "A quiet, text-first single page.",
+    "thumbnail": "thumbnail.webp",
+    "layout": "single-page",
+    "sections": {
+      "required": ["HERO"],
+      "optional": ["ABOUT", "EXPERIENCE", "PROJECTS", "CONTACT"]
+    },
+    "order": ["HERO", "ABOUT", "EXPERIENCE", "PROJECTS", "CONTACT"]
+  }
+]

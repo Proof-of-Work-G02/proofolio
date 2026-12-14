@@ -118,7 +118,7 @@ def assert_at_head(engine: Engine) -> None:
     database = inspect(engine)
     assert set(database.get_table_names(schema="core")) == CORE_TABLE_NAMES
     assert set(database.get_table_names(schema="website")) == WEBSITE_TABLE_NAMES
-    assert revision(engine, "core") == "core_0001"
+    assert revision(engine, "core") == "core_0002"
     assert revision(engine, "website") == "website_0001"
 
 
@@ -133,7 +133,7 @@ def test_ordered_upgrade_downgrade_and_upgrade_again() -> None:
         run_migration(url, WEBSITE, "-m", "alembic", "downgrade", "base")
         assert "website" not in inspect(engine).get_schema_names()
         assert set(inspect(engine).get_table_names(schema="core")) == CORE_TABLE_NAMES
-        assert revision(engine, "core") == "core_0001"
+        assert revision(engine, "core") == "core_0002"
         assert revision(engine, "website") is None
         run_migration(url, WEBSITE, "-m", "alembic", "upgrade", "head")
         assert_at_head(engine)

@@ -31,6 +31,7 @@ jobs:
               - 'services/website-service/**'
               - 'services/_shared/python/**'
               - 'contracts/**'
+              - 'packages/templates/**'
               - 'infra/compose/docker-compose.yml'
               - 'scripts/dev.py'
               - 'Makefile'

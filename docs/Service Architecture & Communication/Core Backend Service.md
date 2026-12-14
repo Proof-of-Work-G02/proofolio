@@ -270,9 +270,10 @@ Stores the overall processing job.
 | `template_id` | Selected website template |
 | `status` | Overall processing status: `QUEUED`, `PROCESSING`, `AGGREGATING`, `GENERATING`, `PREVIEW_READY`, `PUBLISHING`, `PUBLISHED`, `FAILED` (allowed transitions: section 7a) |
 | `website_id` | Nullable UUID supplied by the Website Service once the website exists |
+| `slug`, `published_url` | Nullable; copied from `website.published` and returned by `GET /api/jobs/{jobId}` once the job is `PUBLISHED` |
 | `created_at` | Job creation timestamp |
 | `updated_at` | Last status update timestamp |
-| _failure columns_ | `failed_stage`, `error_code`, `error_message`, `failed_at`, `status_changed_at`, `warnings` (see Failure-handling columns below) |
+| _failure columns_ | `failed_stage`, `error_code`, `error_message`, `failed_at`, `failed_retryable`, `status_changed_at`, `warnings` (see Failure-handling columns below) |
 
 **Table:** `job_tasks`
 
@@ -321,7 +322,7 @@ Stores the unified user profile produced by the Profile Aggregation Module.
 
 | Table | Columns |
 | --- | --- |
-| `jobs` | `failed_stage`, `error_code`, `error_message`, `failed_at`, `status_changed_at`, `warnings` (JSONB array, default `[]`) |
+| `jobs` | `failed_stage`, `error_code`, `error_message`, `failed_at`, `failed_retryable`, `status_changed_at`, `warnings` (JSONB array, default `[]`). A job moving to `FAILED` sets `failed_stage`, `error_code`, `error_message` and `failed_retryable` together. |
 | `job_tasks` | `attempt` (integer, default 1), `error_code`, `error_message`, `failed_at` |
 
 **Table:** `outbox`

@@ -99,6 +99,10 @@ class Job(UUIDPrimaryKey, CreatedAt, CoreBase):
     )
     # Set from Website Service events without making Core depend on Website DDL.
     website_id: Mapped[UUID | None]
+    failed_retryable: Mapped[bool | None]
+    # Copied from website.published, so status reads stay inside the core schema.
+    slug: Mapped[str | None] = mapped_column(Text)
+    published_url: Mapped[str | None] = mapped_column(Text)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

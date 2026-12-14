@@ -1,0 +1,217 @@
+"""GET /api/jobs/{jobId} against SQLite."""
+
+import json
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any, cast
+from uuid import UUID, uuid4
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from jsonschema import Draft202012Validator
+from referencing import Registry, Resource
+from sqlalchemy import CheckConstraint, Column, DefaultClause, Table, text
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.ext.compiler import compiles
+from test_auth import auth_app as auth_app
+
+from core_backend.auth import session_hash
+from core_backend.db_models import Job, JobTask, SessionRecord, User
+
+SCHEMAS = Path(__file__).resolve().parents[3] / "contracts" / "schemas"
+
+
+@compiles(JSONB, "sqlite")
+def _sqlite_jsonb(_type: JSONB, _compiler: object, **_kw: object) -> str:
+    return "JSON"
+
+
+def assert_contract(body: object) -> None:
+    registry: Registry[Any] = Registry()
+    for path in SCHEMAS.rglob("*.schema.json"):
+        schema = json.loads(path.read_text(encoding="utf-8"))
+        registry = registry.with_resource(schema["$id"], Resource.from_contents(schema))
+    target = SCHEMAS / "http" / "job-status-response.schema.json"
+    Draft202012Validator(
+        json.loads(target.read_text(encoding="utf-8")), registry=registry
+    ).validate(body)
+
+
+@pytest.fixture
+def job_tables(auth_app: FastAPI) -> Iterator[None]:
+    """Create the job tables without their PostgreSQL-only DDL."""
+    engine = auth_app.state.session_factory.kw["bind"]
+    tables = [cast(Table, model.__table__) for model in (Job, JobTask)]
+    warnings = cast(Column[Any], Job.__table__.c.warnings)
+    checks = [
+        (table, constraint)
+        for table in tables
+        for constraint in table.constraints
+        if isinstance(constraint, CheckConstraint)
+    ]
+    original_default = warnings.server_default
+    try:
+        for table, constraint in checks:
+            table.constraints.remove(constraint)
+        warnings.server_default = DefaultClause(text("'[]'"))
+        for table in tables:
+            table.create(engine)
+        yield
+    finally:
+        for table, constraint in checks:
+            table.constraints.add(constraint)
+        warnings.server_default = original_default
+
+
+def sign_in(app: FastAPI, name: str) -> tuple[TestClient, UUID]:
+    with app.state.session_factory() as db:
+        user = User(id=uuid4(), email=f"{name}@example.com", name=name)
+        db.add(user)
+        db.flush()
+        db.add(
+            SessionRecord(
+                id=session_hash(name),
+                user_id=user.id,
+                csrf_token="csrf",
+                expires_at=datetime.now(UTC) + timedelta(days=1),
+            )
+        )
+        db.commit()
+    client = TestClient(app, base_url="https://localhost")
+    client.cookies.set("pf_session", name)
+    return client, user.id
+
+
+def add_job(app: FastAPI, user_id: UUID, **values: Any) -> str:
+    with app.state.session_factory.begin() as db:
+        job = Job(
+            id=uuid4(),
+            user_id=user_id,
+            template_id="classic",
+            **{"status": "PROCESSING", **values},
+        )
+        db.add(job)
+        db.flush()
+        for source in ("GITHUB", "CV"):
+            db.add(
+                JobTask(
+                    id=uuid4(), job_id=job.id, source_type=source, status="PENDING"
+                )
+            )
+    return str(job.id)
+
+
+@pytest.fixture
+def owner(auth_app: FastAPI, job_tables: None) -> tuple[TestClient, UUID]:
+    return sign_in(auth_app, "owner")
+
+
+def test_new_job_has_tasks_and_an_empty_warnings_array(
+    auth_app: FastAPI, owner: tuple[TestClient, UUID]
+) -> None:
+    client, user_id = owner
+    job_id = add_job(auth_app, user_id, status="QUEUED")
+
+    body = client.get(f"/api/jobs/{job_id}").json()
+
+    assert_contract(body)
+    assert set(body) == {"jobId", "status", "tasks", "warnings"}
+    assert body["warnings"] == []
+    assert [task["sourceType"] for task in body["tasks"]] == ["CV", "GITHUB"]
+
+
+def test_other_users_job_returns_404(
+    auth_app: FastAPI, owner: tuple[TestClient, UUID]
+) -> None:
+    job_id = add_job(auth_app, owner[1])
+    stranger, _ = sign_in(auth_app, "stranger")
+
+    foreign, unknown, malformed = (
+        stranger.get(f"/api/jobs/{value}")
+        for value in (job_id, uuid4(), "not-a-uuid")
+    )
+
+    for response in (foreign, unknown, malformed):
+        assert response.status_code == 404
+        error = response.json()["error"]
+        assert (error["code"], error["message"]) == ("NOT_FOUND", "Not Found")
+
+
+def test_signed_out_request_is_rejected(auth_app: FastAPI) -> None:
+    client = TestClient(auth_app, base_url="https://localhost")
+
+    response = client.get(f"/api/jobs/{uuid4()}")
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "UNAUTHENTICATED"
+
+
+def test_website_id_is_present_only_after_the_website_exists(
+    auth_app: FastAPI, owner: tuple[TestClient, UUID]
+) -> None:
+    client, user_id = owner
+    job_id = add_job(auth_app, user_id, status="GENERATING")
+    assert "websiteId" not in client.get(f"/api/jobs/{job_id}").json()
+
+    website_id = uuid4()
+    with auth_app.state.session_factory.begin() as db:
+        job = db.get(Job, UUID(job_id))
+        job.status, job.website_id = "PREVIEW_READY", website_id
+
+    body = client.get(f"/api/jobs/{job_id}").json()
+    assert_contract(body)
+    assert body["websiteId"] == str(website_id)
+    assert "slug" not in body and "url" not in body
+
+
+def test_failed_job_has_stage_and_retryable_and_keeps_warnings(
+    auth_app: FastAPI, owner: tuple[TestClient, UUID]
+) -> None:
+    client, user_id = owner
+    warning = {
+        "sourceType": "GITHUB",
+        "errorCode": "SOURCE_NOT_FOUND",
+        "message": "GitHub could not be imported.",
+    }
+    job_id = add_job(
+        auth_app,
+        user_id,
+        status="FAILED",
+        error_code="SOURCE_UNREADABLE",
+        error_message="Your CV could not be read.",
+        failed_stage="CV_EXTRACTION",
+        failed_retryable=False,
+        warnings=[warning],
+    )
+
+    body = client.get(f"/api/jobs/{job_id}").json()
+
+    assert_contract(body)
+    assert body["warnings"] == [warning]
+    assert body["error"] == {
+        "code": "SOURCE_UNREADABLE",
+        "message": "Your CV could not be read.",
+        "stage": "CV_EXTRACTION",
+        "retryable": False,
+    }
+
+
+def test_published_job_has_slug_and_url(
+    auth_app: FastAPI, owner: tuple[TestClient, UUID]
+) -> None:
+    client, user_id = owner
+    published = {
+        "website_id": uuid4(),
+        "slug": "alex-popescu",
+        "published_url": "https://alex-popescu.ourdomain.com",
+    }
+    job_id = add_job(auth_app, user_id, status="PUBLISHED", **published)
+
+    body = client.get(f"/api/jobs/{job_id}").json()
+
+    assert_contract(body)
+    assert body["slug"] == "alex-popescu"
+    assert body["url"] == "https://alex-popescu.ourdomain.com/"  # normalised
+    assert "error" not in body
