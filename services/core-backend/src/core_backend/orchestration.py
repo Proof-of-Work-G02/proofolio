@@ -27,28 +27,37 @@ from core_backend.db_models import CoreOutbox, Job, JobTask
 from core_backend.ingestion import IngestedSources
 
 
-@lru_cache(maxsize=3)
-def _event_validator(event_type: str) -> Draft202012Validator:
+def _schema_root() -> Path:
     configured = os.environ.get("CONTRACTS_SCHEMA_DIR")
     if configured:
-        root = Path(configured)
-    else:
-        candidates = [Path.cwd(), *Path.cwd().parents]
-        root = next(
-            path / "contracts" / "schemas"
-            for path in candidates
-            if (path / "contracts" / "schemas").is_dir()
-        )
+        return Path(configured)
+    candidates = [Path.cwd(), *Path.cwd().parents]
+    return next(
+        path / "contracts" / "schemas"
+        for path in candidates
+        if (path / "contracts" / "schemas").is_dir()
+    )
+
+
+@lru_cache(maxsize=16)
+def _schema_validator(folder: str, name: str) -> Draft202012Validator:
+    """Validator for contracts/schemas/{folder}/{name}.schema.json."""
+    root = _schema_root()
     registry = Registry()
-    for path in (root / "common").glob("*.schema.json"):
+    # Every schema is registered, so references across folders resolve.
+    for path in root.rglob("*.schema.json"):
         schema = json.loads(path.read_text(encoding="utf-8"))
         registry = registry.with_resource(schema["$id"], Resource.from_contents(schema))
     schema = json.loads(
-        (root / "events" / f"{event_type}.schema.json").read_text(encoding="utf-8")
+        (root / folder / f"{name}.schema.json").read_text(encoding="utf-8")
     )
     return Draft202012Validator(
         schema, registry=registry, format_checker=FormatChecker()
     )
+
+
+def _event_validator(event_type: str) -> Draft202012Validator:
+    return _schema_validator("events", event_type)
 
 
 def create_job(
