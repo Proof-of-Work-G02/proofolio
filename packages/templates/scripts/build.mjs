@@ -26,12 +26,6 @@ const manifestSchemaPath = join(
   "website",
   "template-manifest.schema.json",
 );
-const templateListSchemaPath = join(
-  schemasDir,
-  "http",
-  "template-list-response.schema.json",
-);
-const staticOrigin = "https://static.ourdomain.com";
 const semverPattern =
   /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 
@@ -73,20 +67,12 @@ function createValidators() {
     ajv.addSchema(JSON.parse(readFileSync(path, "utf8")));
   }
   const manifestSchema = JSON.parse(readFileSync(manifestSchemaPath, "utf8"));
-  const templateListSchema = JSON.parse(
-    readFileSync(templateListSchemaPath, "utf8"),
-  );
   const validateManifest = ajv.getSchema(manifestSchema.$id);
-  const validateTemplateList = ajv.getSchema(templateListSchema.$id);
   if (!validateManifest)
     throw new Error(
       `Could not compile ${relative(repositoryRoot, manifestSchemaPath)}`,
     );
-  if (!validateTemplateList)
-    throw new Error(
-      `Could not compile ${relative(repositoryRoot, templateListSchemaPath)}`,
-    );
-  return { validateManifest, validateTemplateList };
+  return { validateManifest };
 }
 
 function collectTemplates(validateManifest) {
@@ -151,14 +137,7 @@ function collectTemplates(validateManifest) {
       mkdirSync(join(publicTemplatesDir, id, version), { recursive: true });
       copyFileSync(sourceThumbnail, localThumbnail);
 
-      templates.push({
-        id: manifest.id,
-        version: manifest.version,
-        name: manifest.name,
-        description: manifest.description,
-        thumbnailUrl: `${staticOrigin}/templates/${id}/${version}/${manifest.thumbnail}`,
-        sections: manifest.sections,
-      });
+      templates.push(manifest);
     }
   }
 
@@ -167,17 +146,10 @@ function collectTemplates(validateManifest) {
   return templates;
 }
 
-const { validateManifest, validateTemplateList } = createValidators();
+const { validateManifest } = createValidators();
 const templates = collectTemplates(validateManifest);
-const registry = { templates };
 const registryPath = join(templatesDir, "registry.json");
-if (!validateTemplateList(registry)) {
-  const details = validateTemplateList.errors
-    ?.map((error) => `${error.instancePath || "/"} ${error.message}`)
-    .join("; ");
-  throw new Error(`${relative(repositoryRoot, registryPath)}: ${details}`);
-}
-writeFileSync(registryPath, `${JSON.stringify(registry, null, 2)}\n`, "utf8");
+writeFileSync(registryPath, `${JSON.stringify(templates, null, 2)}\n`, "utf8");
 console.log(
-  `Generated ${relative(repositoryRoot, registryPath)} (${templates.length} versions).`,
+  `Generated ${relative(repositoryRoot, registryPath)} (${templates.length} manifests).`,
 );

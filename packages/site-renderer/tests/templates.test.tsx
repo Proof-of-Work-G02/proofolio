@@ -56,16 +56,24 @@ describe.each(templateIds)("%s template", (id) => {
 it("lists every released version in the generated registry", () => {
   const registryPath = resolve(templatesDirectory, "registry.json");
   const registry = JSON.parse(readFileSync(registryPath, "utf8")) as {
-    templates: { id: string; version: string; thumbnailUrl: string }[];
-  };
+    id: string;
+    version: string;
+    thumbnail: string;
+    sections: { required: string[]; optional: string[] };
+  }[];
 
+  expect(Array.isArray(registry)).toBe(true);
   for (const id of templateIds) {
     for (const version of versionsFor(id)) {
-      expect(registry.templates).toContainEqual(
+      expect(registry).toContainEqual(
         expect.objectContaining({
           id,
           version,
-          thumbnailUrl: `https://static.ourdomain.com/templates/${id}/${version}/thumbnail.webp`,
+          thumbnail: "thumbnail.webp",
+          sections: expect.objectContaining({
+            required: expect.any(Array),
+            optional: expect.any(Array),
+          }),
         }),
       );
     }

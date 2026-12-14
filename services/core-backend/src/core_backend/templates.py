@@ -35,25 +35,31 @@ def registry_path() -> Path:
 
 
 @lru_cache(maxsize=4)
-def _load(path: Path) -> dict[str, TemplateManifest]:
+def _load(path: Path) -> tuple[TemplateManifest, ...]:
     entries = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(entries, list) or not entries:
         raise ValueError("Template registry must be a non-empty list of manifests")
-    templates: dict[str, TemplateManifest] = {}
+    templates: list[TemplateManifest] = []
+    seen_versions: set[tuple[str, str]] = set()
     for entry in entries:
         manifest = TemplateManifest.model_validate(entry)
-        if manifest.id in templates:
-            raise ValueError(f"Duplicate template id in registry: {manifest.id}")
-        templates[manifest.id] = manifest
-    return templates
+        key = (manifest.id, manifest.version)
+        if key in seen_versions:
+            raise ValueError(
+                "Duplicate template version in registry: "
+                f"{manifest.id}@{manifest.version}"
+            )
+        seen_versions.add(key)
+        templates.append(manifest)
+    return tuple(templates)
 
 
-def load_registry() -> dict[str, TemplateManifest]:
+def load_registry() -> tuple[TemplateManifest, ...]:
     return _load(registry_path())
 
 
 def is_known_template(template_id: str) -> bool:
-    return template_id in load_registry()
+    return any(item.id == template_id for item in load_registry())
 
 
 @router.get(
@@ -64,6 +70,9 @@ def is_known_template(template_id: str) -> bool:
 def list_templates(request: Request) -> TemplateListResponse:
     settings: Settings = request.app.state.settings
     base = str(settings.static_asset_base_url).rstrip("/")
+    latest_by_id: dict[str, TemplateManifest] = {}
+    for item in load_registry():
+        latest_by_id[item.id] = item
     return TemplateListResponse(
         templates=[
             TemplateSummary.model_validate(
@@ -72,18 +81,20 @@ def list_templates(request: Request) -> TemplateListResponse:
                     "version": item.version,
                     "name": item.name,
                     "description": item.description,
-                    "thumbnailUrl": f"{base}/templates/{item.id}/{item.thumbnail}",
+                    "thumbnailUrl": (
+                        f"{base}/templates/{item.id}/{item.version}/{item.thumbnail}"
+                    ),
                     "sections": item.sections.model_dump(mode="json"),
                 }
             )
-            for item in load_registry().values()
+            for item in latest_by_id.values()
         ]
     )
 
 
 def main() -> None:
     """Validate the registry and print "<id> <version>" lines for the image build."""
-    for item in load_registry().values():
+    for item in load_registry():
         print(item.id, item.version)
 
 
