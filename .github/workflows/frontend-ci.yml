@@ -61,8 +61,26 @@ jobs:
       - run: npm test
       - run: npx playwright install --with-deps chromium
       - run: npm run test:storybook
+      - name: Run Playwright end-to-end tests
+        run: npm run test:e2e -- --trace retain-on-failure
+      - name: Upload Playwright failure traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-e2e-traces
+          path: apps/frontend/test-results
+          if-no-files-found: ignore
+          retention-days: 7
       # tsc -b (strict type check) then vite build
       - run: npm run build
+      - name: Upload production build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: apps/frontend/dist
+          if-no-files-found: error
+          retention-days: 14
+      # Hosting deploy step is a stub until hosting is decided (FE-32).
       - run: npm run build-storybook
   frontend-ci:
     needs: [changes, run]

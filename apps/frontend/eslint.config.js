@@ -13,6 +13,8 @@ export default tseslint.config(
       "coverage",
       "node_modules",
       "storybook-static",
+      "playwright-report",
+      "test-results",
       "public/mockServiceWorker.js",
     ],
   },
@@ -30,7 +32,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["eslint.config.js", "vite.config.ts"],
+    files: ["eslint.config.js", "vite.config.ts", "playwright.config.ts", "e2e/**/*.ts"],
     languageOptions: { globals: globals.node },
   },
   eslintConfigPrettier,
