@@ -42,12 +42,14 @@ let jobPolls = 0;
 let jobRetried = false;
 let pendingPublish: { slug: string; polls: number } | null = null;
 let publishShouldFail = false;
+let slugTakenUsed = false;
 
 export function resetMockJobState(): void {
   jobPolls = 0;
   jobRetried = false;
   pendingPublish = null;
   publishShouldFail = false;
+  slugTakenUsed = false;
 }
 
 function nextPublishJob(jobId: string): JobStatusResponse {
@@ -225,6 +227,9 @@ export const handlers = [
         details: [first, ...rest],
       });
     }
+    jobPolls = 0;
+    pendingPublish = null;
+    publishShouldFail = false;
     return HttpResponse.json(fixtures.createJobResponse, { status: 202 });
   }),
 
@@ -273,9 +278,12 @@ export const handlers = [
  * Contracts §6; each scenario only touches the operations the contract lists that status for.
  */
 export const scenarioHandlers = {
-  /** 401 UNAUTHENTICATED on protected calls and /auth/me (expired session). */
+  /** 401 UNAUTHENTICATED on protected calls and /auth/me until signed in. */
   unauthenticated: [
-    http.all(`${api}/*`, () => errorResponse(401, "UNAUTHENTICATED", "Please sign in again.")),
+    http.all(`${api}/*`, () => {
+      if (mockAuthState === "authenticated") return;
+      return errorResponse(401, "UNAUTHENTICATED", "Please sign in again.");
+    }),
     http.get(`${config.apiOrigin}/auth/me`, () => unauthenticatedAuthMeResponse()),
   ],
   /** 403 FORBIDDEN (not CSRF) on createJob, retryJob and publishWebsite. */
@@ -325,6 +333,35 @@ export const scenarioHandlers = {
   "slug-taken": [
     http.post(`${api}/websites/:websiteId/publish`, () =>
       errorResponse(409, "SLUG_TAKEN", fixtures.errorResponse.error.message),
+    ),
+  ],
+  /** First publish attempt answers 409 SLUG_TAKEN; subsequent attempts fall through to 202. */
+  "slug-taken-once": [
+    http.post(`${api}/websites/:websiteId/publish`, ({ request }) => {
+      const rejected = csrfRejected(request);
+      if (rejected) return rejected;
+      if (!slugTakenUsed) {
+        slugTakenUsed = true;
+        return errorResponse(409, "SLUG_TAKEN", fixtures.errorResponse.error.message);
+      }
+      return;
+    }),
+  ],
+  /** Non-retryable CV failure so JobProgress shows the failure banner and Start over. */
+  "job-failed-permanent": [
+    http.get(`${api}/jobs/:jobId`, ({ params }) =>
+      HttpResponse.json({
+        jobId: String(params.jobId),
+        status: "FAILED",
+        tasks: [{ taskId: "task-cv", sourceType: "CV", status: "FAILED" }],
+        warnings: [],
+        error: {
+          code: "SOURCE_UNREADABLE",
+          message: "The uploaded CV could not be read.",
+          stage: "CV_EXTRACTION",
+          retryable: false,
+        },
+      }),
     ),
   ],
   /** 409 SLUG_CONFLICT on publishWebsite (website already published under another slug). */

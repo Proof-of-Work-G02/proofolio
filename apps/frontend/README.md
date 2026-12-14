@@ -102,6 +102,10 @@ The demo button is always shown in the frontend; Core enforces that the test-log
 | `forbidden`             | 403 `FORBIDDEN`                                      | `createJob`, `retryJob`, `publishWebsite`                   |
 | `not-found`             | 404 `NOT_FOUND`                                      | `getJob`, `retryJob`, `getWebsitePreview`, `publishWebsite` |
 | `slug-taken`            | 409 `SLUG_TAKEN`                                     | `publishWebsite`                                            |
+| `slug-taken-once`       | 409 `SLUG_TAKEN` on first publish, then 202          | `publishWebsite`                                            |
+| `slug-conflict`         | 409 `SLUG_CONFLICT`                                  | `publishWebsite`                                            |
+| `publish-failed`        | 202 then job returns to `PREVIEW_READY` with error   | `publishWebsite`, `getJob`                                  |
+| `job-failed-permanent`  | permanent non-retryable `FAILED` job                 | `getJob`                                                    |
 | `file-too-large`        | 413 `FILE_TOO_LARGE`                                 | `createJob`                                                 |
 | `unsupported-file-type` | 415 `UNSUPPORTED_FILE_TYPE`                          | `createJob`                                                 |
 | `validation-error`      | 422 `VALIDATION_ERROR` with `details`                | `createJob` (`githubUsername`), `publishWebsite` (`slug`)   |
@@ -120,6 +124,7 @@ The demo button is always shown in the frontend; Core enforces that the test-log
 | `npm run dev:mock`        | Dev server against the MSW mocks instead of the Core Backend             |
 | `npm test`                | Vitest + Testing Library, once (`npm run test:watch` to keep it running) |
 | `npm run test:storybook`  | Runs every story in Chromium with axe accessibility checks               |
+| `npm run test:e2e`        | Runs Playwright end-to-end tests in Chromium against MSW mocks (`e2e/`)  |
 | `npm run lint`            | ESLint (with jsx-a11y for accessibility) and a Prettier check            |
 | `npm run format`          | Rewrites files with Prettier                                             |
 | `npm run typecheck`       | Strict TypeScript check                                                  |
@@ -128,11 +133,16 @@ The demo button is always shown in the frontend; Core enforces that the test-log
 | `npm run build-storybook` | Builds Storybook for CI validation                                       |
 | `npm run preview`         | Serves the `dist/` build locally                                         |
 
-CI (`frontend-ci`) runs `npm ci`, `npm run lint`, `npm test`, `npm run test:storybook`, `npm run build` and `npm run build-storybook`. `npm run test:storybook` launches the stories in Chromium so axe can check their rendered styles. Run the same frontend checks from the repo root with `python scripts/dev.py frontend-test`.
+CI (`frontend-ci`) runs `npm ci`, `npm run lint`, `npm test`, `npm run test:storybook`, `npm run test:e2e -- --trace retain-on-failure`, `npm run build` (uploaded as the `frontend-dist` artifact) and `npm run build-storybook`. `npm run test:storybook` launches the stories in Chromium so axe can check their rendered styles. Run the same frontend checks from the repo root with `python scripts/dev.py frontend-test`.
+
+## Deployment (stub)
+
+Hosting is not decided yet (FE-32). For now, `frontend-ci` publishes the compiled SPA bundle (`apps/frontend/dist`) as the `frontend-dist` artifact. Target hosting only needs to serve static files with an SPA fallback to `index.html`, and production builds require `VITE_API_BASE_URL` to be set at build time.
 
 ## Folders
 
 ```
+e2e/          Playwright end-to-end journeys against dev:mock (`FE-32`)
 src/
   api/          the typed Core Backend client (FE-22, FE-35); mocks/ has its MSW handlers
   components/   shared, feature-free UI components and the route layout
