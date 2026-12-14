@@ -11,8 +11,8 @@ from datetime import UTC, datetime
 
 _context: ContextVar[dict[str, str]] = ContextVar("worker_log_context", default={})
 
-CONTEXT_FIELDS = ("jobId", "taskId", "eventId")
-EXTRA_FIELDS = ("event", "errorCode", "messageId", "outcome")
+CONTEXT_FIELDS = ("jobId", "taskId", "eventId", "requestId", "websiteId")
+EXTRA_FIELDS = ("event", "errorCode", "messageId", "outcome", "statusCode", "outbox_id")
 
 
 @contextmanager
