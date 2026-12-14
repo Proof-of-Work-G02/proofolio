@@ -23,6 +23,7 @@
     python scripts/dev.py migration-test      PostgreSQL migration and integrity tests
     python scripts/dev.py backend-test        Backend service lint, type checks and tests
     python scripts/dev.py frontend-test       frontend lint, tests, app and Storybook builds
+    python scripts/dev.py render-worker-test  render worker lint, type check, tests (golden, HMAC, parity) and build (FE-33)
                                               (add `smoke` after `up` for the compose-smoke check)
     python scripts/dev.py worker-test         proofolio_worker and proofolio_llm lint, type checks and unit tests (AI-7, AI-9)
     python scripts/dev.py cv-extraction-test  CV extraction service lint, type checks and unit tests (AI-10)
@@ -268,6 +269,16 @@ def cmd_frontend_test() -> None:
         run(["npm", "run", script], cwd=app)
 
 
+def cmd_render_worker_test() -> None:
+    renderer = ROOT / "packages" / "site-renderer"
+    worker = ROOT / "services" / "render-worker"
+    run(["npm", "ci", "--no-audit", "--no-fund"], cwd=renderer)
+    run(["npm", "run", "build"], cwd=renderer)
+    run(["npm", "ci", "--no-audit", "--no-fund"], cwd=worker)
+    for script in ("lint", "typecheck", "test", "build"):
+        run(["npm", "run", script], cwd=worker)
+
+
 COMMANDS = {
     "up": cmd_up,
     "down": cmd_down,
@@ -293,6 +304,7 @@ COMMANDS = {
     "worker-integration": cmd_worker_integration,
     "fixtures-validate": cmd_fixtures_validate,
     "frontend-test": cmd_frontend_test,
+    "render-worker-test": cmd_render_worker_test,
 }
 DOCKER_COMMANDS = {"up", "down", "smoke", "reset", "ps", "logs", "demo-cv"}
 

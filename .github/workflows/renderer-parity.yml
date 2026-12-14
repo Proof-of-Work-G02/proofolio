@@ -37,7 +37,39 @@ jobs:
     if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
     steps:
-      - run: echo "Placeholder. Replaced by FE-33 once the renderer exists."
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: apps/frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: |
+            packages/site-renderer/package-lock.json
+            services/render-worker/package-lock.json
+      # Lint, type check, golden files, HMAC vectors, Lambda vs HTTP, and the parity test
+      # (preview body == published body for every template and fixture draft).
+      - name: Render worker checks
+        run: python scripts/dev.py render-worker-test
+      - name: Build the image and start the worker in Compose
+        run: docker compose -f infra/compose/docker-compose.yml up -d --build --wait render-worker
+      - name: Start the same image under the Lambda runtime emulator
+        run: docker run -d --rm --name render-worker-lambda -p 9000:8080 proofolio-dev-render-worker
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Python contract test (Website Publisher side)
+        env:
+          RENDER_WORKER_URL: http://localhost:8010
+          RENDER_WORKER_LAMBDA_URL: http://localhost:9000
+          CONTRACTS_DIR: ${{ github.workspace }}/contracts
+        run: |
+          python -m pip install ./services/_shared/python './services/website-service[dev]'
+          cd services/website-service
+          python -m pytest tests/test_render_worker_contract.py -v -rs
+      - name: Worker logs
+        if: failure()
+        run: |
+          docker compose -f infra/compose/docker-compose.yml logs render-worker
+          docker logs render-worker-lambda || true
   renderer-parity:
     needs: [changes, run]
     if: always()

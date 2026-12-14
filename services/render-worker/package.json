@@ -1,0 +1,33 @@
+{
+  "name": "@proofolio/render-worker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Renders an approved WebsiteDraft into static files for the Website Publisher (FE-33).",
+  "type": "module",
+  "engines": {
+    "node": ">=22.22.0"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node dist/server.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "prettier --check .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "test:update": "vitest run -u"
+  },
+  "dependencies": {
+    "@proofolio/site-renderer": "file:../../packages/site-renderer",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "esbuild": "0.28.2",
+    "prettier": "^3.10.1",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
