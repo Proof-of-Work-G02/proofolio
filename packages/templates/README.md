@@ -34,3 +34,6 @@ npm run dev:mock
 Open `http://localhost:5173/template-previews/classic/1.0.0.html` or
 `http://localhost:5173/template-previews/minimal/1.0.0.html`. These generated sample pages
 are local-only and are ignored by Git.
+
+`registry.json` is a hand-made fixture (a list of `template.json` manifests, Template System
+Spec §4) that Core Backend serves until FE-29 generates the real one.

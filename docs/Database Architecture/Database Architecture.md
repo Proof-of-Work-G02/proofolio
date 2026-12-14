@@ -132,6 +132,9 @@ erDiagram
         timestamptz status_changed_at
         jsonb warnings "default []"
         uuid website_id "nullable event reference"
+        boolean failed_retryable "nullable"
+        text slug "nullable, from website.published"
+        text published_url "nullable, from website.published"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -513,7 +516,7 @@ A globally unique constraint on `slug` is mandatory. It is the authoritative mec
 
 | Table | Columns |
 | --- | --- |
-| `jobs` | `failed_stage`, `error_code`, `error_message`, `failed_at`, `status_changed_at` (used by the watchdog), `warnings` (JSONB array, default `[]`; skipped optional sources) |
+| `jobs` | `failed_stage`, `error_code`, `error_message`, `failed_at`, `failed_retryable`, `status_changed_at` (used by the watchdog), `warnings` (JSONB array, default `[]`; skipped optional sources), `slug` and `published_url` (copied from `website.published`) |
 | `job_tasks` | `attempt` (integer, default 1), `error_code`, `error_message`, `failed_at` |
 | `websites` | `generation_lease_expires_at`, `error_code`, `error_message`; **`UNIQUE(profile_id)`** (one website per profile) |
 | `outbox` | `id`, `queue`, `event_type`, `payload` (JSONB), `created_at`, `sent_at` (NULL until published) |

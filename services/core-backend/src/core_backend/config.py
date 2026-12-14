@@ -36,9 +36,18 @@ class Settings(DatabaseSettings):
     sqs_dlq_url_website_publishing: AnyHttpUrl
     sqs_dlq_url_processing_results: AnyHttpUrl
     frontend_url: AnyHttpUrl
+    static_asset_base_url: AnyHttpUrl
     session_secret: NonEmptySecret
     internal_service_secret: NonEmptySecret
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+
+    @field_validator("static_asset_base_url")
+    @classmethod
+    def validate_asset_base_url(cls, url: AnyHttpUrl) -> AnyHttpUrl:
+        # thumbnailUrl must be https in the HTTP contract.
+        if url.scheme != "https" or url.query or url.fragment:
+            raise ValueError("STATIC_ASSET_BASE_URL must be an https URL")
+        return url
 
     @field_validator("frontend_url")
     @classmethod

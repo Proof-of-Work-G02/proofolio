@@ -189,6 +189,8 @@ New endpoint through the Core Backend, consistent with "frontend talks only to t
 ```
 
 - The Core Backend serves this from `registry.json` bundled at build time (no DB read, no call to the Website Service).
+- `registry.json` is a JSON array of `template.json` manifests (section 4).
+- `thumbnailUrl` is `{STATIC_ASSET_BASE_URL}/templates/{id}/{thumbnail}`; the base URL is Core configuration and must be `https`.
 - Thumbnails are static assets on the platform's own CDN path, not the per-user wildcard domain.
   The URL includes the template version, for example
   `https://static.ourdomain.com/templates/classic/1.0.0/thumbnail.webp`.

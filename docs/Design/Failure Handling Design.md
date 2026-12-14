@@ -239,6 +239,7 @@ Additional columns on `jobs`:
 | `error_code` | Last failure code |
 | `error_message` | User-safe message |
 | `failed_at` | When the job entered `FAILED` |
+| `failed_retryable` | The `retryable` value of the failure |
 | `status_changed_at` | Used by the watchdog (§6.4) |
 
 ### 6.2 Task status (`job_tasks.status`)

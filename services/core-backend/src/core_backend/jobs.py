@@ -1,0 +1,77 @@
+"""Job status for the progress page (HTTP API Contracts §3.2)."""
+
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from proofolio_contracts.models import (
+    JobError,
+    JobStatus,
+    JobStatusResponse,
+    JobTask,
+    JobWarning,
+    SourceType,
+)
+from sqlalchemy import select
+
+from core_backend.auth import db_session, require_user
+from core_backend.db_models import Job, User
+from core_backend.db_models import JobTask as JobTaskRecord
+
+router = APIRouter()
+SOURCE_ORDER = [source.value for source in SourceType]
+
+
+@router.get(
+    "/api/jobs/{job_id}",
+    response_model=JobStatusResponse,
+    response_model_exclude_none=True,
+)
+def get_job(
+    job_id: str,
+    request: Request,
+    user: Annotated[User, Depends(require_user)],
+) -> JobStatusResponse:
+    # Malformed, unknown and foreign ids all look the same, so ids cannot be probed.
+    try:
+        wanted = UUID(job_id)
+    except ValueError:
+        raise HTTPException(404) from None
+    with db_session(request) as db:
+        job = db.scalar(select(Job).where(Job.id == wanted, Job.user_id == user.id))
+        if job is None:
+            raise HTTPException(404)
+        tasks = db.scalars(
+            select(JobTaskRecord).where(JobTaskRecord.job_id == job.id)
+        ).all()
+
+    error = None
+    if job.status == JobStatus.FAILED:
+        error = JobError.model_validate(
+            {
+                "code": job.error_code,
+                "message": job.error_message,
+                "stage": job.failed_stage,
+                "retryable": job.failed_retryable,
+            }
+        )
+    published = job.status == JobStatus.PUBLISHED
+    return JobStatusResponse(
+        jobId=str(job.id),
+        status=JobStatus(job.status),
+        tasks=[
+            JobTask.model_validate(
+                {
+                    "taskId": str(task.id),
+                    "sourceType": task.source_type,
+                    "status": task.status,
+                }
+            )
+            for task in sorted(tasks, key=lambda t: SOURCE_ORDER.index(t.source_type))
+        ],
+        warnings=[JobWarning.model_validate(item) for item in job.warnings],
+        websiteId=str(job.website_id) if job.website_id else None,
+        slug=job.slug if published else None,
+        url=job.published_url if published else None,
+        error=error,
+    )
