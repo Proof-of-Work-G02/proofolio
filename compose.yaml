@@ -1,0 +1,4 @@
+# Use the same stack and volumes as scripts/dev.py from the repository root.
+name: proofolio-dev
+include:
+  - infra/compose/docker-compose.yml

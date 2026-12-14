@@ -39,10 +39,14 @@ describe("TemplatePicker", () => {
     const classic = await screen.findByRole("radio", { name: "Classic" });
     expect(classic).not.toBeChecked();
     expect(classic).toHaveAccessibleDescription(
-      "Single-page layout with a sticky header. Needs: Hero, About",
+      "A confident, deep navy portfolio with crisp sections and a bright accent. Needs: Hero, About",
+    );
+    expect(classic.closest(".template-card")?.querySelector("img")).toHaveAttribute(
+      "src",
+      "/templates/classic/1.0.1/thumbnail.webp",
     );
     expect(screen.getByRole("radio", { name: "Minimal" })).toHaveAccessibleDescription(
-      "A quiet, text-first single page. Needs: Hero",
+      "A warm, editorial portfolio with generous space and quiet typography. Needs: Hero",
     );
     expect(screen.getByRole("group", { name: "Choose a template" })).toBeInTheDocument();
   });

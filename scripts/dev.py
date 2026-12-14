@@ -4,6 +4,7 @@
     python scripts/dev.py up       start Postgres, ElasticMQ, S3 (RustFS); create buckets; run migrations
     python scripts/dev.py up --skip-migrations  start infrastructure only
     python scripts/dev.py smoke    prove every queue, DLQ and bucket works
+    python scripts/dev.py demo-cv  run the containerized CV worker on a sample PDF and print its result
     python scripts/dev.py down     stop the stack (data is kept)
     python scripts/dev.py reset    stop, delete all data, start again
     python scripts/dev.py migrate  run database migrations (Core first, then Website Service)
@@ -18,7 +19,7 @@
     python scripts/dev.py contracts-breaking  breaking-change check against origin/main
 
   CI (KAN-9):
-    python scripts/dev.py test                contracts, backend, worker and AI evaluation checks
+    python scripts/dev.py test                contracts and Core Backend checks
     python scripts/dev.py migration-test      PostgreSQL migration and integrity tests
     python scripts/dev.py backend-test        Backend service lint, type checks and tests
     python scripts/dev.py frontend-test       frontend lint, tests, app and Storybook builds
@@ -137,12 +138,24 @@ def cmd_smoke() -> None:
     sys.exit(compose("run", "--rm", "--build", "smoke", check=False))
 
 
+def cmd_demo_cv() -> None:
+    compose("up", "-d", "--build", "--wait", "cv-extraction")
+    sample = ROOT / "tests" / "fixtures" / "cv" / "cv-01-alex-popescu.pdf"
+    script = ROOT / "scripts" / "demo_cv.py"
+    compose(
+        "run", "--rm", "--no-deps", "-T",
+        "-v", f"{sample}:/demo/cv.pdf:ro",
+        "-v", f"{script}:/demo/demo_cv.py:ro",
+        "cv-extraction", "python", "/demo/demo_cv.py",
+    )
+
+
 def cmd_down() -> None:
-    compose("--profile", "tools", "down", "--remove-orphans")
+    compose("--profile", "*", "down", "--remove-orphans")
 
 
 def cmd_reset() -> None:
-    compose("--profile", "tools", "down", "--volumes", "--remove-orphans")
+    compose("--profile", "*", "down", "--volumes", "--remove-orphans")
     cmd_up()
 
 
@@ -265,6 +278,7 @@ COMMANDS = {
     "up": cmd_up,
     "down": cmd_down,
     "smoke": cmd_smoke,
+    "demo-cv": cmd_demo_cv,
     "reset": cmd_reset,
     "migrate": lambda: migrate("upgrade", "head"),
     "migrate-down": lambda: migrate("downgrade", "base"),
@@ -287,7 +301,7 @@ COMMANDS = {
     "eval": cmd_eval,
     "frontend-test": cmd_frontend_test,
 }
-DOCKER_COMMANDS = {"up", "down", "smoke", "reset", "ps", "logs"}
+DOCKER_COMMANDS = {"up", "down", "smoke", "reset", "ps", "logs", "demo-cv"}
 
 
 def main() -> None:

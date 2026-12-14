@@ -4,17 +4,11 @@ registry.json is a list of template manifests. It is read from disk once and kep
 in memory; templates are never stored in the database.
 """
 
-import json
-import os
-from functools import lru_cache
-from pathlib import Path
-
 from fastapi import APIRouter, Depends, Request
-from proofolio_contracts.models import (
-    TemplateListResponse,
-    TemplateManifest,
-    TemplateSummary,
-)
+from proofolio_contracts.models import TemplateListResponse, TemplateSummary
+from proofolio_templates import latest_templates
+from proofolio_templates import load_registry as load_registry
+from proofolio_templates import registry_path as registry_path
 
 from core_backend.auth import require_user
 from core_backend.config import Settings
@@ -22,38 +16,8 @@ from core_backend.config import Settings
 router = APIRouter()
 
 
-def registry_path() -> Path:
-    """TEMPLATE_REGISTRY_PATH in the image, otherwise the monorepo package."""
-    configured = os.environ.get("TEMPLATE_REGISTRY_PATH")
-    if configured:
-        return Path(configured)
-    for root in (Path.cwd(), *Path.cwd().parents):
-        candidate = root / "packages" / "templates" / "registry.json"
-        if candidate.is_file():
-            return candidate
-    raise FileNotFoundError("Template registry not found; set TEMPLATE_REGISTRY_PATH")
-
-
-@lru_cache(maxsize=4)
-def _load(path: Path) -> dict[str, TemplateManifest]:
-    entries = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(entries, list) or not entries:
-        raise ValueError("Template registry must be a non-empty list of manifests")
-    templates: dict[str, TemplateManifest] = {}
-    for entry in entries:
-        manifest = TemplateManifest.model_validate(entry)
-        if manifest.id in templates:
-            raise ValueError(f"Duplicate template id in registry: {manifest.id}")
-        templates[manifest.id] = manifest
-    return templates
-
-
-def load_registry() -> dict[str, TemplateManifest]:
-    return _load(registry_path())
-
-
 def is_known_template(template_id: str) -> bool:
-    return template_id in load_registry()
+    return any(item.id == template_id for item in load_registry())
 
 
 @router.get(
@@ -72,18 +36,20 @@ def list_templates(request: Request) -> TemplateListResponse:
                     "version": item.version,
                     "name": item.name,
                     "description": item.description,
-                    "thumbnailUrl": f"{base}/templates/{item.id}/{item.thumbnail}",
+                    "thumbnailUrl": (
+                        f"{base}/templates/{item.id}/{item.version}/{item.thumbnail}"
+                    ),
                     "sections": item.sections.model_dump(mode="json"),
                 }
             )
-            for item in load_registry().values()
+            for item in latest_templates().values()
         ]
     )
 
 
 def main() -> None:
     """Validate the registry and print "<id> <version>" lines for the image build."""
-    for item in load_registry().values():
+    for item in load_registry():
         print(item.id, item.version)
 
 

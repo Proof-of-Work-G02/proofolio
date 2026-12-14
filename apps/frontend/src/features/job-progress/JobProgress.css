@@ -1,0 +1,75 @@
+.job-progress {
+  display: grid;
+  gap: var(--space-5);
+  max-width: var(--content-width);
+}
+
+.job-progress__status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-weight: 700;
+}
+
+.job-progress__spinner {
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: job-progress-spin 0.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .job-progress__spinner {
+    animation: none;
+  }
+}
+
+@keyframes job-progress-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.job-progress__warnings {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.job-progress__warning {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid currentColor;
+  border-radius: var(--radius-medium);
+  color: var(--color-info);
+  background: var(--color-info-surface);
+}
+
+.job-progress__failure {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.job-progress__reference {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.job-progress__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.job-progress__actions:empty {
+  display: none;
+}
+
+.job-progress__actions a.button {
+  text-decoration: none;
+}

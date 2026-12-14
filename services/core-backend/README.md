@@ -97,9 +97,91 @@ when it handles `website.published`.
 `GET /api/templates` (signed in) is served from `registry.json`, read once at
 startup and kept in memory. The path is `TEMPLATE_REGISTRY_PATH`, or
 `packages/templates/registry.json` in a checkout. `STATIC_ASSET_BASE_URL` (https,
-required) is the base of `thumbnailUrl`. The image build fails on an invalid
-registry and records the bundled versions in `/app/template-versions.txt`.
-Until FE-29, the committed registry is a hand-made `classic` and `minimal` fixture.
+required) is the base of `thumbnailUrl`, which includes the template version. The
+registry is an array of complete manifests, including every released version; the
+endpoint returns only the latest version per template id. The image build fails on
+an invalid registry and records all bundled versions in `/app/template-versions.txt`.
+
+## Processing results (BE-14)
+
+A daemon thread long-polls `processing-results` and handles `processing.completed`
+and `processing.failed` (`core_backend.results`). Each result locks its job row, so
+results for one job apply one at a time, and every status change is a
+compare-and-set. A duplicate, a stale `attempt`, a task that is no longer `PENDING`
+or any event for a `FAILED` job is acknowledged without changes.
+
+- `processing.completed`: the file at `resultS3Key` in `S3_BUCKET_EXTRACTION_RESULTS`
+  is read and validated against its result schema, and its `jobId` and `taskId` must
+  match the event. A valid file marks the task `COMPLETED` and adds an
+  `extraction_results` row with the key and a JSONB copy. An invalid file marks the
+  task `FAILED` with `AI_OUTPUT_INVALID`.
+- `processing.failed`: the task becomes `FAILED` with the event's `errorCode` and
+  `errorMessage`. The event's `attempts` is logged, because `job_tasks` has no column
+  for it.
+- A failed CV fails the job: `failed_stage`, `error_code`, `error_message`,
+  `failed_retryable`, `failed_at` and `status_changed_at` are set together. A failed
+  GitHub or LinkedIn task appends a `JobWarning` to `jobs.warnings`.
+- Once every task is terminal and the CV is `COMPLETED`, the job moves from `QUEUED`
+  or `PROCESSING` to `AGGREGATING`. Only the caller that made this change runs
+  aggregation (below), after commit. Tests can replace it through
+  `app.state.aggregate`.
+- Unknown job or task ids, a task from another job, a wrong `sourceType`, a
+  `processing.failed` whose `userId` does not own the job, and messages that fail
+  their schema are not deleted, so they reach `processing-results-dlq` after
+  `maxReceiveCount`. Database and S3 errors also leave the message for redelivery.
+
+## Website events (BE-18)
+
+The same consumer handles the Website Service results (SQS Event Contracts §6.2,
+§6.4). Each event locks the job row and changes it only by compare-and-set.
+
+- `website.generated`: `GENERATING → PREVIEW_READY`, setting `website_id`. The
+  `profileId` must be the job's profile.
+- `website.published`: `PUBLISHING → PUBLISHED`, copying `slug` and `url` into
+  `slug` and `published_url` exactly as sent. `GET /api/jobs/{jobId}` returns them
+  once the job is `PUBLISHED`. The `websiteId` must be the job's website.
+- A job in any other status, a duplicate or a late event is acknowledged without
+  change and logged. The one exception (Failure Handling Design §7.4) is
+  `website.published` for a `FAILED` job: the slug and URL are recorded, and the job
+  stays `FAILED`.
+- An unknown job, a job owned by another `userId`, or a profile or website that
+  does not belong to the job is not deleted, so it reaches the DLQ.
+- `website.failed` has no handler yet; it is left for the DLQ.
+
+## Profile aggregation (BE-15)
+
+`core_backend.aggregation.ProfileAggregator` builds the unified profile
+(Shared Data Contracts §8) for a job in `AGGREGATING`.
+
+- It reads the result of every `COMPLETED` task from S3 and validates it again.
+  Failed optional sources have no result; their warnings stay in `jobs.warnings`
+  and are not copied into the profile.
+- `build_unified_profile` merges the results:
+  - Scalar fields come from the CV, then LinkedIn. GitHub has no profile-level
+    fields.
+  - List entries are appended in source order (CV, LinkedIn, GitHub) and never
+    reordered. An entry that matches an existing one is merged into it: missing
+    fields are filled, existing values are never replaced. Work experience
+    matches on normalized company and position with overlapping dates; unknown
+    dates never rule a match out.
+  - Skills and links are de-duplicated ignoring case and punctuation.
+  - Each GitHub repository becomes a project listing all its technologies.
+    Only `OBSERVED` technologies are added to skills; `INFERRED` ones are not.
+  - Every value has a provenance entry: a JSON Pointer into the stored document
+    and a pointer into the source result (for a technology, the source entry
+    that carries its `certainty`).
+- The document is validated against `unified-profile.schema.json` and does not
+  repeat `jobId`, `userId` or `profileId`.
+- One transaction locks the job, inserts the profile with
+  `ON CONFLICT (job_id) DO NOTHING`, writes the `profile.ready` outbox row
+  (queue `website-generation`, with `templateId` from `jobs.template_id`) and
+  moves the job `AGGREGATING → GENERATING`. A repeat run finds the profile, or
+  inserts no row, and publishes nothing.
+- An unreadable or invalid result stops aggregation; the job stays `AGGREGATING`
+  until the watchdog fails it with `TIMEOUT`.
+- Golden outputs live in `tests/golden/aggregation/`. After an intended change to
+  the merge rules, regenerate them with `UPDATE_GOLDEN=1 pytest
+  tests/test_aggregation.py` and review the diff.
 
 ## Run locally
 

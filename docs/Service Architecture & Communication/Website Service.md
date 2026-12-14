@@ -231,7 +231,7 @@ Stores website configuration, generated draft, subdomain information and publish
 | `template_version` | Version used to generate the draft, nullable until set |
 | `slug` | Globally unique subdomain identifier |
 | `status` | `GENERATING`, `GENERATION_FAILED`, `PREVIEW_READY`, `PUBLISHING`, `PUBLISH_FAILED`, `PUBLISHED`, `UNPUBLISHED` |
-| `draft_content` | Generated website `content` (JSONB), the `content` part of the `WebsiteDraft` schema (Shared Data Contracts §9). Nullable until generated. |
+| `draft_content` | The generated draft's `schemaVersion` and `content` (JSONB, Shared Data Contracts §9). Nullable until generated. |
 | `s3_path` | Location of published static files |
 | `published_url` | Public website URL |
 | `created_at` | Creation timestamp |
@@ -240,7 +240,7 @@ Stores website configuration, generated draft, subdomain information and publish
 | `error_code` | Last failure code |
 | `error_message` | User-safe failure message |
 
-The table columns (`id`, `profile_id`, `template_id`, `template_version`, `status`) are the single source of truth. `draft_content` does not repeat them and stores only the draft `content`. The preview API response adds the required metadata and schema version according to the shared contract.
+The table columns (`id`, `profile_id`, `template_id`, `template_version`, `status`) are the single source of truth for metadata. The preview API combines these columns with the stored draft according to the shared contract.
 
 **Slug Constraints:**
 
@@ -542,7 +542,7 @@ The Website Service must enforce slug uniqueness independently of frontend avail
 
 **Statuses and columns.** `websites.status` is `GENERATING`, `GENERATION_FAILED`, `PREVIEW_READY`, `PUBLISHING`, `PUBLISH_FAILED`, `PUBLISHED` or `UNPUBLISHED`. Failure-handling columns: `generation_lease_expires_at`, `error_code`, `error_message`. `UNIQUE(profile_id)` means one website per profile, and one profile per job.
 
-**`website.failed`.** On a failure the service publishes `website.failed` to `processing-results` (SQS Event Contracts §6.4), then deletes the request message.
+**`website.failed`.** Generation failures commit the website state and an outbox event together. The consumer then deletes the request message. The relay publishes `website.failed` to `processing-results` (SQS Event Contracts §6.5).
 
 ```json
 {
@@ -567,14 +567,14 @@ The Website Service must enforce slug uniqueness independently of frontend avail
 **Handling `profile.ready` without duplicates.**
 
 1. Validate the message. A poison message is left unacknowledged and goes to the DLQ.
-2. Verify, read-only, that the profile exists and belongs to `userId` and `jobId`.
+2. Verify, read-only, that the profile exists and belongs to `userId` and `jobId`. Send a mismatch to the generation DLQ before acknowledging the original.
 3. Claim the generation atomically: `INSERT INTO websites (id, user_id, profile_id, template_id, status, generation_lease_expires_at) VALUES (..., 'GENERATING', now() + interval '15 min') ON CONFLICT (profile_id) DO NOTHING RETURNING id`.
-4. If a row came back, this worker owns the generation: generate and validate the draft while extending visibility and renewing the lease, then `UPDATE websites SET draft_content = ..., status = 'PREVIEW_READY' WHERE id = :id AND status = 'GENERATING'`, publish `website.generated`, delete the message.
-5. Otherwise read the existing row:
-   - `PREVIEW_READY`, `PUBLISHING`, `PUBLISH_FAILED` or `PUBLISHED`: the work is done. Re-publish `website.generated` (idempotent in Core) and delete the message.
+4. If a row came back, this worker owns the generation. Generate and validate the draft outside a database transaction while extending visibility and renewing the lease. Verify the lease still matches and has time remaining, then commit the website outcome together with its outbox event. Delete the message after commit.
+5. Otherwise lock the existing row:
+   - `PREVIEW_READY`, `PUBLISHING`, `PUBLISH_FAILED`, `PUBLISHED` or `UNPUBLISHED`: generation is complete. Delete the message. The outbox relay handles result delivery.
    - `GENERATION_FAILED`: the failure was already reported. Delete the message.
    - `GENERATING` with an unexpired lease: another worker is on it. Do **not** delete the message; set its visibility to the lease remainder.
-   - `GENERATING` with an expired lease: the previous worker died. Take over with `UPDATE websites SET generation_lease_expires_at = now() + interval '15 min' WHERE id = :id AND status = 'GENERATING' AND generation_lease_expires_at < now()`. One updated row means this worker owns it; zero rows means re-evaluate.
+   - `GENERATING` with an expired or unset lease: take over by setting a fresh lease while holding the row lock. Continue from step 4.
 
 A duplicate that arrives after completion does not regenerate anything or call the LLM again. The lease is 15 minutes.
 

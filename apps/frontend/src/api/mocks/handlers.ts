@@ -7,7 +7,7 @@
  *
  * Used by tests (msw/node, src/test/mockServer.ts) and by the dev:mock browser worker.
  */
-import type { ErrorCode, ErrorResponse } from "@proofolio/contract-types";
+import type { ErrorCode, ErrorResponse, JobStatusResponse } from "@proofolio/contract-types";
 import { http, HttpResponse, type HttpHandler } from "msw";
 import { config } from "../../config.ts";
 import { fixtures, MOCK_CSRF_TOKEN } from "./fixtures.ts";
@@ -35,6 +35,95 @@ function unauthenticatedAuthMeResponse() {
 
 export function resetMockAuthState(): void {
   mockAuthState = "default";
+}
+
+/** GET /api/jobs/{jobId} calls seen by the job-progress and job-failed scenarios. */
+let jobPolls = 0;
+let jobRetried = false;
+
+export function resetMockJobState(): void {
+  jobPolls = 0;
+  jobRetried = false;
+}
+
+/**
+ * The job a CV + GitHub + LinkedIn submission goes through, one entry per poll; the last entry
+ * repeats. LinkedIn is skipped with a warning (Failure Handling Design §6.5).
+ */
+function jobSequence(jobId: string): JobStatusResponse[] {
+  const task = (
+    sourceType: "CV" | "GITHUB" | "LINKEDIN",
+    status: "PENDING" | "COMPLETED" | "FAILED",
+  ) => ({
+    taskId: `task-${sourceType.toLowerCase()}`,
+    sourceType,
+    status,
+  });
+  const linkedinWarning = {
+    sourceType: "LINKEDIN" as const,
+    errorCode: "SOURCE_UNREADABLE" as const,
+    message: "The LinkedIn PDF could not be read. Your site was built from your CV.",
+  };
+  const base = { jobId, warnings: [] };
+  return [
+    {
+      ...base,
+      status: "QUEUED",
+      tasks: [task("CV", "PENDING"), task("GITHUB", "PENDING"), task("LINKEDIN", "PENDING")],
+    },
+    {
+      ...base,
+      status: "PROCESSING",
+      tasks: [task("CV", "PENDING"), task("GITHUB", "PENDING"), task("LINKEDIN", "PENDING")],
+    },
+    {
+      ...base,
+      status: "PROCESSING",
+      tasks: [task("CV", "COMPLETED"), task("GITHUB", "PENDING"), task("LINKEDIN", "FAILED")],
+      warnings: [linkedinWarning],
+    },
+    {
+      ...base,
+      status: "AGGREGATING",
+      tasks: [task("CV", "COMPLETED"), task("GITHUB", "COMPLETED"), task("LINKEDIN", "FAILED")],
+      warnings: [linkedinWarning],
+    },
+    {
+      ...base,
+      status: "GENERATING",
+      tasks: [task("CV", "COMPLETED"), task("GITHUB", "COMPLETED"), task("LINKEDIN", "FAILED")],
+      warnings: [linkedinWarning],
+    },
+    {
+      ...base,
+      status: "PREVIEW_READY",
+      tasks: [task("CV", "COMPLETED"), task("GITHUB", "COMPLETED"), task("LINKEDIN", "FAILED")],
+      warnings: [linkedinWarning],
+      websiteId: "website-456",
+    },
+  ];
+}
+
+function nextInSequence(jobId: string): JobStatusResponse {
+  const sequence = jobSequence(jobId);
+  const job = sequence[Math.min(jobPolls, sequence.length - 1)] as JobStatusResponse;
+  jobPolls += 1;
+  return job;
+}
+
+function failedJob(jobId: string): JobStatusResponse {
+  return {
+    jobId,
+    status: "FAILED",
+    tasks: [{ taskId: "task-cv", sourceType: "CV", status: "FAILED" }],
+    warnings: [],
+    error: {
+      code: "STORAGE_ERROR",
+      message: "We could not process your CV. Please try again.",
+      stage: "CV_EXTRACTION",
+      retryable: true,
+    },
+  };
 }
 
 function mockTestLoginResponse() {
@@ -151,6 +240,32 @@ export const scenarioHandlers = {
     http.post(`${api}/jobs/:jobId/retry`, notFound),
     http.get(`${api}/websites/:websiteId/preview`, notFound),
     http.post(`${api}/websites/:websiteId/publish`, notFound),
+  ],
+  /**
+   * getJob walks QUEUED → PROCESSING → AGGREGATING → GENERATING → PREVIEW_READY, one status per
+   * poll, with a skipped-LinkedIn warning.
+   */
+  "job-progress": [
+    http.get(`${api}/jobs/:jobId`, ({ params }) =>
+      HttpResponse.json(nextInSequence(String(params.jobId))),
+    ),
+  ],
+  /**
+   * getJob answers a retryable CV failure until retryJob is called; the retry answers 202 and
+   * the job then runs like job-progress.
+   */
+  "job-failed": [
+    http.get(`${api}/jobs/:jobId`, ({ params }) => {
+      const jobId = String(params.jobId);
+      return HttpResponse.json(jobRetried ? nextInSequence(jobId) : failedJob(jobId));
+    }),
+    http.post(`${api}/jobs/:jobId/retry`, ({ request, params }) => {
+      const rejected = csrfRejected(request);
+      if (rejected) return rejected;
+      jobRetried = true;
+      jobPolls = 1;
+      return HttpResponse.json({ ...nextInSequence(String(params.jobId)) }, { status: 202 });
+    }),
   ],
   /** 409 SLUG_TAKEN on publishWebsite. */
   "slug-taken": [

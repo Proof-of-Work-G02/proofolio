@@ -87,7 +87,9 @@ describe("authentication routes", () => {
       expect(router.state.location.search).toBe("?tab=overview");
       expect(router.state.location.hash).toBe("#tasks");
     });
-    expect(await screen.findByRole("heading", { name: "Job status" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Building your website" }),
+    ).toBeInTheDocument();
     expect(sessionStorage.getItem(RETURN_TO_KEY)).toBeNull();
   });
 

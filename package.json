@@ -1,0 +1,8 @@
+{
+  "name": "proofolio",
+  "private": true,
+  "scripts": {
+    "build:templates": "npm --prefix packages/templates run build",
+    "preview:templates": "npm run build:templates && npm --prefix packages/site-renderer run build && npm --prefix packages/templates run preview"
+  }
+}
