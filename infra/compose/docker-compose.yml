@@ -1,7 +1,7 @@
 # Proofolio local development stack (KAN-8).
 #
-# Start it with `python scripts/dev.py up` (or `make up`), never by hand from another
-# folder: the script passes the right env file and waits for the init job.
+# Use `make up` for infrastructure and migrations, or start individual AI workers
+# from the repository root with `docker compose up <service>`.
 #
 # Project name is "proofolio-dev" on purpose, so `down`/`reset` never touch other
 # Compose projects on the same machine.
@@ -12,6 +12,48 @@ x-healthcheck-defaults: &healthcheck-defaults
   timeout: 3s
   retries: 30
   start_period: 5s
+
+x-storage-environment: &storage-environment
+  AWS_REGION: ${AWS_REGION:-eu-central-1}
+  AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-local}
+  AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-local}
+  AWS_ENDPOINT_URL_SQS: http://elasticmq:9324
+  AWS_ENDPOINT_URL_S3: http://s3:9000
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-proofolio}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-proofolio-secret}
+  S3_BUCKET_UPLOADS: ${S3_BUCKET_UPLOADS:-portfolio-uploads}
+  S3_BUCKET_EXTRACTION_RESULTS: ${S3_BUCKET_EXTRACTION_RESULTS:-extraction-results}
+
+x-worker-environment: &worker-environment
+  <<: *storage-environment
+  SQS_QUEUE_URL_PROCESSING_RESULTS: http://elasticmq:9324/000000000000/processing-results
+  LLM_PROVIDER: ${LLM_PROVIDER:-fake}
+  ANTHROPIC_API_KEY:
+  LLM_MODEL_EXTRACTION:
+  LLM_MODEL_GENERATION:
+  LLM_TIMEOUT_SECONDS:
+  LLM_TIMEOUT_GENERATION_SECONDS:
+  LLM_MAX_TOKENS:
+  LLM_MAX_ATTEMPTS:
+  LLM_BACKOFF_BASE_SECONDS:
+  LLM_BACKOFF_FACTOR:
+  LLM_BACKOFF_CAP_SECONDS:
+  LLM_BACKOFF_JITTER:
+  LLM_RETRY_AFTER_MAX_SECONDS:
+  LLM_OUTPUT_RETRIES:
+  LLM_PRICE_EXTRACTION_INPUT_PER_MTOK:
+  LLM_PRICE_EXTRACTION_OUTPUT_PER_MTOK:
+  LLM_PRICE_GENERATION_INPUT_PER_MTOK:
+  LLM_PRICE_GENERATION_OUTPUT_PER_MTOK:
+  LLM_SCHEMA_MAX_OPTIONAL:
+  LLM_SCHEMA_MAX_UNION:
+  LLM_FAKE_FIXTURES_DIR:
+
+x-worker: &worker
+  profiles: ["ai"]
+  depends_on:
+    init:
+      condition: service_completed_successfully
 
 services:
   postgres:
@@ -65,8 +107,8 @@ services:
     env_file:
       - ${PROOFOLIO_ENV_FILE:-../../.env.example}
     environment:
-      AWS_ENDPOINT_URL_SQS: http://elasticmq:9324
-      AWS_ENDPOINT_URL_S3: http://s3:9000
+      <<: *storage-environment
+      S3_BUCKET_PUBLISHED_WEBSITES: ${S3_BUCKET_PUBLISHED_WEBSITES:-published-websites}
     volumes:
       - ./tools:/tools:ro
     depends_on:
@@ -84,8 +126,8 @@ services:
     env_file:
       - ${PROOFOLIO_ENV_FILE:-../../.env.example}
     environment:
-      AWS_ENDPOINT_URL_SQS: http://elasticmq:9324
-      AWS_ENDPOINT_URL_S3: http://s3:9000
+      <<: *storage-environment
+      S3_BUCKET_PUBLISHED_WEBSITES: ${S3_BUCKET_PUBLISHED_WEBSITES:-published-websites}
       DATABASE_URL: postgresql://${POSTGRES_USER:-proofolio}:${POSTGRES_PASSWORD:-proofolio}@postgres:5432/${POSTGRES_DB:-proofolio}
     volumes:
       - ./tools:/tools:ro
@@ -120,15 +162,45 @@ services:
   #   build: ../../services/render-worker
   #   ports: ["8010:8080"]
   #
-  # cv-extraction:
-  #   build: ../../services/cv-extraction
-  #
-  # linkedin-extraction:
-  #   build: ../../services/linkedin-extraction
-  #
-  # github-analysis:
-  #   build: ../../services/github-analysis
-  #
+  cv-extraction:
+    <<: *worker
+    build:
+      context: ../..
+      dockerfile: services/cv-extraction/Dockerfile
+    environment:
+      <<: *worker-environment
+      SQS_QUEUE_URL_CV_EXTRACTION: http://elasticmq:9324/000000000000/cv-extraction
+      CV_MAX_BYTES:
+      CV_MAX_PAGES:
+      CV_MAX_UNPACKED_BYTES:
+      CV_MAX_TEXT_CHARS:
+
+  linkedin-extraction:
+    <<: *worker
+    build:
+      context: ../..
+      dockerfile: services/linkedin-extraction/Dockerfile
+    environment:
+      <<: *worker-environment
+      SQS_QUEUE_URL_LINKEDIN_EXTRACTION: http://elasticmq:9324/000000000000/linkedin-extraction
+
+  github-analysis:
+    <<: *worker
+    build:
+      context: ../..
+      dockerfile: services/github-analysis/Dockerfile
+    environment:
+      <<: *worker-environment
+      SQS_QUEUE_URL_GITHUB_ANALYSIS: http://elasticmq:9324/000000000000/github-analysis
+      GITHUB_TOKEN:
+      GITHUB_API_URL:
+      GITHUB_MAX_REPOS:
+      GITHUB_MAX_FILES_PER_REPO:
+      GITHUB_MAX_FILE_BYTES:
+      GITHUB_MAX_README_CHARS:
+      GITHUB_CACHE_TTL_SECONDS:
+      GITHUB_TIMEOUT_SECONDS:
+
   # frontend:
   #   build: ../../apps/frontend
   #   ports: ["5173:5173"]

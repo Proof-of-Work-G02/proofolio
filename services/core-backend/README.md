@@ -125,11 +125,28 @@ or any event for a `FAILED` job is acknowledged without changes.
   or `PROCESSING` to `AGGREGATING`. Only the caller that made this change runs
   aggregation (below), after commit. Tests can replace it through
   `app.state.aggregate`.
-- Unknown job or task ids, a task from another job, a wrong `sourceType` or
-  `userId`, and messages that fail their schema are not deleted, so they reach
-  `processing-results-dlq` after `maxReceiveCount`. Database and S3 errors also
-  leave the message for redelivery. `website.*` events are left on the queue until
-  BE-18 handles them.
+- Unknown job or task ids, a task from another job, a wrong `sourceType`, a
+  `processing.failed` whose `userId` does not own the job, and messages that fail
+  their schema are not deleted, so they reach `processing-results-dlq` after
+  `maxReceiveCount`. Database and S3 errors also leave the message for redelivery.
+
+## Website events (BE-18)
+
+The same consumer handles the Website Service results (SQS Event Contracts §6.2,
+§6.4). Each event locks the job row and changes it only by compare-and-set.
+
+- `website.generated`: `GENERATING → PREVIEW_READY`, setting `website_id`. The
+  `profileId` must be the job's profile.
+- `website.published`: `PUBLISHING → PUBLISHED`, copying `slug` and `url` into
+  `slug` and `published_url` exactly as sent. `GET /api/jobs/{jobId}` returns them
+  once the job is `PUBLISHED`. The `websiteId` must be the job's website.
+- A job in any other status, a duplicate or a late event is acknowledged without
+  change and logged. The one exception (Failure Handling Design §7.4) is
+  `website.published` for a `FAILED` job: the slug and URL are recorded, and the job
+  stays `FAILED`.
+- An unknown job, a job owned by another `userId`, or a profile or website that
+  does not belong to the job is not deleted, so it reaches the DLQ.
+- `website.failed` has no handler yet; it is left for the DLQ.
 
 ## Profile aggregation (BE-15)
 

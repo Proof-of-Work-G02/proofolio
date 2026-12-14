@@ -7,6 +7,16 @@ bucket, sends the original PDF to the shared LLM client as a native document, va
 The worker acknowledges the request only after the result is stored and completion is published.
 No LinkedIn scraping or HTTP endpoint is involved.
 
+## Run with Docker
+
+From the repository root, start the worker and its ElasticMQ and RustFS dependencies with Docker Compose.
+
+```sh
+docker compose up linkedin-extraction
+```
+
+Compose sets `AWS_ENDPOINT_URL_SQS`, `AWS_ENDPOINT_URL_S3`, `SQS_QUEUE_URL_LINKEDIN_EXTRACTION`, and `SQS_QUEUE_URL_PROCESSING_RESULTS` to the in-network addresses. It reads exported PDFs from `S3_BUCKET_UPLOADS` and writes JSON to `S3_BUCKET_EXTRACTION_RESULTS`. The default `LLM_PROVIDER=fake` uses the bundled example profile. For live extraction, copy the root `.env.example` to `.env` and set `LLM_PROVIDER=anthropic`, `ANTHROPIC_API_KEY`, and the desired `LLM_MODEL_EXTRACTION`. Run `make down` to stop the stack.
+
 ## Setup and checks
 
 From the repository root, in a Python >=3.12 virtual environment:

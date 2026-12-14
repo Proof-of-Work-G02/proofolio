@@ -1,0 +1,42 @@
+.source-form {
+  display: grid;
+  gap: var(--space-6);
+  max-width: 48rem;
+}
+
+.source-form__banner:focus {
+  outline: none;
+}
+
+.source-form__linkedin {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.source-form__consent {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: var(--space-1) var(--space-2);
+}
+
+.source-form__consent input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0.125rem 0 0;
+  accent-color: var(--color-primary);
+}
+
+.source-form__consent input:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.source-form__consent-error {
+  grid-column: 2;
+}
+
+.source-form__actions {
+  display: flex;
+  justify-content: flex-start;
+}
