@@ -17,12 +17,13 @@ from sqlalchemy import (
     event,
     select,
     text,
+    update,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import Session, sessionmaker
 
-from core_backend.db_models import ExtractionResult, Job, JobTask
+from core_backend.db_models import ExtractionResult, Job, JobTask, Profile
 from core_backend.results import (
     LeaveForDlq,
     Outcome,
@@ -52,7 +53,9 @@ def factory() -> Iterator[sessionmaker[Session]]:
             lambda value: "array" if isinstance(json.loads(value), list) else "object",
         )
 
-    tables = [cast(Table, m.__table__) for m in (Job, JobTask, ExtractionResult)]
+    tables = [
+        cast(Table, m.__table__) for m in (Job, JobTask, ExtractionResult, Profile)
+    ]
     warnings = cast(Column[Any], Job.__table__.c.warnings)
     checks = [
         (table, constraint)
@@ -570,3 +573,232 @@ def test_consumer_deletes_only_handled_messages(
     assert consumer.poll_once() == 5
     assert sqs.deleted == ["ok", "dup"]
     assert task_row(factory, tasks["GITHUB"]).status == "PENDING"
+
+
+# -- website.generated / website.published (BE-18) ------------------------------------
+
+
+def make_website_job(
+    factory: sessionmaker[Session], status: str, **values: Any
+) -> tuple[UUID, UUID]:
+    """A job with its profile; returns (job id, profile id)."""
+    job_id, profile_id = uuid4(), uuid4()
+    with factory.begin() as db:
+        db.add(
+            Job(
+                id=job_id,
+                user_id=USER_ID,
+                template_id="classic",
+                status=status,
+                **values,
+            )
+        )
+        db.add(Profile(id=profile_id, user_id=USER_ID, job_id=job_id, profile_data={}))
+    return job_id, profile_id
+
+
+def generated(job_id: UUID, profile_id: UUID, website_id: UUID, **extra: Any) -> str:
+    return json.dumps(
+        {
+            "schemaVersion": 1,
+            "eventId": str(uuid4()),
+            "event": "website.generated",
+            "occurredAt": "2026-12-14T10:00:00Z",
+            "jobId": str(job_id),
+            "userId": str(USER_ID),
+            "profileId": str(profile_id),
+            "websiteId": str(website_id),
+            "status": "PREVIEW_READY",
+            **extra,
+        }
+    )
+
+
+def published(
+    job_id: UUID, website_id: UUID, slug: str = "alex-popescu", **extra: Any
+) -> str:
+    return json.dumps(
+        {
+            "schemaVersion": 1,
+            "eventId": str(uuid4()),
+            "event": "website.published",
+            "occurredAt": "2026-12-14T10:00:00Z",
+            "jobId": str(job_id),
+            "userId": str(USER_ID),
+            "websiteId": str(website_id),
+            "slug": slug,
+            "status": "PUBLISHED",
+            "url": f"https://{slug}.ourdomain.com",
+            **extra,
+        }
+    )
+
+
+def test_website_generated_moves_generating_job_to_preview_ready(
+    factory: sessionmaker[Session], handler: ProcessingResultsHandler
+) -> None:
+    job_id, profile_id = make_website_job(factory, "GENERATING")
+    before = job_row(factory, job_id).status_changed_at
+    website_id = uuid4()
+
+    assert handler.handle(generated(job_id, profile_id, website_id)) is Outcome.APPLIED
+
+    job = job_row(factory, job_id)
+    assert (job.status, job.website_id) == ("PREVIEW_READY", website_id)
+    assert job.status_changed_at.replace(tzinfo=UTC) >= before.replace(tzinfo=UTC)
+    assert job.slug is None and job.published_url is None
+
+
+@pytest.mark.parametrize(
+    "status",
+    [
+        "QUEUED",
+        "PROCESSING",
+        "AGGREGATING",
+        "PREVIEW_READY",
+        "PUBLISHING",
+        "PUBLISHED",
+        "FAILED",
+    ],
+)
+def test_website_generated_transitions_only_from_generating(
+    factory: sessionmaker[Session], handler: ProcessingResultsHandler, status: str
+) -> None:
+    job_id, profile_id = make_website_job(factory, status)
+
+    outcome = handler.handle(generated(job_id, profile_id, uuid4()))
+
+    assert outcome is Outcome.IGNORED
+    job = job_row(factory, job_id)
+    assert (job.status, job.website_id) == (status, None)
+
+
+def test_website_published_moves_publishing_job_to_published(
+    factory: sessionmaker[Session], handler: ProcessingResultsHandler
+) -> None:
+    website_id = uuid4()
+    job_id, _ = make_website_job(factory, "PUBLISHING", website_id=website_id)
+
+    assert handler.handle(published(job_id, website_id)) is Outcome.APPLIED
+
+    job = job_row(factory, job_id)
+    assert (job.status, job.slug, job.published_url) == (
+        "PUBLISHED",
+        "alex-popescu",
+        "https://alex-popescu.ourdomain.com",
+    )
+
+
+@pytest.mark.parametrize(
+    "status",
+    ["QUEUED", "PROCESSING", "AGGREGATING", "GENERATING", "PREVIEW_READY", "PUBLISHED"],
+)
+def test_website_published_transitions_only_from_publishing(
+    factory: sessionmaker[Session], handler: ProcessingResultsHandler, status: str
+) -> None:
+    website_id = uuid4()
+    job_id, _ = make_website_job(factory, status, website_id=website_id)
+
+    assert handler.handle(published(job_id, website_id)) is Outcome.IGNORED
+
+    job = job_row(factory, job_id)
+    assert (job.status, job.slug, job.published_url) == (status, None, None)
+
+
+def test_duplicate_website_events_change_nothing(
+    factory: sessionmaker[Session], handler: ProcessingResultsHandler
+) -> None:
+    job_id, profile_id = make_website_job(factory, "GENERATING")
+    website_id = uuid4()
+    first = generated(job_id, profile_id, website_id)
+    assert handler.handle(first) is Outcome.APPLIED
+    changed_at = job_row(factory, job_id).status_changed_at
+    # Same message again, and a re-emission with a new eventId.
+    assert handler.handle(first) is Outcome.IGNORED
+    assert handler.handle(generated(job_id, profile_id, website_id)) is Outcome.IGNORED
+    assert job_row(factory, job_id).status_changed_at == changed_at
+
+    with factory.begin() as db:  # the publish request (BE-20) moves the job on
+        db.execute(update(Job).where(Job.id == job_id).values(status="PUBLISHING"))
+    done = published(job_id, website_id)
+    assert handler.handle(done) is Outcome.APPLIED
+    changed_at = job_row(factory, job_id).status_changed_at
+    assert handler.handle(done) is Outcome.IGNORED
+    assert handler.handle(published(job_id, website_id)) is Outcome.IGNORED
+
+    job = job_row(factory, job_id)
+    assert (job.status, job.website_id, job.slug) == (
+        "PUBLISHED",
+        website_id,
+        "alex-popescu",
+    )
+    assert job.status_changed_at == changed_at
+
+
+def test_published_website_is_recorded_on_failed_job(
+    factory: sessionmaker[Session], handler: ProcessingResultsHandler
+) -> None:
+    # Failure Handling §7.4: e.g. the watchdog failed the job while publishing ran.
+    website_id = uuid4()
+    job_id, _ = make_website_job(
+        factory, "FAILED", website_id=website_id, error_code="TIMEOUT"
+    )
+
+    assert handler.handle(published(job_id, website_id)) is Outcome.APPLIED
+    assert handler.handle(published(job_id, website_id)) is Outcome.IGNORED
+
+    job = job_row(factory, job_id)
+    assert (job.status, job.error_code) == ("FAILED", "TIMEOUT")
+    assert (job.slug, job.published_url) == (
+        "alex-popescu",
+        "https://alex-popescu.ourdomain.com",
+    )
+
+
+def test_website_events_for_unknown_or_foreign_jobs_go_to_dlq(
+    factory: sessionmaker[Session], handler: ProcessingResultsHandler
+) -> None:
+    website_id = uuid4()
+    job_id, profile_id = make_website_job(factory, "GENERATING")
+    other_job, other_profile = make_website_job(factory, "GENERATING")
+    publishing, _ = make_website_job(factory, "PUBLISHING", website_id=website_id)
+    stranger = str(uuid4())
+    cases = [
+        generated(uuid4(), profile_id, website_id),  # unknown job
+        published(uuid4(), website_id),
+        generated(
+            job_id, profile_id, website_id, userId=stranger
+        ),  # another user's job
+        published(publishing, website_id, userId=stranger),
+        generated(job_id, other_profile, website_id),  # profile of another job
+        published(publishing, uuid4()),  # website of another job
+        generated("job-456", profile_id, website_id),  # type: ignore[arg-type]
+    ]
+    for body in cases:
+        with pytest.raises(LeaveForDlq):
+            handler.handle(body)
+
+    for job in (job_id, other_job):
+        assert job_row(factory, job).status == "GENERATING"
+    assert job_row(factory, publishing).status == "PUBLISHING"
+
+
+def test_website_failed_is_left_for_the_dlq(handler: ProcessingResultsHandler) -> None:
+    body = json.dumps(
+        {
+            "schemaVersion": 1,
+            "eventId": str(uuid4()),
+            "event": "website.failed",
+            "occurredAt": "2026-12-14T10:00:00Z",
+            "jobId": str(uuid4()),
+            "userId": str(USER_ID),
+            "profileId": str(uuid4()),
+            "stage": "WEBSITE_GENERATION",
+            "errorCode": "AI_OUTPUT_INVALID",
+            "errorMessage": "We could not generate a valid website draft.",
+            "retryable": True,
+            "attempts": 3,
+        }
+    )
+    with pytest.raises(LeaveForDlq, match="no handler"):
+        handler.handle(body)

@@ -18,7 +18,8 @@ from sqlalchemy.ext.compiler import compiles
 from test_auth import auth_app as auth_app
 
 from core_backend.auth import session_hash
-from core_backend.db_models import Job, JobTask, SessionRecord, User
+from core_backend.db_models import Job, JobTask, Profile, SessionRecord, User
+from core_backend.results import ProcessingResultsHandler
 
 SCHEMAS = Path(__file__).resolve().parents[3] / "contracts" / "schemas"
 
@@ -96,9 +97,7 @@ def add_job(app: FastAPI, user_id: UUID, **values: Any) -> str:
         db.flush()
         for source in ("GITHUB", "CV"):
             db.add(
-                JobTask(
-                    id=uuid4(), job_id=job.id, source_type=source, status="PENDING"
-                )
+                JobTask(id=uuid4(), job_id=job.id, source_type=source, status="PENDING")
             )
     return str(job.id)
 
@@ -129,8 +128,7 @@ def test_other_users_job_returns_404(
     stranger, _ = sign_in(auth_app, "stranger")
 
     foreign, unknown, malformed = (
-        stranger.get(f"/api/jobs/{value}")
-        for value in (job_id, uuid4(), "not-a-uuid")
+        stranger.get(f"/api/jobs/{value}") for value in (job_id, uuid4(), "not-a-uuid")
     )
 
     for response in (foreign, unknown, malformed):
@@ -215,3 +213,69 @@ def test_published_job_has_slug_and_url(
     assert body["slug"] == "alex-popescu"
     assert body["url"] == "https://alex-popescu.ourdomain.com/"  # normalised
     assert "error" not in body
+
+
+def test_website_events_fill_job_status_response(
+    auth_app: FastAPI, owner: tuple[TestClient, UUID]
+) -> None:
+    """BE-18: website.generated and website.published as seen by GET /api/jobs."""
+    client, user_id = owner
+    factory = auth_app.state.session_factory
+    engine = factory.kw["bind"]
+    cast(Table, Profile.__table__).create(engine)
+    job_id = add_job(auth_app, user_id, status="GENERATING")
+    profile_id, website_id = uuid4(), uuid4()
+    with factory.begin() as db:
+        db.add(
+            Profile(
+                id=profile_id, user_id=user_id, job_id=UUID(job_id), profile_data={}
+            )
+        )
+    handler = ProcessingResultsHandler(factory, store=None)  # type: ignore[arg-type]
+    common = {
+        "schemaVersion": 1,
+        "occurredAt": "2026-12-14T10:00:00Z",
+        "jobId": job_id,
+        "userId": str(user_id),
+        "websiteId": str(website_id),
+    }
+
+    handler.handle(
+        json.dumps(
+            {
+                **common,
+                "eventId": str(uuid4()),
+                "event": "website.generated",
+                "profileId": str(profile_id),
+                "status": "PREVIEW_READY",
+            }
+        )
+    )
+    body = client.get(f"/api/jobs/{job_id}").json()
+    assert_contract(body)
+    assert (body["status"], body["websiteId"]) == ("PREVIEW_READY", str(website_id))
+    assert "slug" not in body and "url" not in body
+
+    with factory.begin() as db:  # the publish request (BE-20) moves the job on
+        job = db.get(Job, UUID(job_id))
+        job.status = "PUBLISHING"
+    handler.handle(
+        json.dumps(
+            {
+                **common,
+                "eventId": str(uuid4()),
+                "event": "website.published",
+                "slug": "alex-popescu",
+                "status": "PUBLISHED",
+                "url": "https://alex-popescu.ourdomain.com",
+            }
+        )
+    )
+    body = client.get(f"/api/jobs/{job_id}").json()
+    assert_contract(body)
+    assert body["status"] == "PUBLISHED"
+    assert body["websiteId"] == str(website_id)
+    assert (body["slug"], body["url"]) == (
+        "alex-popescu",
+        "https://alex-popescu.ourdomain.com/",  # normalised by the response model
+    )
