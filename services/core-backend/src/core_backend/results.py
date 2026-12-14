@@ -125,7 +125,7 @@ def s3_result_store(settings: Settings) -> S3ResultStore:
 
 
 def aggregation_not_available(job_id: UUID) -> None:
-    """Placeholder until Profile Aggregation (BE-15) is wired in."""
+    """Default when no aggregator is given; the app wires ProfileAggregator (BE-15)."""
     logger.warning(
         "Profile aggregation is not implemented yet (BE-15)",
         extra={"event": "aggregation.pending", "jobId": str(job_id)},
