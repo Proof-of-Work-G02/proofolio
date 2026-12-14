@@ -280,7 +280,9 @@ It is responsible for:
 
 The Website Service reads unified profile data produced by the Core Backend Service.
 
-It must not modify profiles or other data owned by Core Backend.
+It must not write directly to profiles or other data owned by Core Backend.
+For publishing, the Core-owned routine described in [§11.1](#111-database-access)
+applies the Core job transition inside the Website Service's transaction.
 
 ### 4.3 AI Processing Services
 
@@ -735,7 +737,12 @@ The Website Service publishes `website.generated` after successful persistence.
 
 After user approval, the Website Service receives an authorized HTTP publishing request.
 
-In one transaction it sets the website to `PUBLISHING`, reserves the requested slug and writes a `website.publish.requested` outbox row. It returns `202 Accepted`.
+In one PostgreSQL transaction, the Website Service reserves the slug, sets the
+website to `PUBLISHING`, and writes a `website.publish.requested` outbox row.
+The Core-owned `core.begin_website_publish` routine compares the job, owner,
+website reference, and current status before moving the job from
+`PREVIEW_READY` to `PUBLISHING` in the same transaction. The API returns
+`202 Accepted` after that transaction commits.
 
 The Website Publisher then renders the static files, uploads them to S3 and updates the website metadata in PostgreSQL.
 
@@ -805,6 +812,15 @@ Database access is restricted to authorized application components.
 Services receive only the permissions necessary for their responsibilities.
 
 The Website Service has read-only access to Core-owned profile data and write access to its own website records.
+
+Core migration `core_0003` creates the `SECURITY DEFINER` function
+`core.begin_website_publish(uuid, uuid, uuid)` and revokes execution from
+`PUBLIC`. In environments with separate database roles, grant `EXECUTE` on
+this function only to the Website Service role, using its existing `USAGE`
+access to the `core` schema. The role requires no write privilege on
+`core.jobs`. The function runs with its Core owner's permissions, uses a fixed
+search path, and updates only the publication status and timestamps of the
+matching job.
 
 AI Processing Services do not need direct PostgreSQL access.
 

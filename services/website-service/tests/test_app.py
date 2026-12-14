@@ -16,6 +16,7 @@ def test_health_returns_request_ids_and_logs_the_response() -> None:
         internal_service_secret=SecretStr("local-test-secret"),
         sqs_queue_url_website_generation=AnyHttpUrl("http://localhost/website-generation"),
         sqs_dlq_url_website_generation=AnyHttpUrl("http://localhost/website-generation-dlq"),
+        sqs_queue_url_website_publishing=AnyHttpUrl("http://localhost/website-publishing"),
         sqs_queue_url_processing_results=AnyHttpUrl("http://localhost/processing-results"),
     )
     records: list[dict[str, object]] = []

@@ -23,6 +23,8 @@ from website_service.consumer import Generator, ProfileReadyConsumer
 from website_service.db_models import WebsiteOutbox
 from website_service.generation import RESULTS_QUEUE, GenerationStore
 from website_service.preview import router as preview_router
+from website_service.publish import PUBLISH_EVENT, PUBLISH_QUEUE
+from website_service.publish import router as publish_router
 from website_service.validation import validator
 
 logger = logging.getLogger(__name__)
@@ -77,6 +79,8 @@ def create_app(settings: Settings, generator: Generator = generate_draft) -> Fas
             "events/profile.ready",
             "events/website.generated",
             "events/website.failed",
+            f"events/{PUBLISH_EVENT}",
+            "http/publish-response",
             "http/website-preview",
             "profile/unified-profile",
             "website/website-draft",
@@ -109,7 +113,10 @@ def create_app(settings: Settings, generator: Generator = generate_draft) -> Fas
             relay = OutboxRelay(
                 factory,
                 WebsiteOutbox,
-                {RESULTS_QUEUE: str(settings.sqs_queue_url_processing_results)},
+                {
+                    RESULTS_QUEUE: str(settings.sqs_queue_url_processing_results),
+                    PUBLISH_QUEUE: str(settings.sqs_queue_url_website_publishing),
+                },
                 sqs,
             )
             stop = asyncio.Event()
@@ -130,6 +137,7 @@ def create_app(settings: Settings, generator: Generator = generate_draft) -> Fas
     app.state.settings = settings
     app.add_middleware(RequestContextMiddleware)
     app.include_router(preview_router)
+    app.include_router(publish_router)
 
     @app.get("/health")
     async def health() -> dict[str, Literal["ok"]]:

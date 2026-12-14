@@ -38,29 +38,38 @@ def _website_client() -> httpx.Client:
     )
 
 
-def _fetch_preview(
-    settings: Settings, website_id: UUID, actor: UUID
-) -> dict[str, object]:
-    path = f"/internal/websites/{website_id}/preview"
+def website_request(
+    settings: Settings, actor: UUID, method: str, path: str, body: bytes = b""
+) -> httpx.Response:
+    """Sign the exact request target and body sent to the private Website API."""
     timestamp = str(int(time.time()))
     headers = {
         "X-Service-Timestamp": timestamp,
         "X-Actor-User-Id": str(actor),
         "X-Service-Signature": sign_request(
             settings.internal_service_secret.get_secret_value(),
-            "GET",
+            method,
             path,
             timestamp,
-            b"",
+            body,
             str(actor),
         ),
     }
     if current_id := request_id.get():
         headers[REQUEST_ID_HEADER] = current_id
+    if body:
+        headers["Content-Type"] = "application/json"
     url = str(settings.website_service_url).removesuffix("/") + path
+    with _website_client() as client:
+        return client.request(method, url, headers=headers, content=body)
+
+
+def _fetch_preview(
+    settings: Settings, website_id: UUID, actor: UUID
+) -> dict[str, object]:
+    path = f"/internal/websites/{website_id}/preview"
     try:
-        with _website_client() as client:
-            response = client.get(url, headers=headers)
+        response = website_request(settings, actor, "GET", path)
         if response.status_code in {404, 409}:
             raise HTTPException(response.status_code, headers=NO_STORE)
         response.raise_for_status()
@@ -81,15 +90,12 @@ def _fetch_preview(
     raise HTTPException(503, headers=NO_STORE)
 
 
-@router.get("/api/websites/{websiteId}/preview")
-def website_preview(
-    websiteId: str,
-    request: Request,
-    response: Response,
-    user: Annotated[User, Depends(require_user)],
-) -> dict[str, object]:
+def require_owned_website(
+    request: Request, raw_website_id: str, user_id: UUID
+) -> UUID:
+    """Resolve the website and its job before forwarding a user operation."""
     try:
-        website_id = UUID(websiteId)
+        website_id = UUID(raw_website_id)
     except ValueError:
         raise HTTPException(404, headers=NO_STORE) from None
     with db_session(request) as db:
@@ -99,13 +105,23 @@ def website_preview(
             .join(website_reference, website_reference.c.profile_id == Profile.id)
             .where(
                 website_reference.c.id == website_id,
-                website_reference.c.user_id == user.id,
-                Job.user_id == user.id,
-                Profile.user_id == user.id,
+                website_reference.c.user_id == user_id,
+                Job.user_id == user_id,
+                Profile.user_id == user_id,
             )
         )
     if job_id is None:
         raise HTTPException(404, headers=NO_STORE)
+    return website_id
 
+
+@router.get("/api/websites/{websiteId}/preview")
+def website_preview(
+    websiteId: str,
+    request: Request,
+    response: Response,
+    user: Annotated[User, Depends(require_user)],
+) -> dict[str, object]:
+    website_id = require_owned_website(request, websiteId, user.id)
     response.headers.update(NO_STORE)
     return _fetch_preview(request.app.state.settings, website_id, user.id)
