@@ -1,0 +1,111 @@
+.website-preview {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.website-preview__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.website-preview__banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid currentColor;
+  border-radius: var(--radius-medium);
+  color: var(--color-info);
+  background: var(--color-info-surface);
+}
+
+.website-preview__banner strong {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.website-preview__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.website-preview__viewports {
+  display: inline-flex;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  overflow: hidden;
+}
+
+.website-preview__viewport {
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  color: var(--color-text);
+  background: var(--color-surface);
+  font: inherit;
+  cursor: pointer;
+}
+
+.website-preview__viewport + .website-preview__viewport {
+  border-left: 1px solid var(--color-border);
+}
+
+.website-preview__viewport[aria-pressed="true"] {
+  color: var(--color-primary-contrast);
+  background: var(--color-primary);
+}
+
+.website-preview__stage:focus-visible,
+.website-preview__viewport:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* The stage scrolls sideways when the desktop width is wider than the window. */
+.website-preview__stage {
+  overflow-x: auto;
+  padding: var(--space-4);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface-subtle);
+}
+
+.website-preview__frame {
+  display: block;
+  max-width: none;
+  height: 75vh;
+  min-height: 32rem;
+  margin: 0 auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  background: #fff;
+}
+
+.website-preview__warnings {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface);
+}
+
+.website-preview__warnings-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-body);
+}
+
+.website-preview__warnings ul {
+  margin: 0;
+  padding-left: var(--space-5);
+  color: var(--color-text-muted);
+}
+
+.website-preview__actions {
+  display: flex;
+  gap: var(--space-3);
+}

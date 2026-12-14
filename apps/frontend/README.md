@@ -8,6 +8,12 @@ It talks to one server only, the Core Backend. Application operations use `/api`
 
 You need Node.js 22.22 or newer (`node --version`). If you use nvm, run `nvm use` here; it reads `.nvmrc`.
 
+The preview page imports the shared renderer from `packages/site-renderer`, so build it once first (and again after it changes):
+
+```sh
+(cd packages/site-renderer && npm ci && npm run build)
+```
+
 ```sh
 cd apps/frontend
 npm install        # first time, and whenever package.json changes
