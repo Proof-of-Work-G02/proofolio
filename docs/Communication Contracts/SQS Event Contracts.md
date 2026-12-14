@@ -590,7 +590,11 @@ Requests that an approved website draft be rendered and published to its public 
 
 **Trigger**
 
-The user approves the website and calls `POST /api/websites/{websiteId}/publish`. The Website Service validates the slug and, in one transaction, moves the website to `PUBLISHING` with a compare-and-set, reserves the slug, and writes an outbox row. A relay publishes the row to the `website-publishing` queue. The HTTP call returns `202 Accepted` with status `PUBLISHING`; the frontend then polls the job status.
+The user approves the website and calls `POST /api/websites/{websiteId}/publish`. Core checks the session, CSRF token, and ownership and forwards a signed request. The Website Service independently verifies the signature, actor, ownership, and slug.
+
+Under the [BE-20 proposal](../Database%20Architecture/Database%20Architecture.md#42-website-service-ownership), the Website Service invokes the Core-owned `core.begin_website_publish` routine for a new attempt to compare-and-set the job from `PREVIEW_READY` to `PUBLISHING`. The job transition, slug reservation, website transition to `PUBLISHING`, and outbox insert commit in the same PostgreSQL transaction. If any step fails, the transaction rolls back and the relay has no new row to publish.
+
+The HTTP handler returns `202 Accepted` after commit, and the frontend polls the job status. The Website Service outbox relay publishes the committed row to `website-publishing`. An idempotent repeat returns the existing result without another outbox insert.
 
 **Payload**
 
@@ -788,7 +792,7 @@ The Core Backend updates the job status and enables website preview.
 
 **Step 8 — Website Publishing**
 
-The user explicitly approves the website and calls the publish endpoint, which returns `202 Accepted`.
+The user explicitly approves the website and calls the publish endpoint. For a new attempt, the endpoint returns `202 Accepted` after the acceptance transaction in §6.3 commits.
 
 The Website Service emits `website.publish.requested` through its outbox. The Website Publisher consumes it, renders and uploads the site, and emits `website.published` (or `website.failed` with `stage = WEBSITE_PUBLISHING`).
 

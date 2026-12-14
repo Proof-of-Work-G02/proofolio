@@ -41,6 +41,7 @@ from the container.
 | `INTERNAL_SERVICE_SECRET` | HMAC secret shared with Core Backend |
 | `SQS_QUEUE_URL_WEBSITE_GENERATION` | Source queue for `profile.ready` |
 | `SQS_DLQ_URL_WEBSITE_GENERATION` | Direct destination for profile, owner, or job mismatches |
+| `SQS_QUEUE_URL_WEBSITE_PUBLISHING` | Destination for `website.publish.requested` outbox events |
 | `SQS_QUEUE_URL_PROCESSING_RESULTS` | Destination for Website outbox events |
 | `AWS_REGION`, `AWS_ENDPOINT_URL_SQS` | AWS region and optional local ElasticMQ endpoint |
 | `CONTRACTS_DIR`, `TEMPLATE_REGISTRY_PATH` | Overrides for the bundled schemas and versioned manifest registry |
@@ -77,6 +78,36 @@ signature should return `401 UNAUTHENTICATED`.
 ```powershell
 curl.exe -i 'http://localhost:8001/internal/websites/<websiteId>/preview'
 ```
+
+## Publication requests (BE-20)
+
+`POST /internal/websites/{websiteId}/publish` verifies the signed request body,
+timestamp, and actor before reserving a slug for an owned website. Slugs must
+be 1–63 ASCII lowercase letters, digits, or hyphens and must start and end
+with a letter or digit. The service validates reserved names and returns
+`422 VALIDATION_ERROR` with a `slug` detail.
+
+An accepted request reserves the slug using `UNIQUE(slug)`, sets the website
+and job to `PUBLISHING`, and writes `website.publish.requested` to the Website
+outbox in one transaction. Core migration `core_0003` supplies the
+compare-and-set routine for the [proposed BE-20 design](../../docs/Database%20Architecture/Database%20Architecture.md#42-website-service-ownership),
+pending explicit approval from the Backend, Frontend, and AI teams. The
+migration revokes `PUBLIC` execution. When the services use separate
+PostgreSQL roles, the Website Service role needs an explicit `EXECUTE` grant
+on `core.begin_website_publish(uuid, uuid, uuid)`. Its direct access to Core
+tables is read-only.
+
+For takeover, the slug holder must be an older website owned by the same
+user. An active `PUBLISHING` reservation remains in place. A successful
+transfer clears the old slug, sets the older website to `UNPUBLISHED`, and
+reserves the slug for the newer website. Concurrent or foreign reservations
+return `409 SLUG_TAKEN`. Idempotent repeats reuse the current publishing or
+published result.
+
+The outbox relay sends the event to `SQS_QUEUE_URL_WEBSITE_PUBLISHING`. A
+failed publication can be retried after BE-21 records `PUBLISH_FAILED` and
+BE-19 returns the job to `PREVIEW_READY`. The retry uses the stored draft and
+reserved slug.
 
 ## Generation and delivery
 

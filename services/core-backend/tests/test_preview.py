@@ -92,6 +92,40 @@ def test_owner_gets_a_flat_preview_and_core_signs_the_session_actor(
     _schema_validator("http", "website-preview").validate(response.json())
 
 
+def test_website_request_signs_the_exact_publish_body(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    actor = uuid4()
+    path = f"/internal/websites/{uuid4()}/publish"
+    body = b'{ "slug": "example" }'
+    secret = settings.internal_service_secret.get_secret_value()
+
+    def upstream(request: httpx.Request) -> httpx.Response:
+        assert request.method == "POST"
+        assert request.url.raw_path == path.encode()
+        assert request.content == body
+        assert request.headers["Content-Type"] == "application/json"
+        assert request.headers["X-Actor-User-Id"] == str(actor)
+        assert verify_request(
+            secret,
+            request.method,
+            path,
+            request.headers["X-Service-Timestamp"],
+            request.content,
+            request.headers["X-Service-Signature"],
+            str(actor),
+        )
+        return httpx.Response(202)
+
+    monkeypatch.setattr(
+        preview,
+        "_website_client",
+        lambda: httpx.Client(transport=httpx.MockTransport(upstream)),
+    )
+    response = preview.website_request(settings, actor, "POST", path, body)
+    assert response.status_code == 202
+
+
 @pytest.mark.parametrize(
     ("scenario", "status", "code"),
     [

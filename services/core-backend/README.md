@@ -157,6 +157,50 @@ internal path on Core returns `404`. The PostgreSQL migration suite includes a
 preview integration test that creates its own session and draft in a disposable
 database.
 
+## Website publishing (BE-20)
+
+`POST /api/websites/{websiteId}/publish` accepts `{"slug":"example"}` and
+requires a session cookie and `X-CSRF-Token` from `GET /auth/me`. Core verifies
+website ownership with the same lookup as preview and signs the POST body
+with the Website Service secret. A successful response is `202 PUBLISHING`.
+A repeat for the same website and slug returns `202` while publishing or
+`200 PUBLISHED` with the URL after publishing. Poll `GET /api/jobs/{jobId}`
+for the result.
+
+Missing or foreign websites return `404 NOT_FOUND`. Invalid or reserved slugs
+return `422 VALIDATION_ERROR` with a `slug` detail. A held slug returns
+`409 SLUG_TAKEN`, and a published website rename returns `409 SLUG_CONFLICT`.
+If the website or job cannot start publishing yet, the response is
+`409 NOT_READY`.
+
+### Verify publishing on Windows
+
+Apply the migrations, start both services, and choose a website in
+`PREVIEW_READY` owned by the local test user. Use a disposable local stack
+and an available slug. [Website Service startup](../website-service/README.md#local-startup)
+
+```powershell
+$core = 'http://localhost:8000'
+$websiteId = '<ready website UUID>'
+$jobId = '<associated job UUID>'
+$jar = [IO.Path]::GetTempFileName()
+$body = '{"slug":"be20-example"}'
+try {
+    curl.exe -fsS -c $jar -X POST "$core/auth/test-login"
+    if ($LASTEXITCODE -ne 0) { throw 'Local test login failed' }
+    $me = curl.exe -fsS -b $jar "$core/auth/me" | ConvertFrom-Json
+    if ($LASTEXITCODE -ne 0 -or -not $me.csrfToken) { throw 'Could not load the session' }
+    $body | curl.exe -i -b $jar -H "X-CSRF-Token: $($me.csrfToken)" --json '@-' "$core/api/websites/$websiteId/publish"
+    curl.exe -fsS -b $jar "$core/api/jobs/$jobId"
+} finally {
+    Remove-Item -LiteralPath $jar
+}
+```
+
+The PostgreSQL integration suite uses a fake publisher to verify asynchronous
+job status, failure recovery, and retry. The Website Publisher (BE-21) produces
+publication results in deployment, and BE-19 handles `website.failed` in Core.
+
 ## Processing results (BE-14)
 
 A daemon thread long-polls `processing-results` and handles `processing.completed`

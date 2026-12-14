@@ -37,6 +37,7 @@ def test_invalid_internal_credentials_are_rejected_before_accessing_the_db(scena
             internal_service_secret=SecretStr(SECRET),
             sqs_queue_url_website_generation=AnyHttpUrl("http://localhost/website-generation"),
             sqs_dlq_url_website_generation=AnyHttpUrl("http://localhost/website-generation-dlq"),
+            sqs_queue_url_website_publishing=AnyHttpUrl("http://localhost/website-publishing"),
             sqs_queue_url_processing_results=AnyHttpUrl("http://localhost/processing-results"),
         )
     )

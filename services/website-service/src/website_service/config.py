@@ -10,4 +10,5 @@ class Settings(DatabaseSettings):
     aws_endpoint_url_sqs: AnyHttpUrl | None = None
     sqs_queue_url_website_generation: AnyHttpUrl
     sqs_dlq_url_website_generation: AnyHttpUrl
+    sqs_queue_url_website_publishing: AnyHttpUrl
     sqs_queue_url_processing_results: AnyHttpUrl

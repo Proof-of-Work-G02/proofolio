@@ -4,7 +4,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
-from proofolio_contracts.models import Error, ErrorCode, ErrorResponse
+from proofolio_contracts.models import Detail, Error, ErrorCode, ErrorResponse
 from proofolio_http_auth import verify_request
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
@@ -54,9 +54,15 @@ async def _signed_actor(request: Request) -> UUID | None:
     return None
 
 
-def _error(request: Request, status: int, code: ErrorCode, message: str) -> JSONResponse:
+def _error(
+    request: Request,
+    status: int,
+    code: ErrorCode,
+    message: str,
+    details: list[Detail] | None = None,
+) -> JSONResponse:
     body = ErrorResponse(
-        error=Error(code=code, message=message, requestId=request.state.request_id)
+        error=Error(code=code, message=message, requestId=request.state.request_id, details=details)
     )
     return JSONResponse(
         body.model_dump(mode="json", exclude_none=True), status_code=status, headers=NO_STORE

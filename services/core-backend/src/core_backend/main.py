@@ -33,6 +33,7 @@ from core_backend.middleware import (
 )
 from core_backend.orchestration import create_job
 from core_backend.preview import router as preview_router
+from core_backend.publish import router as publish_router
 from core_backend.results import (
     ProcessingResultsHandler,
     ResultsConsumer,
@@ -180,6 +181,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(ingestion_router)
     app.include_router(jobs_router)
     app.include_router(preview_router)
+    app.include_router(publish_router)
     app.include_router(templates_router)
 
     @app.get("/health")

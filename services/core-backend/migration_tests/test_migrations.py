@@ -127,7 +127,7 @@ def assert_at_head(engine: Engine) -> None:
     database = inspect(engine)
     assert set(database.get_table_names(schema="core")) == CORE_TABLE_NAMES
     assert set(database.get_table_names(schema="website")) == WEBSITE_TABLE_NAMES
-    assert revision(engine, "core") == "core_0002"
+    assert revision(engine, "core") == "core_0003"
     assert revision(engine, "website") == "website_0001"
 
 
@@ -142,7 +142,7 @@ def test_ordered_upgrade_downgrade_and_upgrade_again() -> None:
         run_migration(url, WEBSITE, "-m", "alembic", "downgrade", "base")
         assert "website" not in inspect(engine).get_schema_names()
         assert set(inspect(engine).get_table_names(schema="core")) == CORE_TABLE_NAMES
-        assert revision(engine, "core") == "core_0002"
+        assert revision(engine, "core") == "core_0003"
         assert revision(engine, "website") is None
         run_migration(url, WEBSITE, "-m", "alembic", "upgrade", "head")
         assert_at_head(engine)
@@ -199,6 +199,7 @@ def test_preview_retrieves_a_persisted_draft_through_both_services(
             internal_service_secret=settings.internal_service_secret,
             sqs_queue_url_website_generation=settings.sqs_queue_url_website_generation,
             sqs_dlq_url_website_generation=settings.sqs_dlq_url_website_generation,
+            sqs_queue_url_website_publishing=settings.sqs_queue_url_website_publishing,
             sqs_queue_url_processing_results=settings.sqs_queue_url_processing_results,
         )
     )
