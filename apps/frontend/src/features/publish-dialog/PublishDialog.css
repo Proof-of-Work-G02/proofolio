@@ -20,6 +20,15 @@
   box-shadow: 0 20px 48px rgb(23 33 43 / 24%);
 }
 
+.publish-dialog:focus {
+  outline: none;
+}
+
+.publish-dialog:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 .publish-dialog__title {
   margin: 0;
   font-size: var(--font-size-heading);

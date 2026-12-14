@@ -187,6 +187,15 @@ describe("mapPublishError", () => {
 
     expect(mapPublishError(apiError(503, "SERVICE_UNAVAILABLE")).bannerError?.canRetry).toBe(true);
 
+    expect(mapPublishError(apiError(409, "NOT_READY"))).toEqual({
+      fieldError: null,
+      bannerError: {
+        message: "This website isn't ready to publish right now. Wait a moment and try again.",
+        requestId: "req-1",
+        canRetry: true,
+      },
+    });
+
     expect(
       mapPublishError(apiError(400, "BAD_REQUEST", { message: "Malformed request." })),
     ).toEqual({

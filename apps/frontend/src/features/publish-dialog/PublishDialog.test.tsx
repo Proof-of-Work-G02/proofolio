@@ -347,6 +347,30 @@ describe("PublishDialog validation and request errors", () => {
     expect(onClose).toHaveBeenCalledOnce();
     unmount();
   });
+
+  it("traps Tab and Shift+Tab focus inside the dialog", async () => {
+    const user = userEvent.setup();
+    const { client } = makeClient();
+    renderDialog(client);
+
+    const input = slugInput();
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    const publish = publishButton();
+
+    expect(input).toHaveFocus();
+
+    await user.tab();
+    expect(cancel).toHaveFocus();
+
+    await user.tab();
+    expect(publish).toHaveFocus();
+
+    await user.tab();
+    expect(input).toHaveFocus();
+
+    await user.tab({ shift: true });
+    expect(publish).toHaveFocus();
+  });
 });
 
 describe("PublishDialog async polling (fake timers)", () => {
@@ -559,5 +583,61 @@ describe("PublishDialog async polling (fake timers)", () => {
     second.unmount();
     await advance(60_000);
     expect(getJobScheduled).not.toHaveBeenCalled();
+  });
+
+  it("keeps the dialog locked and retains focus while Publishing... is running", async () => {
+    const { client } = makeClient({
+      getJob: () => new Promise(() => undefined),
+    });
+
+    const { onClose, unmount } = renderDialog(client, { initialJobId: "job-456" });
+    fireEvent.change(slugInput(), { target: { value: "locked-publish" } });
+    fireEvent.click(publishButton());
+    await advance();
+
+    const dialog = screen.getByRole("dialog");
+    expect(screen.getByRole("status")).toHaveTextContent("Publishing...");
+    expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
+    expect(dialog).toHaveFocus();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(dialog).toHaveFocus();
+    unmount();
+  });
+
+  it("stops polling and reports job failure separately when getJob returns FAILED", async () => {
+    const onPublishFailed = vi.fn();
+    const { client, getJob } = makeClient();
+    getJob.mockResolvedValueOnce(
+      jobResponse("FAILED", {
+        error: {
+          code: "TIMEOUT",
+          message: "Publishing timed out.",
+          stage: "WEBSITE_PUBLISHING",
+          retryable: true,
+        },
+      }),
+    );
+
+    renderDialog(client, { initialJobId: "job-456", onPublishFailed });
+    fireEvent.change(slugInput(), { target: { value: "timed-out-site" } });
+    fireEvent.click(publishButton());
+    await advance();
+    await advance(3_000);
+
+    expect(onPublishFailed).not.toHaveBeenCalled();
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(
+      "Publishing stopped because the job failed. Publishing timed out.",
+    );
+    expect(alert).not.toHaveTextContent("your draft is safe");
+    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
+
+    await advance(5 * 60_000);
+    expect(getJob).toHaveBeenCalledTimes(1);
   });
 });

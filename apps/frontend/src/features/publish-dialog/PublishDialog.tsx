@@ -68,6 +68,23 @@ type Phase =
 
 const POLL_ERROR_MESSAGE = "We're having trouble checking the publish status. We'll keep trying.";
 
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]):not([disabled])';
+
+function getFocusableElements(container: HTMLElement): HTMLElement[] {
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
+    .filter(
+      (element) =>
+        !element.hasAttribute("hidden") && element.closest("[aria-hidden='true']") === null,
+    )
+    .sort((a, b) => {
+      const position = a.compareDocumentPosition(b);
+      if ((position & Node.DOCUMENT_POSITION_FOLLOWING) !== 0) return -1;
+      if ((position & Node.DOCUMENT_POSITION_PRECEDING) !== 0) return 1;
+      return 0;
+    });
+}
+
 /**
  * Dialog where the user chooses their subdomain slug and asynchronously publishes the draft
  * (FE-31, HTTP API Contracts §3.4, Decision D1).
@@ -147,9 +164,50 @@ export function PublishDialog({
 
   const phaseKind = phase.kind;
   useEffect(() => {
+    if (phaseKind !== "publishing") return;
+    dialogRef.current?.focus();
+  }, [phaseKind]);
+
+  useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && phaseKind !== "submitting") {
-        onCloseRef.current();
+      if (event.key === "Escape") {
+        if (phaseKind !== "submitting" && phaseKind !== "publishing") {
+          onCloseRef.current();
+        }
+        return;
+      }
+      if (event.key !== "Tab") return;
+
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+
+      const focusable = getFocusableElements(dialog);
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!first || !last) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+
+      const active = document.activeElement;
+      if (!(active instanceof HTMLElement) || !dialog.contains(active)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+        return;
+      }
+
+      if (event.shiftKey) {
+        if (active === first || active === dialog) {
+          event.preventDefault();
+          last.focus();
+        }
+        return;
+      }
+
+      if (active === last) {
+        event.preventDefault();
+        first.focus();
       }
     }
     document.addEventListener("keydown", handleKeyDown);
@@ -229,7 +287,7 @@ export function PublishDialog({
           return;
         }
 
-        if (job.status === "PREVIEW_READY" || job.status === "FAILED") {
+        if (job.status === "PREVIEW_READY") {
           const failure: PublishFailure = {
             slug: publishedSlug,
             message: "Publishing failed, your draft is safe.",
@@ -240,6 +298,19 @@ export function PublishDialog({
           } else {
             setPhase({ kind: "failed", ...failure });
           }
+          return;
+        }
+
+        if (job.status === "FAILED") {
+          setPhase({
+            kind: "lookup-error",
+            slug: publishedSlug,
+            message: job.error?.message
+              ? `Publishing stopped because the job failed. ${job.error.message}`
+              : "Publishing stopped because the job failed.",
+            requestId: null,
+            canRetry: false,
+          });
           return;
         }
 
@@ -401,6 +472,7 @@ export function PublishDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        tabIndex={-1}
       >
         <h2 id={titleId} className="publish-dialog__title">
           Publish your website
@@ -472,11 +544,6 @@ export function PublishDialog({
                 {...(phase.pollProblem.requestId ? { requestId: phase.pollProblem.requestId } : {})}
               />
             )}
-            <div className="publish-dialog__actions">
-              <Button variant="secondary" onClick={onClose}>
-                Close
-              </Button>
-            </div>
           </div>
         )}
 

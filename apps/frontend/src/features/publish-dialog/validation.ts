@@ -121,6 +121,17 @@ export function mapPublishError(error: unknown): MappedPublishError {
     };
   }
 
+  if (isApiError(error, "NOT_READY")) {
+    return {
+      fieldError: null,
+      bannerError: {
+        message: "This website isn't ready to publish right now. Wait a moment and try again.",
+        requestId: error.requestId,
+        canRetry: true,
+      },
+    };
+  }
+
   if (isApiError(error, "RATE_LIMITED")) {
     const wait =
       error.retryAfterSeconds !== null ? ` Try again in ${error.retryAfterSeconds} seconds.` : "";
