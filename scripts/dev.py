@@ -18,7 +18,7 @@
     python scripts/dev.py contracts-breaking  breaking-change check against origin/main
 
   CI (KAN-9):
-    python scripts/dev.py test                contracts and Core Backend checks
+    python scripts/dev.py test                contracts, backend, worker and AI evaluation checks
     python scripts/dev.py migration-test      PostgreSQL migration and integrity tests
     python scripts/dev.py backend-test        Backend service lint, type checks and tests
     python scripts/dev.py frontend-test       frontend lint, tests, app and Storybook builds
@@ -29,6 +29,8 @@
     python scripts/dev.py github-analysis-test  GitHub analysis service lint, type checks and unit tests (AI-13)
     python scripts/dev.py worker-integration  proofolio_worker against the running stack (after `up`)
     python scripts/dev.py fixtures-validate   AI test fixtures: schemas, manifest, inputs, no real personal data (AI-8)
+    python scripts/dev.py eval                 AI-17 quality and safety report (fake by default)
+    python scripts/dev.py eval --provider anthropic  opt-in real-model evaluation (paid)
 
 Uses .env when it exists, otherwise .env.example. DB commands need the Python 3.12 backend environment.
 """
@@ -245,6 +247,10 @@ def cmd_fixtures_validate() -> None:
     run([sys.executable, str(ROOT / "tests" / "fixtures" / "validate_fixtures.py")])
 
 
+def cmd_eval() -> None:
+    run([sys.executable, "-m", "scripts.evaluation", *sys.argv[2:]], cwd=ROOT)
+
+
 def cmd_frontend_test() -> None:
     app = ROOT / "apps" / "frontend"
     if not (app / "node_modules").exists():
@@ -278,6 +284,7 @@ COMMANDS = {
     "github-analysis-test": cmd_github_analysis_test,
     "worker-integration": cmd_worker_integration,
     "fixtures-validate": cmd_fixtures_validate,
+    "eval": cmd_eval,
     "frontend-test": cmd_frontend_test,
 }
 DOCKER_COMMANDS = {"up", "down", "smoke", "reset", "ps", "logs"}
