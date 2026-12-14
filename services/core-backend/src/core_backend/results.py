@@ -1,6 +1,7 @@
-"""Consume processing results and move tasks and jobs forward (BE-14).
+"""Consume processing-results and move tasks and jobs forward (BE-14, BE-18).
 
-SQS Event Contracts §5.1-§5.2, Failure Handling Design §6-§7, Core Backend §7a.
+SQS Event Contracts §5.1-§5.2 and §6.2, §6.4; Failure Handling Design §6-§7;
+Core Backend §7a.
 
 The job row is locked for every result, so results for one job are applied one at a
 time and the "all tasks terminal" check cannot race. Every status change is still a
@@ -29,6 +30,8 @@ from proofolio_contracts.models import (
     JobWarning,
     ProcessingCompleted,
     ProcessingFailed,
+    WebsiteGenerated,
+    WebsitePublished,
 )
 from pydantic import ValidationError
 from sqlalchemy import select, update
@@ -36,7 +39,7 @@ from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session, sessionmaker
 
 from core_backend.config import Settings
-from core_backend.db_models import ExtractionResult, Job, JobTask
+from core_backend.db_models import ExtractionResult, Job, JobTask, Profile
 from core_backend.orchestration import _event_validator, _schema_validator
 
 if TYPE_CHECKING:
@@ -69,6 +72,7 @@ INVALID_RESULT_MESSAGES = {
 }
 
 Aggregate = Callable[[UUID], None]
+Event = ProcessingCompleted | ProcessingFailed | WebsiteGenerated | WebsitePublished
 
 
 class Outcome(StrEnum):
@@ -137,7 +141,8 @@ class _Failure:
 
 
 class ProcessingResultsHandler:
-    """Apply one processing.completed or processing.failed message."""
+    """Apply one processing.completed, processing.failed, website.generated or
+    website.published message."""
 
     def __init__(
         self,
@@ -155,7 +160,12 @@ class ProcessingResultsHandler:
         event = _parse(body)
         if isinstance(event, ProcessingCompleted):
             return self._completed(event)
-        return self._failed(event)
+        if isinstance(event, ProcessingFailed):
+            return self._failed(event)
+        if isinstance(event, WebsiteGenerated):
+            return self._generated(event)
+        # The URL exactly as sent (schema-checked); pydantic's AnyUrl would add a "/".
+        return self._published(event, str(json.loads(body)["url"]))
 
     # -- processing.completed ----------------------------------------------------------
 
@@ -326,22 +336,96 @@ class ProcessingResultsHandler:
                 extra={"event": "aggregation.failed", "jobId": str(job_id)},
             )
 
+    # -- website.generated / website.published (BE-18) -------------------------------
 
-def _parse(body: str) -> ProcessingCompleted | ProcessingFailed:
+    def _generated(self, event: WebsiteGenerated) -> Outcome:
+        """GENERATING -> PREVIEW_READY, recording the website id."""
+        job_id, website_id = _uuid(event.jobId), _uuid(event.websiteId)
+        with self.factory.begin() as db:
+            job = _owned_job(db, job_id, event.userId)
+            if job.website_id is not None and job.website_id != website_id:
+                raise LeaveForDlq("website does not belong to the job")
+            profile = db.scalar(
+                select(Profile.id).where(
+                    Profile.id == _uuid(event.profileId), Profile.job_id == job_id
+                )
+            )
+            if profile is None:
+                raise LeaveForDlq("profile does not belong to the job")
+            now = datetime.now(UTC)
+            changed = _set_job(
+                db,
+                job_id,
+                "GENERATING",
+                status="PREVIEW_READY",
+                website_id=website_id,
+                status_changed_at=now,
+                updated_at=now,
+            )
+            if not changed:
+                _log_website(f"event ignored: job is {job.status}", event, ignored=True)
+                return Outcome.IGNORED
+        _log_website("job ready for preview", event)
+        return Outcome.APPLIED
+
+    def _published(self, event: WebsitePublished, url: str) -> Outcome:
+        """PUBLISHING -> PUBLISHED, recording the slug and public URL."""
+        job_id, website_id = _uuid(event.jobId), _uuid(event.websiteId)
+        with self.factory.begin() as db:
+            job = _owned_job(db, job_id, event.userId)
+            if job.website_id != website_id:
+                raise LeaveForDlq("website does not belong to the job")
+            now = datetime.now(UTC)
+            if job.status == "FAILED":
+                # Failure Handling §7.4: a website that really was published is
+                # recorded, but FAILED -> PUBLISHED is not an allowed transition.
+                if job.slug == event.slug and job.published_url == url:
+                    _log_website("event ignored: already recorded", event, ignored=True)
+                    return Outcome.IGNORED
+                _set_job(
+                    db,
+                    job_id,
+                    "FAILED",
+                    slug=event.slug,
+                    published_url=url,
+                    updated_at=now,
+                )
+                _log_website("published website recorded on failed job", event)
+                return Outcome.APPLIED
+            changed = _set_job(
+                db,
+                job_id,
+                "PUBLISHING",
+                status="PUBLISHED",
+                slug=event.slug,
+                published_url=url,
+                status_changed_at=now,
+                updated_at=now,
+            )
+            if not changed:
+                _log_website(f"event ignored: job is {job.status}", event, ignored=True)
+                return Outcome.IGNORED
+        _log_website("job published", event)
+        return Outcome.APPLIED
+
+
+def _parse(body: str) -> Event:
     try:
         data = json.loads(body)
     except (ValueError, TypeError) as err:
         raise LeaveForDlq("body is not JSON") from err
     if not isinstance(data, dict):
         raise LeaveForDlq("body is not a JSON object")
-    models: dict[str, type[ProcessingCompleted] | type[ProcessingFailed]] = {
+    models: dict[str, type[Event]] = {
         "processing.completed": ProcessingCompleted,
         "processing.failed": ProcessingFailed,
+        "website.generated": WebsiteGenerated,
+        "website.published": WebsitePublished,
     }
     name = data.get("event")
     model = models.get(name) if isinstance(name, str) else None
     if model is None or not isinstance(name, str):
-        # website.* events on this queue are handled by BE-18.
+        # website.failed is not handled yet: it is left for the DLQ.
         raise LeaveForDlq(f"no handler for event {name!r}")
     try:
         _event_validator(name).validate(data)
@@ -356,6 +440,32 @@ def _ids(job_id: str, task_id: str) -> tuple[UUID, UUID]:
     except ValueError as err:
         # Core only issues UUIDs, so this cannot match any job or task.
         raise LeaveForDlq("unknown jobId or taskId") from err
+
+
+def _uuid(value: str) -> UUID:
+    try:
+        return UUID(value)
+    except ValueError as err:
+        # Core and the Website Service only issue UUIDs.
+        raise LeaveForDlq("unknown identifier") from err
+
+
+def _owned_job(db: Session, job_id: UUID, user_id: str) -> Job:
+    """Lock the job; an unknown job or another user's job goes to the DLQ (§7.4)."""
+    job = db.get(Job, job_id, with_for_update=True)
+    if job is None:
+        raise LeaveForDlq("unknown jobId")
+    if str(job.user_id) != user_id:
+        raise LeaveForDlq("userId does not own the job")
+    return job
+
+
+def _set_job(db: Session, job_id: UUID, expected: str, **values: Any) -> bool:
+    """Compare-and-set on the job status (Failure Handling §6.4)."""
+    result = db.execute(
+        update(Job).where(Job.id == job_id, Job.status == expected).values(**values)
+    )
+    return _rowcount(result) == 1
 
 
 def _job_and_task(
@@ -451,6 +561,19 @@ def _log(
             **extra,
         },
     )
+
+
+def _log_website(
+    message: str, event: WebsiteGenerated | WebsitePublished, *, ignored: bool = False
+) -> None:
+    extra: dict[str, Any] = {
+        "event": event.event,
+        "eventId": str(event.eventId),
+        "jobId": event.jobId,
+    }
+    if ignored:
+        extra["outcome"] = Outcome.IGNORED.value
+    logger.info(message, extra=extra)
 
 
 class ResultsConsumer:
