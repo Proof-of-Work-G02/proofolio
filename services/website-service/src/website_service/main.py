@@ -22,6 +22,7 @@ from website_service.config import Settings
 from website_service.consumer import Generator, ProfileReadyConsumer
 from website_service.db_models import WebsiteOutbox
 from website_service.generation import RESULTS_QUEUE, GenerationStore
+from website_service.preview import router as preview_router
 from website_service.validation import validator
 
 logger = logging.getLogger(__name__)
@@ -40,6 +41,7 @@ class RequestContextMiddleware:
         request_id = Headers(scope=scope).get(REQUEST_ID_HEADER, "")
         if not (request_id.strip() and request_id.isascii() and request_id.isprintable()):
             request_id = str(uuid4())
+        scope.setdefault("state", {})["request_id"] = request_id
 
         async def send_with_request_id(message: Message) -> None:
             if message["type"] == "http.response.start":
@@ -69,12 +71,13 @@ async def _run_loop(run_once: Callable[[], bool], stop: asyncio.Event) -> None:
 
 def create_app(settings: Settings, generator: Generator = generate_draft) -> FastAPI:
     @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         templates = latest_templates()
         for name in (
             "events/profile.ready",
             "events/website.generated",
             "events/website.failed",
+            "http/website-preview",
             "profile/unified-profile",
             "website/website-draft",
         ):
@@ -94,6 +97,7 @@ def create_app(settings: Settings, generator: Generator = generate_draft) -> Fas
                 ),
             )
             factory = sessionmaker(engine)
+            app.state.session_factory = factory
             consumer = ProfileReadyConsumer(
                 GenerationStore(factory),
                 sqs,
@@ -123,7 +127,9 @@ def create_app(settings: Settings, generator: Generator = generate_draft) -> Fas
             engine.dispose()
 
     app = FastAPI(openapi_url=None, redirect_slashes=False, lifespan=lifespan)
+    app.state.settings = settings
     app.add_middleware(RequestContextMiddleware)
+    app.include_router(preview_router)
 
     @app.get("/health")
     async def health() -> dict[str, Literal["ok"]]:

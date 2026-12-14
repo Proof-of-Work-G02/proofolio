@@ -102,6 +102,61 @@ registry is an array of complete manifests, including every released version; th
 endpoint returns only the latest version per template id. The image build fails on
 an invalid registry and records all bundled versions in `/app/template-versions.txt`.
 
+## Website preview (BE-17)
+
+`GET /api/websites/{websiteId}/preview` requires a `pf_session` cookie. Core
+looks up the website's profile and job in PostgreSQL and checks ownership before
+sending the internal request. This lookup works as soon as the website row exists.
+Only the Website Service reads the draft. If the services use separate PostgreSQL
+roles, Core needs `USAGE` on the `website` schema and read access to
+`website.websites` columns `id`, `profile_id`, and `user_id` for the ownership lookup.
+
+Set `WEBSITE_SERVICE_URL` to the private Website Service origin
+(`http://localhost:8001` for two host processes, or the private service DNS
+name and port for containers). Configure the same `INTERNAL_SERVICE_SECRET` on
+both services. Core signs the GET using the session user's ID and forwards the
+request ID for tracing. The browser's cookie stays in Core. The public gateway
+routes `/auth` and `/api` to Core and keeps `/internal` private.
+
+The `200` response is a flat `WebsitePreview` with `schemaVersion`,
+`websiteId`, `profileId`, `templateId`, `templateVersion`, `status`, and
+`content`. Both services validate it against the shared JSON Schema. Core
+returns `401 UNAUTHENTICATED` for a missing session, `404 NOT_FOUND` for a
+missing or foreign website, and `409 NOT_READY` when the owner has no draft yet.
+A failed call or invalid success response from the Website Service returns
+`503 SERVICE_UNAVAILABLE`. Successful previews carry `Cache-Control: no-store`.
+
+### Verify on Windows
+
+Apply both database migrations and start Core and the Website Service with the
+settings from `.env.example`. See [Website Service startup](../website-service/README.md#local-startup).
+For the local login below, use a job that has already generated a draft for the
+local test user. For an OAuth-owned draft, sign in as that owner and use the
+corresponding session.
+
+```powershell
+$core = 'http://localhost:8000'
+$jobId = '<job id owned by the local test user>'
+$cookieJar = [IO.Path]::GetTempFileName()
+try {
+    curl.exe --fail-with-body --silent --show-error --cookie-jar $cookieJar -X POST "$core/auth/test-login"
+    if ($LASTEXITCODE -ne 0) { throw 'Local test login failed' }
+    $job = curl.exe --fail-with-body --silent --show-error --cookie $cookieJar "$core/api/jobs/$jobId" |
+        ConvertFrom-Json
+    if ($LASTEXITCODE -ne 0 -or -not $job.websiteId) { throw 'The job has no website ID yet' }
+    curl.exe -i --cookie $cookieJar "$core/api/websites/$($job.websiteId)/preview"
+    curl.exe -i "$core/api/websites/$($job.websiteId)/preview"
+    curl.exe -i "$core/internal/websites/$($job.websiteId)/preview"
+} finally {
+    Remove-Item -LiteralPath $cookieJar
+}
+```
+
+The preview calls return `200` with the cookie and `401` without it. The
+internal path on Core returns `404`. The PostgreSQL migration suite includes a
+preview integration test that creates its own session and draft in a disposable
+database.
+
 ## Processing results (BE-14)
 
 A daemon thread long-polls `processing-results` and handles `processing.completed`

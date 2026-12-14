@@ -38,6 +38,7 @@ from the container.
 | Environment variable | Purpose |
 |---|---|
 | `DATABASE_URL` | PostgreSQL with Core and Website migrations applied |
+| `INTERNAL_SERVICE_SECRET` | HMAC secret shared with Core Backend |
 | `SQS_QUEUE_URL_WEBSITE_GENERATION` | Source queue for `profile.ready` |
 | `SQS_DLQ_URL_WEBSITE_GENERATION` | Direct destination for profile, owner, or job mismatches |
 | `SQS_QUEUE_URL_PROCESSING_RESULTS` | Destination for Website outbox events |
@@ -49,6 +50,33 @@ Use the local AWS credentials in `.env.example` for ElasticMQ and task-role
 credentials on AWS. The queue permissions are receive, visibility changes and
 delete on the source, plus send on results and the generation DLQ. The service
 reads `core.profiles` and writes only the Website schema.
+
+## Internal preview (BE-17)
+
+`GET /internal/websites/{websiteId}/preview` is available on the private
+Website Service origin configured as Core's `WEBSITE_SERVICE_URL`. Keep that
+origin and the `/internal` path out of the public gateway.
+
+Core sends `X-Service-Signature`, `X-Service-Timestamp`, `X-Actor-User-Id`,
+and `X-Request-Id`. The BE-10 verifier checks the HTTP method, request path and
+query, timestamp, actor and raw body. Timestamps outside the 60-second window
+are rejected. After verification, the service checks the actor against the
+website owner in PostgreSQL.
+
+On success the service returns a flat `WebsitePreview`. It takes
+`schemaVersion` and `content` from the persisted draft and uses the website
+columns for identity, template version and status. Missing or invalid signing
+credentials return `401 UNAUTHENTICATED`. Missing or foreign websites return
+`404 NOT_FOUND`. An owned website with no draft returns `409 NOT_READY`.
+Errors carry the standard body and request ID.
+
+Use the [authenticated PowerShell check](../core-backend/README.md#verify-on-windows)
+to exercise both services. From the local machine, a direct call with no
+signature should return `401 UNAUTHENTICATED`.
+
+```powershell
+curl.exe -i 'http://localhost:8001/internal/websites/<websiteId>/preview'
+```
 
 ## Generation and delivery
 

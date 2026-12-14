@@ -4,7 +4,7 @@ from uuid import UUID
 
 from fastapi.testclient import TestClient
 from proofolio_worker.logging import JsonFormatter
-from pydantic import AnyHttpUrl, PostgresDsn
+from pydantic import AnyHttpUrl, PostgresDsn, SecretStr
 
 from website_service.config import Settings
 from website_service.main import create_app
@@ -13,6 +13,7 @@ from website_service.main import create_app
 def test_health_returns_request_ids_and_logs_the_response() -> None:
     settings = Settings(
         database_url=PostgresDsn("postgresql://localhost/proofolio"),
+        internal_service_secret=SecretStr("local-test-secret"),
         sqs_queue_url_website_generation=AnyHttpUrl("http://localhost/website-generation"),
         sqs_dlq_url_website_generation=AnyHttpUrl("http://localhost/website-generation-dlq"),
         sqs_queue_url_processing_results=AnyHttpUrl("http://localhost/processing-results"),
