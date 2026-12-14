@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
-import { errorResponse } from "../api/mocks/handlers.ts";
+import { errorResponse, scenarioHandlers } from "../api/mocks/handlers.ts";
 import { server, setupMockServer } from "../test/mockServer.ts";
 import { renderRoute } from "../test/renderRoute.tsx";
 import { config } from "../config.ts";
@@ -40,17 +40,28 @@ describe("pages", () => {
     await user.click(screen.getByRole("button", { name: "Build my site" }));
 
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Job status" }),
+      await screen.findByRole("heading", { level: 1, name: "Building your website" }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/jobs/job-456");
   });
 
-  it("renders the job status page at /jobs/:jobId", async () => {
+  it("renders the job progress page at /jobs/:jobId", async () => {
     renderRoute("/jobs/job-123");
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Job status" }),
+      await screen.findByRole("heading", { level: 1, name: "Building your website" }),
     ).toBeInTheDocument();
-    expect(await screen.findByText("Job job-123")).toBeInTheDocument();
+    // The default mock answers the contract example, a PUBLISHED job.
+    expect(await screen.findByText("Your website is live.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open preview" })).toHaveAttribute(
+      "href",
+      "/websites/website-456/preview",
+    );
+  });
+
+  it("shows a not-found message at /jobs/:jobId for an unknown job", async () => {
+    server.use(...scenarioHandlers["not-found"]);
+    renderRoute("/jobs/nope");
+    expect(await screen.findByText(/We couldn't find this job/)).toBeInTheDocument();
   });
 
   it("renders the website preview page at /websites/:websiteId/preview", async () => {

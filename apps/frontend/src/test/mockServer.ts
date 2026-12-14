@@ -1,5 +1,5 @@
 import { setupServer } from "msw/node";
-import { handlers, resetMockAuthState } from "../api/mocks/handlers.ts";
+import { handlers, resetMockAuthState, resetMockJobState } from "../api/mocks/handlers.ts";
 
 /**
  * Core Backend mock for tests that make API calls. Call `setupMockServer()` at the top of a test
@@ -14,6 +14,7 @@ export function setupMockServer() {
     server.resetHandlers();
     server.events.removeAllListeners();
     resetMockAuthState();
+    resetMockJobState();
   });
   afterAll(() => server.close());
 }
