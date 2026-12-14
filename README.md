@@ -6,6 +6,8 @@ Published sites live at `username.ourdomain.com`.
 Design: see the Confluence pages "System Architecture – Happy Flow" and "Task Planning and Delivery Plan".
 Run the local stack: `python scripts/dev.py up` then `python scripts/dev.py smoke` (needs Docker; see `infra/README.md`).
 
+Run the CV worker end to end with `make demo-cv` (or `python scripts/dev.py demo-cv`). It uploads a sample CV, submits a queue message and prints the result from RustFS. The default fake LLM needs no API key.
+
 Work is tracked in Jira (spaces FE, BE, AI, KAN). Read `docs/CONTRIBUTING.md` before your first pull request.
 
 | Folder | Owner |
