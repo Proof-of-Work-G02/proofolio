@@ -12,10 +12,10 @@ status check to require on `main`.
 | `compose-smoke` | `infra/compose/**`, `scripts/dev.py`, `Makefile`, `.env.example`, migrations | `make up smoke` |
 | `frontend-ci` | `apps/frontend/**`, `packages/**`, `services/render-worker/**`, `contracts/**` | `apps/frontend`: `npm ci`, lint + Prettier, Vitest, strict type check and Vite build |
 | `backend-ci` | Core and Website services, shared Python, contracts, Compose PostgreSQL configuration, `scripts/dev.py`, `Makefile`, `.env.example` | Backend lint, type checks and unit tests plus migration and constraint tests against PostgreSQL 17 |
-| `ai-ci` | the three AI services, `services/_shared/**`, `contracts/**` | `proofolio_worker` (AI-7): ruff, mypy, unit tests, then integration tests against the Compose stack; the CV and LinkedIn services are tested too |
+| `ai-ci` | AI services, Website Service, shared Python, contracts, fixtures, evaluator and Makefile | AI lint, type checks, unit and integration tests; `make eval` (AI-17) with the fake model, enforced quality gate, and JSON artifact |
 | `renderer-parity` | `packages/**`, `services/render-worker/**`, `services/website-service/**` | Render worker (FE-33): lint, type check, golden files, HMAC vectors and the preview/publish parity test, then the image in Compose and the Lambda emulator against the Python contract test |
 | `terraform` | `infra/terraform/**` | placeholder until KAN-10 |
-| `nightly` | 02:00 UTC and on demand | placeholders for KAN-11 (end-to-end) and AI-17 (real model) |
+| `nightly` | 02:00 UTC and on demand | placeholder for KAN-11; AI-17 real-model evaluation only on explicit manual opt-in |
 
 Each workflow also re-runs its real work when its own `.yml` file changes.
 
@@ -39,8 +39,12 @@ add the same commands to `python scripts/dev.py test` so they also run locally.
 
 ```sh
 python scripts/dev.py contracts-setup   # once
-python scripts/dev.py test              # contracts-check + contracts-breaking
+python scripts/dev.py test              # contracts, backend, worker and AI eval (install all dependencies first)
 python scripts/dev.py up                # then
 python scripts/dev.py smoke             # the compose-smoke check
 python scripts/dev.py migration-test    # requires a PostgreSQL TEST_DATABASE_URL with CREATEDB access
 ```
+
+### AI evaluation (AI-17)
+
+See [the evaluation guide](../../scripts/evaluation/README.md) for installing dependencies, running `make eval`, the quality thresholds, and running the paid manual workflow with repository secrets.
