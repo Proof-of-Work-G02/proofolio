@@ -52,7 +52,7 @@ def test_templates_are_served_without_a_database_query(app: FastAPI) -> None:
     contract("http/template-list-response.schema.json").validate(body)
     assert [item["id"] for item in body["templates"]] == ["classic", "minimal"]
     assert body["templates"][0]["thumbnailUrl"] == (
-        "https://static.localhost/templates/classic/1.0.0/thumbnail.webp"
+        "https://static.localhost/templates/classic/1.0.1/thumbnail.webp"
     )
 
 
@@ -76,10 +76,12 @@ def test_registry_keeps_releases_and_lists_latest_per_template(
             encoding="utf-8"
         )
     )
-    newer_classic = {**manifests[0], "version": "1.1.0"}
+    classic_releases = [item for item in manifests if item["id"] == "classic"]
+    minimal = next(item for item in manifests if item["id"] == "minimal")
+    newer_classic = {**classic_releases[-1], "version": "1.1.0"}
     path = tmp_path / "registry.json"
     path.write_text(
-        json.dumps([manifests[0], newer_classic, manifests[1]]), encoding="utf-8"
+        json.dumps([*classic_releases, newer_classic, minimal]), encoding="utf-8"
     )
     monkeypatch.setenv("TEMPLATE_REGISTRY_PATH", str(path))
     app.dependency_overrides[require_user] = lambda: None
@@ -99,7 +101,7 @@ def test_registry_keeps_releases_and_lists_latest_per_template(
     )
     assert [
         item.version for item in load_registry() if item.id == "classic"
-    ] == ["1.0.0", "1.1.0"]
+    ] == ["1.0.0", "1.0.1", "1.1.0"]
 
 
 def test_registry_is_read_once_and_rejects_bad_manifests(

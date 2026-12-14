@@ -1,0 +1,28 @@
+{
+  "id": "classic",
+  "version": "1.0.1",
+  "name": "Classic",
+  "description": "A confident, deep navy portfolio with crisp sections and a bright accent.",
+  "thumbnail": "thumbnail.webp",
+  "layout": "single-page",
+  "sections": {
+    "required": ["HERO", "ABOUT"],
+    "optional": ["EXPERIENCE", "EDUCATION", "SKILLS", "PROJECTS", "CONTACT"]
+  },
+  "order": [
+    "HERO",
+    "ABOUT",
+    "EXPERIENCE",
+    "PROJECTS",
+    "SKILLS",
+    "EDUCATION",
+    "CONTACT"
+  ],
+  "limits": {
+    "EXPERIENCE": { "maxItems": 8 },
+    "EDUCATION": { "maxItems": 6 },
+    "PROJECTS": { "maxItems": 6 },
+    "SKILLS": { "maxItems": 20 }
+  },
+  "themeOptions": {}
+}

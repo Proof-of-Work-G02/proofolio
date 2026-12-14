@@ -36,7 +36,8 @@ cd apps/frontend
 npm run dev:mock
 ```
 
-Open `http://localhost:5173/template-previews/classic/1.0.0.html` or
+Open `http://localhost:5173/template-previews/classic/1.0.1.html`,
+`http://localhost:5173/template-previews/classic/1.0.0.html`, or
 `http://localhost:5173/template-previews/minimal/1.0.0.html`. These generated sample pages
 are local-only and are ignored by Git.
 
