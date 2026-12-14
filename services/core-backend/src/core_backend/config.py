@@ -36,6 +36,7 @@ class Settings(DatabaseSettings):
     sqs_dlq_url_website_publishing: AnyHttpUrl
     sqs_dlq_url_processing_results: AnyHttpUrl
     frontend_url: AnyHttpUrl
+    website_service_url: AnyHttpUrl
     static_asset_base_url: AnyHttpUrl
     session_secret: NonEmptySecret
     internal_service_secret: NonEmptySecret
@@ -54,4 +55,11 @@ class Settings(DatabaseSettings):
     def validate_frontend_origin(cls, url: AnyHttpUrl) -> AnyHttpUrl:
         if url.path != "/" or url.query or url.fragment or url.username or url.password:
             raise ValueError("FRONTEND_URL must be an HTTP origin")
+        return url
+
+    @field_validator("website_service_url")
+    @classmethod
+    def validate_website_service_origin(cls, url: AnyHttpUrl) -> AnyHttpUrl:
+        if url.path != "/" or url.query or url.fragment or url.username or url.password:
+            raise ValueError("WEBSITE_SERVICE_URL must be an HTTP origin")
         return url

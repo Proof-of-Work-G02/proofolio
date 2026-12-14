@@ -10,6 +10,7 @@ ENV PYTHONUNBUFFERED=1 \
 COPY services/_shared/python/pyproject.toml ./shared/pyproject.toml
 COPY services/_shared/python/proofolio_contracts/ ./shared/proofolio_contracts/
 COPY services/_shared/python/proofolio_db/ ./shared/proofolio_db/
+COPY services/_shared/python/proofolio_http_auth/ ./shared/proofolio_http_auth/
 COPY services/_shared/python/proofolio_llm/ ./shared/proofolio_llm/
 COPY services/_shared/python/proofolio_outbox/ ./shared/proofolio_outbox/
 COPY services/_shared/python/proofolio_templates/ ./shared/proofolio_templates/

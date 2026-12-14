@@ -1,6 +1,8 @@
+import json
 import os
 import subprocess
 import sys
+import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
@@ -10,16 +12,19 @@ from threading import Barrier
 from urllib.parse import parse_qs, urlsplit
 from uuid import UUID, uuid4
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from proofolio_contracts.models import (
     JobStatus,
+    ProfileReady,
     SourceType,
     TaskStatus,
     UnifiedProfile,
     WebsiteStatus,
 )
 from proofolio_db.migrations import psycopg_url
+from proofolio_http_auth import sign_request
 from proofolio_outbox import OutboxRelay
 from psycopg import Error as PostgresError
 from sqlalchemy import (
@@ -36,11 +41,15 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import NullPool
 from sqlalchemy.sql.dml import Insert, Update
+from website_service.config import Settings as WebsiteSettings
 from website_service.db_models import WebsiteBase
+from website_service.generation import Claim, GeneratedDraft, GenerationStore
+from website_service.main import create_app as create_website_app
+from website_service.validation import validator as website_validator
 
-from core_backend import auth
+from core_backend import auth, preview
 from core_backend.config import Settings
-from core_backend.db_models import CoreBase, CoreOutbox, Job, User
+from core_backend.db_models import CoreBase, CoreOutbox, Job, Profile, User
 from core_backend.ingestion import IngestedSources
 from core_backend.main import _job_dispatched, create_app
 from core_backend.orchestration import create_job
@@ -162,6 +171,138 @@ def db(migrated_engine: Engine) -> Iterator[Connection]:
             yield connection
         finally:
             transaction.rollback()
+
+
+@pytest.fixture
+def preview_database() -> Iterator[Engine]:
+    # Preview crosses two services and commits data visible to separate sessions.
+    with fresh_database() as (url, engine):
+        dev_migration(url, "migrate")
+        yield engine
+
+
+def test_preview_retrieves_a_persisted_draft_through_both_services(
+    preview_database: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for line in (ROOT / ".env.example").read_text(encoding="utf-8").splitlines():
+        if line and not line.startswith("#"):
+            key, value = line.split("=", 1)
+            monkeypatch.setenv(key, value)
+    monkeypatch.setenv("CONTRACTS_DIR", str(ROOT / "contracts"))
+    factory = sessionmaker(preview_database, expire_on_commit=False)
+    settings = Settings()
+    core = create_app(settings)
+    core.state.session_factory = factory
+    app = create_website_app(
+        WebsiteSettings(
+            database_url=settings.database_url,
+            internal_service_secret=settings.internal_service_secret,
+            sqs_queue_url_website_generation=settings.sqs_queue_url_website_generation,
+            sqs_dlq_url_website_generation=settings.sqs_dlq_url_website_generation,
+            sqs_queue_url_processing_results=settings.sqs_queue_url_processing_results,
+        )
+    )
+    app.state.session_factory = factory
+    internal = TestClient(app)
+    calls: list[httpx.Response] = []
+
+    def forward(request: httpx.Request) -> httpx.Response:
+        received = internal.request(
+            request.method,
+            str(request.url),
+            headers=request.headers.multi_items(),
+            content=request.content,
+        )
+        response = httpx.Response(
+            received.status_code,
+            headers=received.headers.multi_items(),
+            content=received.content,
+        )
+        calls.append(response)
+        return response
+
+    monkeypatch.setattr(
+        preview,
+        "_website_client",
+        lambda: httpx.Client(transport=httpx.MockTransport(forward)),
+    )
+    public = TestClient(core, base_url="https://localhost")
+    login = public.post("/auth/test-login")
+    assert login.status_code == 200
+    actor = UUID(login.json()["userId"])
+    job_id, profile_id, stranger = uuid4(), uuid4(), uuid4()
+    with factory.begin() as db:
+        db.add(User(id=stranger, email="preview-stranger@example.com", name="Stranger"))
+        db.add(
+            Job(id=job_id, user_id=actor, template_id="classic", status="GENERATING")
+        )
+        db.flush()
+        db.add(Profile(id=profile_id, user_id=actor, job_id=job_id, profile_data={}))
+
+    ready = ProfileReady(
+        schemaVersion=1,
+        eventId=uuid4(),
+        event="profile.ready",
+        occurredAt=datetime.now(UTC),
+        jobId=str(job_id),
+        userId=str(actor),
+        profileId=str(profile_id),
+        templateId="classic",
+    )
+    store = GenerationStore(factory)
+    claim = store.claim(ready)
+    assert isinstance(claim, Claim)
+    target = f"/api/websites/{claim.lease.website_id}/preview"
+
+    not_ready = public.get(target)
+    assert not_ready.status_code == calls[-1].status_code == 409
+    assert not_ready.json()["error"]["code"] == "NOT_READY"
+    website_validator("http/error-response").validate(calls[-1].json())
+
+    draft = json.loads(
+        (ROOT / "contracts/examples/website-draft.json").read_text(encoding="utf-8")
+    )
+    assert store.finish(claim.lease, ready, GeneratedDraft("2.0.0", draft))
+
+    response = public.get(target, headers={"X-Request-Id": "be17-postgres-preview"})
+    assert response.status_code == calls[-1].status_code == 200
+    assert response.headers["X-Request-Id"] == calls[-1].headers["X-Request-Id"]
+    assert response.json() == calls[-1].json() == {
+        "schemaVersion": 1,
+        "websiteId": str(claim.lease.website_id),
+        "profileId": str(profile_id),
+        "templateId": "classic",
+        "templateVersion": "2.0.0",
+        "status": "PREVIEW_READY",
+        "content": draft["content"],
+    }
+    website_validator("http/website-preview").validate(response.json())
+
+    timestamp = str(int(time.time()))
+    missing_website = uuid4()
+    for website_id, signed_actor in (
+        (claim.lease.website_id, stranger),
+        (missing_website, actor),
+    ):
+        internal_target = f"/internal/websites/{website_id}/preview"
+        denied = internal.get(
+            internal_target,
+            headers={
+                "X-Service-Timestamp": timestamp,
+                "X-Actor-User-Id": str(signed_actor),
+                "X-Service-Signature": sign_request(
+                    settings.internal_service_secret.get_secret_value(),
+                    "GET",
+                    internal_target,
+                    timestamp,
+                    b"",
+                    str(signed_actor),
+                ),
+            },
+        )
+        assert denied.status_code == 404
+        assert denied.json()["error"]["code"] == "NOT_FOUND"
+        website_validator("http/error-response").validate(denied.json())
 
 
 def test_auth_uses_migrated_postgres_and_reuses_identity(
