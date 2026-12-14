@@ -1,0 +1,228 @@
+{
+  "schemaVersion": 1,
+  "websiteId": "website-900",
+  "profileId": "profile-900",
+  "templateId": "classic",
+  "templateVersion": "1.0.0",
+  "status": "PREVIEW_READY",
+  "content": {
+    "sections": [
+      {
+        "id": "hero",
+        "type": "HERO",
+        "data": {
+          "title": "Sam Popa",
+          "links": [
+            {
+              "label": "GitHub",
+              "url": "https://github.com/example-sam"
+            }
+          ]
+        }
+      },
+      {
+        "id": "about",
+        "type": "ABOUT",
+        "data": {
+          "text": "Engineer with many roles."
+        }
+      },
+      {
+        "id": "experience",
+        "type": "EXPERIENCE",
+        "data": {
+          "items": [
+            {
+              "company": "Company 0",
+              "position": "Engineer",
+              "description": "Did useful work.",
+              "startDate": "2010-01",
+              "endDate": "2011-06",
+              "isCurrent": false
+            },
+            {
+              "company": "Company 1",
+              "position": "Engineer",
+              "description": "Did useful work.",
+              "startDate": "2011-01",
+              "endDate": "2012-06",
+              "isCurrent": false
+            },
+            {
+              "company": "Company 2",
+              "position": "Engineer",
+              "description": "Did useful work.",
+              "startDate": "2012-01",
+              "endDate": "2013-06",
+              "isCurrent": false
+            },
+            {
+              "company": "Company 3",
+              "position": "Engineer",
+              "description": "Did useful work.",
+              "startDate": "2013-01",
+              "endDate": "2014-06",
+              "isCurrent": false
+            },
+            {
+              "company": "Company 4",
+              "position": "Engineer",
+              "description": "Did useful work.",
+              "startDate": "2014-01",
+              "endDate": "2015-06",
+              "isCurrent": false
+            },
+            {
+              "company": "Company 5",
+              "position": "Engineer",
+              "description": "Did useful work.",
+              "startDate": "2015-01",
+              "endDate": "2016-06",
+              "isCurrent": false
+            },
+            {
+              "company": "Company 6",
+              "position": "Engineer",
+              "description": "Did useful work.",
+              "startDate": "2016-01",
+              "endDate": "2017-06",
+              "isCurrent": false
+            },
+            {
+              "company": "Company 7",
+              "position": "Engineer",
+              "description": "Did useful work.",
+              "startDate": "2017-01",
+              "endDate": "2018-06",
+              "isCurrent": false
+            },
+            {
+              "company": "Company 8",
+              "position": "Engineer",
+              "description": "Did useful work.",
+              "startDate": "2018-01",
+              "endDate": "2019-06",
+              "isCurrent": false
+            },
+            {
+              "company": "Company 9",
+              "position": "Engineer",
+              "description": "Did useful work.",
+              "startDate": "2019-01",
+              "endDate": "2020-06",
+              "isCurrent": false
+            }
+          ]
+        }
+      },
+      {
+        "id": "projects",
+        "type": "PROJECTS",
+        "data": {
+          "items": [
+            {
+              "name": "project-0"
+            },
+            {
+              "name": "project-1"
+            },
+            {
+              "name": "project-2"
+            },
+            {
+              "name": "project-3"
+            },
+            {
+              "name": "project-4"
+            },
+            {
+              "name": "project-5"
+            },
+            {
+              "name": "project-6"
+            },
+            {
+              "name": "project-7"
+            }
+          ]
+        }
+      },
+      {
+        "id": "skills",
+        "type": "SKILLS",
+        "data": {
+          "items": [
+            "Skill 0",
+            "Skill 1",
+            "Skill 2",
+            "Skill 3",
+            "Skill 4",
+            "Skill 5",
+            "Skill 6",
+            "Skill 7",
+            "Skill 8",
+            "Skill 9",
+            "Skill 10",
+            "Skill 11",
+            "Skill 12",
+            "Skill 13",
+            "Skill 14",
+            "Skill 15",
+            "Skill 16",
+            "Skill 17",
+            "Skill 18",
+            "Skill 19",
+            "Skill 20",
+            "Skill 21",
+            "Skill 22",
+            "Skill 23",
+            "Skill 24"
+          ]
+        }
+      },
+      {
+        "id": "education",
+        "type": "EDUCATION",
+        "data": {
+          "items": [
+            {
+              "institution": "School 0",
+              "startDate": "2015",
+              "endDate": "2019"
+            },
+            {
+              "institution": "School 1",
+              "startDate": "2015",
+              "endDate": "2019"
+            },
+            {
+              "institution": "School 2",
+              "startDate": "2015",
+              "endDate": "2019"
+            },
+            {
+              "institution": "School 3",
+              "startDate": "2015",
+              "endDate": "2019"
+            },
+            {
+              "institution": "School 4",
+              "startDate": "2015",
+              "endDate": "2019"
+            },
+            {
+              "institution": "School 5",
+              "startDate": "2015",
+              "endDate": "2019"
+            },
+            {
+              "institution": "School 6",
+              "startDate": "2015",
+              "endDate": "2019"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
