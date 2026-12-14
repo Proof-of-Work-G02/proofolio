@@ -725,11 +725,18 @@ The Profile Aggregation Module:
 
 The Website Service consumes `profile.ready`.
 
-It reads the unified profile, retrieves the selected template, and generates the website draft.
+It reads the unified profile and claims generation by creating a website row in
+`GENERATING` with no draft, or by reclaiming an eligible generation lease.
+It then retrieves the selected template and generates the website draft.
 
-The generated draft is stored in `websites.draft_content`.
+On success, the Website Service stores the draft in `websites.draft_content`,
+sets the website status to `PREVIEW_READY`, and writes `website.generated` to
+its outbox in the same transaction. The outbox relay publishes the event to
+`processing-results` after that transaction commits.
 
-The Website Service publishes `website.generated` after successful persistence.
+The BE-18 consumer records the website ID in `core.jobs.website_id` when it
+applies `website.generated` to the job and moves it from `GENERATING` to
+`PREVIEW_READY`.
 
 ### 9.6 Website Publication
 
@@ -805,6 +812,25 @@ Database access is restricted to authorized application components.
 Services receive only the permissions necessary for their responsibilities.
 
 The Website Service has read-only access to Core-owned profile data and write access to its own website records.
+
+For preview authorization (BE-17), Core joins `website.websites.profile_id` to
+`core.profiles.id` and `core.profiles.job_id` to `core.jobs.id`. It matches the
+requested website ID and checks that the website, profile, and job all belong
+to the authenticated session user. With separate database roles, the minimum
+additional permissions for Core are `USAGE` on the `website` schema and
+column-level `SELECT` on `website.websites.id`, `profile_id`, and `user_id`.
+Core retrieves the draft through the private Website Service API. The Website
+Service verifies the HMAC-signed actor and independently checks
+`website.websites.user_id` when selecting the draft.
+
+The website row exists before BE-18 writes the job reference
+([§9.5](#95-website-generation)). For an owner who already has the website ID,
+the ownership lookup can therefore yield `409 NOT_READY` while generation is
+pending and allow a committed draft to be retrieved while `website.generated`
+is still in the outbox or queue. Core could use its own `core.jobs.website_id`
+after BE-18 integration establishes that the reference is available throughout
+the supported preview lifecycle. With the current event timing, relying on
+that column alone would return `404 NOT_FOUND` in both intervals.
 
 AI Processing Services do not need direct PostgreSQL access.
 
