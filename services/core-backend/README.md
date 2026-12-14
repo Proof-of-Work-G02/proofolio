@@ -123,13 +123,48 @@ or any event for a `FAILED` job is acknowledged without changes.
   GitHub or LinkedIn task appends a `JobWarning` to `jobs.warnings`.
 - Once every task is terminal and the CV is `COMPLETED`, the job moves from `QUEUED`
   or `PROCESSING` to `AGGREGATING`. Only the caller that made this change runs
-  aggregation, after commit, through `app.state.aggregate`. Until BE-15 provides
-  aggregation, a placeholder logs the job id.
+  aggregation (below), after commit. Tests can replace it through
+  `app.state.aggregate`.
 - Unknown job or task ids, a task from another job, a wrong `sourceType` or
   `userId`, and messages that fail their schema are not deleted, so they reach
   `processing-results-dlq` after `maxReceiveCount`. Database and S3 errors also
   leave the message for redelivery. `website.*` events are left on the queue until
   BE-18 handles them.
+
+## Profile aggregation (BE-15)
+
+`core_backend.aggregation.ProfileAggregator` builds the unified profile
+(Shared Data Contracts §8) for a job in `AGGREGATING`.
+
+- It reads the result of every `COMPLETED` task from S3 and validates it again.
+  Failed optional sources have no result; their warnings stay in `jobs.warnings`
+  and are not copied into the profile.
+- `build_unified_profile` merges the results:
+  - Scalar fields come from the CV, then LinkedIn. GitHub has no profile-level
+    fields.
+  - List entries are appended in source order (CV, LinkedIn, GitHub) and never
+    reordered. An entry that matches an existing one is merged into it: missing
+    fields are filled, existing values are never replaced. Work experience
+    matches on normalized company and position with overlapping dates; unknown
+    dates never rule a match out.
+  - Skills and links are de-duplicated ignoring case and punctuation.
+  - Each GitHub repository becomes a project listing all its technologies.
+    Only `OBSERVED` technologies are added to skills; `INFERRED` ones are not.
+  - Every value has a provenance entry: a JSON Pointer into the stored document
+    and a pointer into the source result (for a technology, the source entry
+    that carries its `certainty`).
+- The document is validated against `unified-profile.schema.json` and does not
+  repeat `jobId`, `userId` or `profileId`.
+- One transaction locks the job, inserts the profile with
+  `ON CONFLICT (job_id) DO NOTHING`, writes the `profile.ready` outbox row
+  (queue `website-generation`, with `templateId` from `jobs.template_id`) and
+  moves the job `AGGREGATING → GENERATING`. A repeat run finds the profile, or
+  inserts no row, and publishes nothing.
+- An unreadable or invalid result stops aggregation; the job stays `AGGREGATING`
+  until the watchdog fails it with `TIMEOUT`.
+- Golden outputs live in `tests/golden/aggregation/`. After an intended change to
+  the merge rules, regenerate them with `UPDATE_GOLDEN=1 pytest
+  tests/test_aggregation.py` and review the diff.
 
 ## Run locally
 
