@@ -55,6 +55,8 @@ jobs:
       - run: npm run build:templates --prefix ../..
       - run: npm ci --no-audit --no-fund --prefix ../../packages/site-renderer
       - run: npm test --prefix ../../packages/site-renderer
+      # The preview page (FE-30) imports the renderer's dist/ through file:../../packages/site-renderer.
+      - run: npm run build --prefix ../../packages/site-renderer
       - run: npm run lint
       - run: npm test
       - run: npx playwright install --with-deps chromium

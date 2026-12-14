@@ -4,6 +4,7 @@ import { PageLayout } from "./PageLayout.tsx";
 
 export function Layout() {
   const { pathname } = useLocation();
+  const className = layoutClass(pathname);
   const { status, logout, logoutError, isLoggingOut } = useAuth();
   const logoutAction =
     status === "authenticated" ? (
@@ -33,9 +34,16 @@ export function Layout() {
         </Link>
       }
       logoutAction={logoutAction}
-      {...(pathname === "/login" ? { className: "page-layout--login" } : {})}
+      {...(className ? { className } : {})}
     >
       <Outlet />
     </PageLayout>
   );
+}
+
+/** The login page has its own look; the preview page is wide enough for the desktop frame. */
+function layoutClass(pathname: string): string | undefined {
+  if (pathname === "/login") return "page-layout--login";
+  if (/^\/websites\/[^/]+\/preview$/.test(pathname)) return "page-layout--wide";
+  return undefined;
 }

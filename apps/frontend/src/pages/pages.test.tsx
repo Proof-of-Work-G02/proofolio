@@ -67,9 +67,16 @@ describe("pages", () => {
   it("renders the website preview page at /websites/:websiteId/preview", async () => {
     renderRoute("/websites/site-456/preview");
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Website preview" }),
+      await screen.findByRole("heading", { level: 1, name: "Preview your website" }),
     ).toBeInTheDocument();
-    expect(await screen.findByText("Website site-456")).toBeInTheDocument();
+    expect(await screen.findByTitle("Website preview")).toHaveAttribute("sandbox", "");
+    expect(document.querySelector(".page-layout--wide")).toBeInTheDocument();
+  });
+
+  it("shows a not-found message at /websites/:websiteId/preview for an unknown website", async () => {
+    server.use(...scenarioHandlers["not-found"]);
+    renderRoute("/websites/nope/preview");
+    expect(await screen.findByText(/We couldn't find this website/)).toBeInTheDocument();
   });
 
   it("shows the not-found page for unknown URLs", async () => {
