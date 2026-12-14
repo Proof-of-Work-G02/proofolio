@@ -65,6 +65,8 @@ jobs:
       - name: Lint, type-check and test backend services
         env:
           TEST_DATABASE_URL: postgresql://proofolio:proofolio@127.0.0.1:${{ job.services.postgres.ports[5432] }}/postgres
+          # Installed (non-editable) packages cannot find contracts/ by walking up.
+          CONTRACTS_DIR: ${{ github.workspace }}/contracts
         run: python scripts/dev.py backend-test
       - name: Test migrations against PostgreSQL
         env:
