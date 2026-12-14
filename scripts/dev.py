@@ -271,6 +271,10 @@ def cmd_frontend_test() -> None:
         sys.exit(
             "Frontend dependencies are not installed. Run: npm ci (in apps/frontend)"
         )
+    # The preview page (FE-30) imports the renderer's dist/.
+    renderer = ROOT / "packages" / "site-renderer"
+    run(["npm", "ci", "--no-audit", "--no-fund"], cwd=renderer)
+    run(["npm", "run", "build"], cwd=renderer)
     for script in ("lint", "test", "test:storybook", "build", "build-storybook"):
         run(["npm", "run", script], cwd=app)
 

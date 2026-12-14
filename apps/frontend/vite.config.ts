@@ -27,6 +27,8 @@ function dropMockWorkerFromBuild(): Plugin {
 
 export default defineConfig({
   plugins: [react(), dropMockWorkerFromBuild()],
+  // @proofolio/site-renderer is linked from packages/; use the app's single React copy.
+  resolve: { dedupe: ["react", "react-dom"] },
   server: {
     // Matches FRONTEND_URL in the root .env.example, which the Core Backend allows for CORS.
     port: 5173,
@@ -36,7 +38,9 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
-    css: false,
+    // App CSS is skipped in tests, but the preview inlines template theme.css (?raw) into its
+    // frame, and tests compare it per template version.
+    css: { include: [/packages\/templates\/.+\/theme\.css/] },
     // Pin the API origin so tests do not depend on a developer's .env.local.
     env: { VITE_API_BASE_URL: "http://localhost:8000" },
   },

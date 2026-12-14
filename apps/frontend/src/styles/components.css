@@ -358,6 +358,11 @@ input:focus-visible,
   margin: var(--space-7) auto;
 }
 
+/* Preview page (FE-30): room for the 1280px desktop frame plus the stage padding. */
+.page-layout--wide .page-layout__main {
+  width: min(calc(100% - var(--space-5) - var(--space-5)), calc(1280px + 4rem));
+}
+
 .page-layout__logout-actions {
   display: flex;
   align-items: center;
