@@ -1,8 +1,8 @@
-/// <reference types="vitest/config" />
 import react from "@vitejs/plugin-react";
 import { rm } from "node:fs/promises";
 import path from "node:path";
-import { defineConfig, type Plugin } from "vite";
+import type { Plugin } from "vite";
+import { configDefaults, defineConfig } from "vitest/config";
 
 /**
  * public/mockServiceWorker.js (from `npx msw init public/`) is only for `npm run dev:mock`.
@@ -37,6 +37,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     globals: true,
+    exclude: [...configDefaults.exclude, "e2e/**"],
     setupFiles: ["./src/test/setup.ts"],
     // App CSS is skipped in tests, but the preview inlines template theme.css (?raw) into its
     // frame, and tests compare it per template version.
