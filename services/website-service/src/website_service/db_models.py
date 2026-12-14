@@ -34,7 +34,14 @@ class WebsiteBase(DeclarativeBase):
 # Website resolve its foreign keys without treating Core tables as migration targets.
 core_references = MetaData(schema="core")
 core_users = Table("users", core_references, Column("id", Uuid, primary_key=True))
-core_profiles = Table("profiles", core_references, Column("id", Uuid, primary_key=True))
+core_profiles = Table(
+    "profiles",
+    core_references,
+    Column("id", Uuid, primary_key=True),
+    Column("user_id", Uuid, nullable=False),
+    Column("job_id", Uuid, nullable=False),
+    Column("profile_data", JSONB, nullable=False),
+)
 
 
 class Website(UUIDPrimaryKey, CreatedAt, WebsiteBase):

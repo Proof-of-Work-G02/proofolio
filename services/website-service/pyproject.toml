@@ -6,7 +6,14 @@ build-backend = "setuptools.build_meta"
 name = "proofolio-website-service"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["proofolio-shared[db,worker,llm]==0.1.0"]
+dependencies = [
+    "fastapi>=0.115,<1",
+    "proofolio-shared[db,worker,llm]==0.1.0",
+    "uvicorn>=0.34,<1",
+]
+
+[project.optional-dependencies]
+dev = ["httpx>=0.28,<1", "mypy>=1.15,<2", "pytest>=8,<10", "ruff>=0.11,<1"]
 
 [tool.setuptools.packages.find]
 where = ["src", "."]
@@ -27,6 +34,7 @@ select = ["E", "F", "I", "UP"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
+plugins = ["pydantic.mypy"]
 files = ["src", "migrations", "website_generator", "tests"]
 
 [[tool.mypy.overrides]]
@@ -35,6 +43,10 @@ follow_untyped_imports = true
 
 [[tool.mypy.overrides]]
 module = ["jsonschema", "jsonschema.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["boto3", "botocore", "botocore.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

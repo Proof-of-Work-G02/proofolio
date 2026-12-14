@@ -1,5 +1,74 @@
 # Website Service
 
+The FastAPI process serves `GET /health` and runs the `profile.ready` consumer
+and Website outbox relay. HTTP responses carry `X-Request-Id`. JSON logs include
+the request or event correlation IDs.
+
+## Local startup
+
+From the repository root in PowerShell, with Docker running:
+
+```powershell
+py -3.12 -m venv .venv
+$proofolioPython = '.\.venv\Scripts\python.exe'
+& $proofolioPython -m pip install ./services/_shared/python './services/core-backend[dev]' './services/website-service[dev]'
+& $proofolioPython scripts/dev.py up
+Get-Content .env.example | ForEach-Object {
+    if ($_ -match '^([A-Z][A-Z0-9_]*)=(.*)$') {
+        Set-Item -Path ("Env:" + $Matches[1]) -Value $Matches[2]
+    }
+}
+$env:CONTRACTS_DIR = (Resolve-Path .\contracts).Path
+& $proofolioPython -m website_service
+```
+
+Use your local `.env` in the import command if you have customized the Compose
+configuration. From a second terminal, check the HTTP shell:
+
+```powershell
+Invoke-WebRequest http://localhost:8001/health -Headers @{ 'X-Request-Id' = 'be16-local' } |
+    Select-Object StatusCode, Content, Headers
+docker build -f services/website-service/Dockerfile -t proofolio-website-service .
+```
+
+The Dockerfile uses the repository root as its build context and listens on
+container port 8000. Set the database and SQS endpoints to addresses accessible
+from the container.
+
+| Environment variable | Purpose |
+|---|---|
+| `DATABASE_URL` | PostgreSQL with Core and Website migrations applied |
+| `SQS_QUEUE_URL_WEBSITE_GENERATION` | Source queue for `profile.ready` |
+| `SQS_DLQ_URL_WEBSITE_GENERATION` | Direct destination for profile, owner, or job mismatches |
+| `SQS_QUEUE_URL_PROCESSING_RESULTS` | Destination for Website outbox events |
+| `AWS_REGION`, `AWS_ENDPOINT_URL_SQS` | AWS region and optional local ElasticMQ endpoint |
+| `CONTRACTS_DIR`, `TEMPLATE_REGISTRY_PATH` | Overrides for the bundled schemas and versioned manifest registry |
+| `WEBSITE_SERVICE_PORT`, `LOG_LEVEL` | HTTP port (host default 8001) and JSON log level |
+
+Use the local AWS credentials in `.env.example` for ElasticMQ and task-role
+credentials on AWS. The queue permissions are receive, visibility changes and
+delete on the source, plus send on results and the generation DLQ. The service
+reads `core.profiles` and writes only the Website schema.
+
+## Generation and delivery
+
+Intake validates the event, checks the profile's owner and job, and inserts
+or locks the website by `profile_id`. An active lease defers the message for the
+remaining seconds. An expired or unset lease on a `GENERATING` row can be
+claimed. The worker renews the 15-minute lease and the message visibility every
+minute while generating. The lease timestamp fences renewal and persistence.
+
+The generator runs outside a database transaction. Successful and failed outcomes
+commit together with their result events in `website.outbox`. The shared relay
+publishes them to `processing-results` at least once. The request is acknowledged
+after the commit. A duplicate for a completed draft or a recorded failure is
+acknowledged. The retry flow in BE-24 must set the same row back to `GENERATING`
+before sending another event. Any active lease set by that flow uses the normal
+visibility deferral. Ownership mismatches are copied to the DLQ before the
+original is acknowledged. Invalid event payloads reach the DLQ via SQS redrive.
+
+## Database
+
 The database package owns `website.websites` and `website.outbox`.
 `public.alembic_version_website` tracks its Alembic history. The foreign keys to
 `core.users` and `core.profiles` require Core migrations to run first. Roll back
@@ -40,4 +109,42 @@ from the profile. A profile that cannot fill the required template sections
 raises `AI_OUTPUT_INVALID`.
 
 Run `python scripts/dev.py backend-test` from the repository root to verify the
-generator with the Classic and Minimal manifest fixtures.
+generator with the Classic and Minimal manifest fixtures. Local startup can use
+`LLM_PROVIDER=fake` as configured in `.env.example`. The intake tests inject a
+deterministic schema-valid generator and manually construct `profile.ready`
+events so they can run independently of BE-15 and the LLM provider.
+
+## Verification
+
+Start the local PostgreSQL container with
+`docker compose --env-file .env.example -f infra/compose/docker-compose.yml up -d --wait postgres`,
+or use another PostgreSQL server. The URL must point to a maintenance database
+with `CREATEDB` access. The tests create and clean up their own databases.
+
+```powershell
+$proofolioPython = '.\.venv\Scripts\python.exe'
+$env:TEST_DATABASE_URL = 'postgresql://proofolio:proofolio@localhost:5432/postgres'
+& $proofolioPython scripts/dev.py backend-test
+& $proofolioPython scripts/dev.py migration-test
+```
+
+For a queue check, use a local test profile with no website yet. Set the three
+shell variables below to the UUIDs on its persisted profile row and run this
+in a terminal with the local settings loaded.
+
+```powershell
+@{
+    schemaVersion = 1
+    eventId = [guid]::NewGuid().ToString()
+    event = 'profile.ready'
+    occurredAt = [datetime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+    jobId = $testJobId
+    userId = $testUserId
+    profileId = $testProfileId
+    templateId = 'minimal'
+} | ConvertTo-Json -Compress | & $proofolioPython -c "import boto3, os, sys; sqs = boto3.client('sqs', endpoint_url=os.environ['AWS_ENDPOINT_URL_SQS'], region_name=os.environ['AWS_REGION']); print(sqs.send_message(QueueUrl=os.environ['SQS_QUEUE_URL_WEBSITE_GENERATION'], MessageBody=sys.stdin.read())['MessageId'])"
+```
+
+Check for a `PREVIEW_READY` row in `website.websites` and a matching sent
+`website.generated` row in `website.outbox`. The same event is delivered to
+`processing-results`.

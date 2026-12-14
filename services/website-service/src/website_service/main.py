@@ -1,0 +1,132 @@
+import asyncio
+import logging
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+from typing import Literal
+from uuid import uuid4
+
+import boto3
+from botocore.config import Config
+from fastapi import FastAPI
+from proofolio_db.migrations import psycopg_url
+from proofolio_outbox import OutboxRelay
+from proofolio_templates import latest_templates
+from proofolio_worker.logging import log_context
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from website_generator import generate_draft
+from website_service.config import Settings
+from website_service.consumer import Generator, ProfileReadyConsumer
+from website_service.db_models import WebsiteOutbox
+from website_service.generation import RESULTS_QUEUE, GenerationStore
+from website_service.validation import validator
+
+logger = logging.getLogger(__name__)
+REQUEST_ID_HEADER = "X-Request-Id"
+
+
+class RequestContextMiddleware:
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        request_id = Headers(scope=scope).get(REQUEST_ID_HEADER, "")
+        if not (request_id.strip() and request_id.isascii() and request_id.isprintable()):
+            request_id = str(uuid4())
+
+        async def send_with_request_id(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                MutableHeaders(scope=message)[REQUEST_ID_HEADER] = request_id
+                logger.info(
+                    "HTTP response started",
+                    extra={"event": "http.response", "statusCode": message["status"]},
+                )
+            await send(message)
+
+        with log_context(requestId=request_id):
+            await self.app(scope, receive, send_with_request_id)
+
+
+async def _run_loop(run_once: Callable[[], bool], stop: asyncio.Event) -> None:
+    while not stop.is_set():
+        try:
+            if await asyncio.to_thread(run_once):
+                continue
+        except Exception:
+            logger.exception("Background iteration failed", extra={"event": run_once.__qualname__})
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=1)
+        except TimeoutError:
+            pass
+
+
+def create_app(settings: Settings, generator: Generator = generate_draft) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        templates = latest_templates()
+        for name in (
+            "events/profile.ready",
+            "events/website.generated",
+            "events/website.failed",
+            "profile/unified-profile",
+            "website/website-draft",
+        ):
+            validator(name)
+        engine = create_engine(
+            psycopg_url(str(settings.database_url)), pool_pre_ping=True, hide_parameters=True
+        )
+        try:
+            sqs = boto3.client(
+                "sqs",
+                endpoint_url=str(settings.aws_endpoint_url_sqs)
+                if settings.aws_endpoint_url_sqs
+                else None,
+                region_name=settings.aws_region,
+                config=Config(
+                    connect_timeout=5, read_timeout=15, retries={"total_max_attempts": 2}
+                ),
+            )
+            factory = sessionmaker(engine)
+            consumer = ProfileReadyConsumer(
+                GenerationStore(factory),
+                sqs,
+                str(settings.sqs_queue_url_website_generation),
+                str(settings.sqs_dlq_url_website_generation),
+                templates,
+                generator,
+            )
+            relay = OutboxRelay(
+                factory,
+                WebsiteOutbox,
+                {RESULTS_QUEUE: str(settings.sqs_queue_url_processing_results)},
+                sqs,
+            )
+            stop = asyncio.Event()
+            try:
+                async with asyncio.TaskGroup() as tasks:
+                    tasks.create_task(_run_loop(consumer.run_once, stop))
+                    tasks.create_task(_run_loop(relay.run_once, stop))
+                    try:
+                        yield
+                    finally:
+                        stop.set()
+            finally:
+                sqs.close()
+        finally:
+            engine.dispose()
+
+    app = FastAPI(openapi_url=None, redirect_slashes=False, lifespan=lifespan)
+    app.add_middleware(RequestContextMiddleware)
+
+    @app.get("/health")
+    async def health() -> dict[str, Literal["ok"]]:
+        return {"status": "ok"}
+
+    return app

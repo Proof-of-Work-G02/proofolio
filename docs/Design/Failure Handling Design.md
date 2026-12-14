@@ -130,7 +130,7 @@ Adds: `profileId` (required), `websiteId` (optional, because the row may not exi
 ### 3.5 Producer rules
 
 1. Write any partial result to S3 only if it is complete and valid. Never publish a failure event that points at a half-written result.
-2. Publish the failure event first, then delete the request message. If the publish fails, do not delete the message. The message is redelivered and the failure is attempted again.
+2. The Website Service commits the outcome and failure event in its transactional outbox before deleting the request. Workers without a database publish the failure event before deleting the request. If that publish fails, SQS redelivers the request.
 3. A failure event is idempotent by `taskId` (processing) or `profileId` (website). Core ignores a failure for a task that is already `COMPLETED`, and a completion for a task that is already `FAILED` within the same attempt (see §7.3).
 4. Never include user personal data in `errorMessage` or logs.
 
@@ -267,7 +267,7 @@ Owner: Website Service. Synchronised to the job by events (`website.generated`, 
 | Status | Meaning | Terminal |
 | --- | --- | --- |
 | `GENERATING` | Row created, draft being produced | No |
-| `GENERATION_FAILED` | Draft could not be produced | Yes (until a new job) |
+| `GENERATION_FAILED` | Draft could not be produced | Yes (until an explicit retry) |
 | `PREVIEW_READY` | Draft stored and valid | No |
 | `PUBLISHING` | Slug reserved, assets being uploaded | No |
 | `PUBLISH_FAILED` | Publishing failed after slug reservation | No (can be retried) |
@@ -328,6 +328,7 @@ Notes:
 on message profile.ready (jobId, userId, profileId, templateId):
   1. Validate against schema. Poison → leave unacked (goes to DLQ).
   2. Verify the profile exists and belongs to userId and jobId (read-only).
+     For a mismatch, send to the DLQ and then acknowledge the original.
   3. Atomically claim the generation:
        INSERT INTO websites (id, user_id, profile_id, template_id, status,
                              generation_lease_expires_at)
@@ -335,24 +336,21 @@ on message profile.ready (jobId, userId, profileId, templateId):
        ON CONFLICT (profile_id) DO NOTHING
        RETURNING id;
   4. If a row was returned → this worker owns the generation. Go to step 6.
-  5. Otherwise read the existing row and decide:
-       status = PREVIEW_READY | PUBLISHING | PUBLISH_FAILED | PUBLISHED
-            → work is already done. Re-publish website.generated (harmless, idempotent in Core).
-              Delete the message.
+  5. Otherwise lock the existing row and decide:
+       status = PREVIEW_READY | PUBLISHING | PUBLISH_FAILED | PUBLISHED | UNPUBLISHED
+            → work is already done. Delete the message.
        status = GENERATION_FAILED
             → failure was already reported. Delete the message.
        status = GENERATING and lease not expired
             → another worker is on it. Do NOT delete the message.
               Set visibility to the lease remainder so it is retried later.
-       status = GENERATING and lease expired
-            → previous worker died. Take over atomically:
-              UPDATE websites SET generation_lease_expires_at = now() + interval '15 min'
-              WHERE id = :id AND status = 'GENERATING' AND generation_lease_expires_at < now()
-              (1 row updated → this worker now owns it. 0 rows → someone else did, re-evaluate.)
-  6. Generate and validate the draft. Extend visibility and renew the lease while working.
-  7. UPDATE websites SET draft_content = ..., status = 'PREVIEW_READY'
-        WHERE id = :id AND status = 'GENERATING'.
-  8. Publish website.generated. Delete the message.
+       status = GENERATING and lease expired or unset
+            → take over by setting a fresh lease while holding the row lock.
+  6. Generate and validate the draft outside a database transaction.
+     Extend visibility and renew the lease while working.
+  7. Verify the status and the current, unexpired lease while holding the row lock.
+     Commit the website outcome and result outbox row in the same transaction.
+  8. Delete the message. The outbox relay publishes the result.
 ```
 
 Why this is safe:
@@ -360,17 +358,17 @@ Why this is safe:
 - Two workers racing on the same message: only one `INSERT ... ON CONFLICT DO NOTHING` returns a row. The other falls into step 5.
 - A duplicate that arrives **after** completion does not regenerate anything and does not call the LLM again.
 - A duplicate that arrives **during** generation is not acknowledged, so if the owner crashes the message is still available for recovery. This is why step 5 must not simply delete it.
-- If the worker crashes after step 7 but before step 8, the next delivery finds `PREVIEW_READY` and re-publishes `website.generated`. Core must treat that event idempotently (it already must, by §8.1 of the SQS contracts).
+- If the worker crashes after step 7 but before step 8, the next delivery acknowledges the final website status and the relay still has the committed outbox row. Core must treat event redeliveries idempotently (§8.1 of the SQS contracts).
 
 ### 7.3 Core Backend: same treatment upstream
 
-Duplicates of `profile.ready` are only possible if Core publishes it more than once. Core should also be safe:
+Core must also tolerate duplicate source results:
 
 - Aggregation is guarded by the transition `PROCESSING → AGGREGATING` (compare-and-set). Only the caller that changes one row proceeds. A second `processing.completed` that arrives afterwards changes zero rows and is ignored.
 - Profile insert uses `UNIQUE(profiles.job_id)` with `ON CONFLICT DO NOTHING`.
 - `profile.ready` is published through a **transactional outbox**: the profile row, the `AGGREGATING → GENERATING` transition and an `outbox` row are written in one transaction. A relay publishes from the outbox and marks rows sent. If the relay crashes between publish and mark, the event is published twice. That is acceptable, because §7.2 handles it.
 
-> Use the outbox for the events Core publishes (`cv.extract.requested`, `github.analyze.requested`, `linkedin.extract.requested`, `profile.ready`). The services that publish `processing.completed`, `processing.failed`, `website.generated`, etc. do not have a DB of their own in the CV/GitHub/LinkedIn case, so they rely on "publish, then delete the request message, otherwise redeliver" (§3.5).
+> Core and Website each use their own outbox. The CV, GitHub and LinkedIn workers do not have a database and publish their results before deleting the request (§3.5).
 
 ### 7.4 Stale and out-of-order events in Core
 
