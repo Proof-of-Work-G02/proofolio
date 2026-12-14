@@ -3,6 +3,18 @@
 Owner: AI team. Reads an uploaded CV and turns it into a `CVExtractionResult`
 (see `docs/Service Architecture & Communication/CV Extraction Service.md`).
 
+## Run with Docker
+
+From the repository root, start the worker and its ElasticMQ and RustFS dependencies with Docker Compose.
+
+```sh
+docker compose up cv-extraction
+```
+
+For an end-to-end check, run `make demo-cv` (or `python scripts/dev.py demo-cv`). This also works from a stopped stack. It starts the worker, uploads a synthetic PDF, sends a fresh `cv.extract.requested` message, and prints the validated JSON from the extraction-results bucket. Each run prints its own S3 key. The worker stays available for more messages. Run `make down` to stop the stack and keep its data.
+
+Compose sets `AWS_ENDPOINT_URL_SQS`, `AWS_ENDPOINT_URL_S3`, `SQS_QUEUE_URL_CV_EXTRACTION`, and `SQS_QUEUE_URL_PROCESSING_RESULTS` to the in-network addresses. To customize the local defaults, copy the root `.env.example` to `.env`. The two buckets are `S3_BUCKET_UPLOADS` and `S3_BUCKET_EXTRACTION_RESULTS`. The default `LLM_PROVIDER=fake` returns the bundled example profile so the demo runs without an API key. For live extraction, set `LLM_PROVIDER=anthropic`, `ANTHROPIC_API_KEY`, and the desired `LLM_MODEL_EXTRACTION` in the ignored `.env`.
+
 ## What it does (AI-11)
 
 `python -m cv_extraction` runs the worker. For each `cv.extract.requested` message:
@@ -30,7 +42,7 @@ ids always come from the request.
 | Model never gives a valid profile (3 tries, each told what was wrong) | `AI_OUTPUT_INVALID` | no |
 | Storage, queue or provider outage | transient | yes (SQS redelivery, then DLQ) |
 
-`processing.failed` is published by AI-15; until then a permanent failure is only logged.
+The worker publishes `processing.failed` for a permanent failure before acknowledging the request.
 
 Environment: `SQS_QUEUE_URL_CV_EXTRACTION`, `SQS_QUEUE_URL_PROCESSING_RESULTS`,
 `S3_BUCKET_UPLOADS`, `S3_BUCKET_EXTRACTION_RESULTS`, the `LLM_*` variables and the `CV_*` limits.

@@ -4,6 +4,18 @@ Worker that reads `github.analyze.requested`, analyses the user's public reposit
 `GitHubAnalysisResult` (`contracts/schemas/extraction/github-result.schema.json`). AI-13 is the
 GitHub API client (`github_analysis.GitHubClient`), AI-14 the worker described next.
 
+## Run with Docker
+
+Copy the root `.env.example` to `.env`. Set `GITHUB_TOKEN` to a server-side token that can read public repositories. For live project summaries, set `LLM_PROVIDER=anthropic`, `ANTHROPIC_API_KEY`, and the desired `LLM_MODEL_EXTRACTION`. The offline tests below replay recorded GitHub responses and supply model responses for the summarizer.
+
+From the repository root, start the worker and its ElasticMQ and RustFS dependencies with Docker Compose.
+
+```sh
+docker compose up github-analysis
+```
+
+Compose supplies `AWS_ENDPOINT_URL_SQS`, `AWS_ENDPOINT_URL_S3`, `SQS_QUEUE_URL_GITHUB_ANALYSIS`, and `SQS_QUEUE_URL_PROCESSING_RESULTS`. Results go to `S3_BUCKET_EXTRACTION_RESULTS`. The GitHub limits below and the shared `LLM_*` settings can be overridden in the ignored `.env`. Run `make down` to stop the stack.
+
 ## The worker (AI-14)
 
 Run it with `python -m github_analysis` (needs `SQS_QUEUE_URL_GITHUB_ANALYSIS`,

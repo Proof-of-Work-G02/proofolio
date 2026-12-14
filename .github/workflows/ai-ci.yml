@@ -35,13 +35,19 @@ jobs:
               - 'contracts/**'
               - 'tests/fixtures/**'
               - 'scripts/dev.py'
+              - 'scripts/demo_cv.py'
+              - 'infra/compose/**'
+              - 'compose.yaml'
+              - '.env.example'
+              - '.dockerignore'
+              - 'Makefile'
               - '.github/workflows/ai-ci.yml'
   run:
     name: ai-ci (run)
     needs: changes
     if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -71,11 +77,15 @@ jobs:
         run: python scripts/dev.py up --skip-migrations
       - name: Integration test against the local stack
         run: python scripts/dev.py worker-integration
+      - name: Build all AI worker images
+        run: docker compose build cv-extraction linkedin-extraction github-analysis
+      - name: Submit a sample CV and verify its stored result
+        run: make demo-cv
       - name: Container logs
         if: failure()
         run: |
-          docker compose --env-file .env.example -f infra/compose/docker-compose.yml ps -a
-          docker compose --env-file .env.example -f infra/compose/docker-compose.yml logs --no-color --tail 200
+          docker compose --profile ai ps -a
+          docker compose --profile ai logs --no-color --tail 200
   ai-ci:
     needs: [changes, run]
     if: always()
