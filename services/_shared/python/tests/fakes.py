@@ -7,7 +7,7 @@ import uuid
 from typing import Any
 
 from proofolio_contracts.models import CvExtractRequested
-from proofolio_worker import Handler, Result
+from proofolio_worker import Handler, Result, extraction_result_key
 from proofolio_worker.s3 import ObjectNotFound
 
 
@@ -104,7 +104,7 @@ class EchoHandler(Handler[CvExtractRequested]):
         self.failed_attempts: list[int] = []
 
     def result_key(self, event: CvExtractRequested) -> str:
-        return f"{event.jobId}/{event.taskId}/cv.json"
+        return extraction_result_key(event.jobId, event.taskId, "cv.json", event.attempt)
 
     def handle(self, event: CvExtractRequested) -> Result:
         self.calls += 1

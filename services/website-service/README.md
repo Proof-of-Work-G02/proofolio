@@ -121,10 +121,30 @@ The generator runs outside a database transaction. Successful and failed outcome
 commit together with their result events in `website.outbox`. The shared relay
 publishes them to `processing-results` at least once. The request is acknowledged
 after the commit. A duplicate for a completed draft or a recorded failure is
-acknowledged. The retry flow in BE-24 must set the same row back to `GENERATING`
-before sending another event. Any active lease set by that flow uses the normal
-visibility deferral. Ownership mismatches are copied to the DLQ before the
-original is acknowledged. Invalid event payloads reach the DLQ via SQS redrive.
+acknowledged. Ownership mismatches are copied to the DLQ before the original is
+acknowledged. Invalid event payloads reach the DLQ via SQS redrive.
+
+## Retry generation (BE-24)
+
+Core calls the bodyless `POST /internal/websites/{websiteId}/retry-generation`
+with the same timestamp, signed actor and HMAC headers as preview. The signed
+actor must own the website. A missing or invalid signature returns
+`401 UNAUTHENTICATED`, an unknown or foreign website returns `404 NOT_FOUND`,
+and any state other than `GENERATION_FAILED` returns `409 JOB_NOT_RETRYABLE`.
+
+A successful reset clears the error fields and reserves generation on the same
+website row with a fresh five-minute lease. The response is an empty `200`.
+The reservation has no worker owner. The original delivery uses the profile's
+PostgreSQL creation time, and Core timestamps the retry on the same database
+clock after the reset commits. While the reservation is unclaimed, intake
+discards deliveries timestamped before it. The retry message claims the normal
+15-minute worker lease immediately, including after the reservation deadline.
+Workers hold one active lease at a time and can renew or persist work only while
+their lease token still matches.
+
+Run the [Core retry integration tests](../core-backend/README.md#retry-a-failed-job-be-24)
+to exercise the signed private endpoint, reset-state checks, and claim without
+waiting for the reservation to expire.
 
 ## Database
 

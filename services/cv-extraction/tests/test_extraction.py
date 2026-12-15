@@ -136,7 +136,7 @@ def test_new_event_for_an_existing_result_skips_the_model_and_publishes_again() 
     assert rig.run() == "reused"  # new eventId, same job and task
     assert len(rig.llm.calls) == 1  # the model was NOT called again
     first, second = rig.publisher.completed
-    assert (first.resultS3Key, second.resultS3Key) == ("job-1/task-1/cv.json",) * 2
+    assert (first.resultS3Key, second.resultS3Key) == ("job-1/task-1/attempt-2/cv.json",) * 2
     assert first.eventId != second.eventId
 
 
@@ -160,7 +160,7 @@ def test_completed_event_is_valid_and_echoes_the_attempt() -> None:
     event = rig.publisher.completed[0]
     assert (event.jobId, event.taskId, event.sourceType.value) == ("job-1", "task-1", "CV")
     assert (event.status, event.attempt) == ("COMPLETED", 2)
-    stored = rig.store.objects[(RESULTS, "job-1/task-1/cv.json")]  # result first, then the event
+    stored = rig.store.objects[(RESULTS, "job-1/task-1/attempt-2/cv.json")]
     assert stored["profile"] == expected_profile(case)
     assert rig.sqs.deleted  # the request message is deleted only after both
 
@@ -172,7 +172,7 @@ def test_failed_publish_keeps_the_message_and_the_retry_does_not_call_the_model(
     rig.llm.queue(expected_profile(case))
     assert rig.run() == "retry"
     assert not rig.sqs.deleted
-    assert (RESULTS, "job-1/task-1/cv.json") in rig.store.objects  # saved before publishing
+    assert (RESULTS, "job-1/task-1/attempt-2/cv.json") in rig.store.objects
 
     rig.publisher.fail = False
     assert rig.run() == "reused"  # the redelivery

@@ -83,6 +83,19 @@ def test_result_already_in_s3_from_earlier_run_skips_work() -> None:
     assert len(sqs.deleted) == 1
 
 
+def test_retry_runs_once_and_keeps_the_older_result_separate() -> None:
+    worker, sqs, store, handler = make([cv_body(attempt=2), cv_body(attempt=2), cv_body()])
+    first_key = "job-456/task-789/cv.json"
+    retry_key = "job-456/task-789/attempt-2/cv.json"
+    store.put_json("extraction-results", first_key, {"old": True})
+
+    assert worker.poll_once() == 3
+    assert handler.calls == 1
+    assert handler.completed == [(retry_key, False), (retry_key, True), (first_key, True)]
+    assert store.objects[("extraction-results", first_key)] == {"old": True}
+    assert len(sqs.deleted) == 3
+
+
 class Failing(EchoHandler):
     def __init__(self, exc: Exception) -> None:
         super().__init__()

@@ -15,6 +15,9 @@ from website_service.db_models import Website, WebsiteOutbox, core_profiles
 from website_service.validation import validator
 
 LEASE_DURATION = timedelta(minutes=15)
+# A shorter lease marks a retry reservation without introducing a worker token
+# before a message is available. Owned leases always use LEASE_DURATION.
+RETRY_RESERVATION_DURATION = timedelta(minutes=5)
 RESULTS_QUEUE = "processing-results"
 
 
@@ -44,12 +47,40 @@ def _database_time(db: Session) -> datetime:
     # Read wall-clock time after acquiring the row lock, even if it blocked.
     now = db.scalar(select(func.clock_timestamp(type_=DateTime(timezone=True))))
     assert isinstance(now, datetime)
-    return now
+    return now.astimezone(UTC)
+
+
+def _retry_reserved(website: Website) -> bool:
+    expires_at = website.generation_lease_expires_at
+    return (
+        expires_at is not None
+        and expires_at.astimezone(UTC) - website.updated_at.astimezone(UTC)
+        == RETRY_RESERVATION_DURATION
+    )
 
 
 class GenerationStore:
     def __init__(self, factory: sessionmaker[Session]) -> None:
         self.factory = factory
+
+    def reset_failed(self, website_id: UUID, actor: UUID) -> ErrorCode | None:
+        with self.factory.begin() as db:
+            website = db.scalar(
+                select(Website)
+                .where(Website.id == website_id, Website.user_id == actor)
+                .with_for_update()
+            )
+            if website is None:
+                return ErrorCode.NOT_FOUND
+            if website.status != WebsiteStatus.GENERATION_FAILED:
+                return ErrorCode.JOB_NOT_RETRYABLE
+
+            now = _database_time(db)
+            website.status = WebsiteStatus.GENERATING
+            website.error_code = website.error_message = None
+            website.generation_lease_expires_at = now + RETRY_RESERVATION_DURATION
+            website.updated_at = now
+        return None
 
     def claim(self, event: ProfileReady) -> Claim | int | None:
         """Return ownership, seconds to defer, or None for a completed delivery."""
@@ -89,14 +120,19 @@ class GenerationStore:
             ).one()
             if website.user_id != user_id:
                 raise RejectedProfile
-            # A user retry first returns GENERATION_FAILED to GENERATING (BE-24).
             if website.status != WebsiteStatus.GENERATING:
                 return None
 
             now = _database_time(db)
             expires_at = website.generation_lease_expires_at
-            if expires_at is not None and expires_at > now:
-                return ceil((expires_at - now).total_seconds())
+            if expires_at is not None:
+                if _retry_reserved(website):
+                    # Ignore messages published by Core before the signed reset.
+                    # The retry relay timestamps its message after reset commits.
+                    if event.occurredAt < website.updated_at.astimezone(UTC):
+                        return None
+                elif expires_at > now:
+                    return ceil((expires_at - now).total_seconds())
 
             expires_at = now + LEASE_DURATION
             website.generation_lease_expires_at = expires_at
@@ -172,7 +208,7 @@ class GenerationStore:
     @staticmethod
     def _lock_website(db: Session, lease: Lease) -> Website | None:
         # A renewal replaces the expiry token, and a reclaim replaces it after expiry.
-        return db.scalars(
+        website = db.scalar(
             select(Website)
             .where(
                 Website.id == lease.website_id,
@@ -180,4 +216,7 @@ class GenerationStore:
                 Website.generation_lease_expires_at == lease.expires_at,
             )
             .with_for_update()
-        ).one_or_none()
+        )
+        if website is None or _retry_reserved(website):
+            return None
+        return website

@@ -25,12 +25,15 @@ class OutboxRelay:
         queue_urls: Mapping[str, str],
         sqs: Any,
         after_send: Callable[[Session, Any], None] | None = None,
+        *,
+        before_send: Callable[[Session, Any], bool] | None = None,
     ) -> None:
         self.factory = factory
         self.outbox_model = outbox_model
         self.queue_urls = queue_urls
         self.sqs = sqs
         self.after_send = after_send
+        self.before_send = before_send
         self.retry_after: dict[UUID, float] = {}
 
     def run_once(self) -> bool:
@@ -60,6 +63,9 @@ class OutboxRelay:
                 if row is None:
                     return False
                 row_id = row.id
+                if self.before_send is not None and not self.before_send(db, row):
+                    # The callback can commit preparation for a later send.
+                    return True
                 self.sqs.send_message(
                     QueueUrl=self.queue_urls[row.queue],
                     MessageBody=json.dumps(row.payload, separators=(",", ":")),

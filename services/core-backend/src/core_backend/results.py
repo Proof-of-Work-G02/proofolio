@@ -38,6 +38,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from core_backend.config import Settings
 from core_backend.db_models import ExtractionResult, Job, JobTask, Profile
 from core_backend.failures import (
+    REQUIRED_SOURCE,
     SOURCE_STAGES,
     Aggregate,
     Failure,
@@ -456,10 +457,14 @@ def _ignored(
     job: Job, task: JobTask, attempt: int, event: ProcessingCompleted | ProcessingFailed
 ) -> bool:
     reason = None
-    if job.status == "FAILED":
+    if attempt != task.attempt:
+        reason = "stale attempt" if attempt < task.attempt else "future attempt"
+    elif job.status == "FAILED" and not (
+        job.failed_stage == FailureStage.CV_EXTRACTION
+        and job.failed_retryable is True
+        and task.source_type != REQUIRED_SOURCE
+    ):
         reason = "job already failed"
-    elif attempt != task.attempt:
-        reason = "stale attempt"
     elif task.status != "PENDING":
         reason = f"task already {task.status}"
     if reason is None:

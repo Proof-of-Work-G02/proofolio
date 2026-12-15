@@ -25,6 +25,7 @@ from website_service.generation import RESULTS_QUEUE, GenerationStore
 from website_service.preview import router as preview_router
 from website_service.publish import PUBLISH_EVENT, PUBLISH_QUEUE
 from website_service.publish import router as publish_router
+from website_service.retry import router as retry_router
 from website_service.validation import validator
 
 logger = logging.getLogger(__name__)
@@ -138,6 +139,7 @@ def create_app(settings: Settings, generator: Generator = generate_draft) -> Fas
     app.add_middleware(RequestContextMiddleware)
     app.include_router(preview_router)
     app.include_router(publish_router)
+    app.include_router(retry_router)
 
     @app.get("/health")
     async def health() -> dict[str, Literal["ok"]]:

@@ -12,7 +12,7 @@ from proofolio_worker.errors import (
     WorkerError,
 )
 from proofolio_worker.failure import FailureReporter, build_processing_failed
-from proofolio_worker.handler import Handler, Result
+from proofolio_worker.handler import Handler, Result, extraction_result_key
 from proofolio_worker.logging import configure_logging, log_context
 from proofolio_worker.publisher import EventPublisher, SqsPublisher, new_event_fields
 from proofolio_worker.s3 import ObjectNotFound, ObjectStore, S3Client
@@ -37,6 +37,7 @@ __all__ = [
     "WorkerError",
     "build_processing_failed",
     "configure_logging",
+    "extraction_result_key",
     "log_context",
     "new_event_fields",
     "parse_event",

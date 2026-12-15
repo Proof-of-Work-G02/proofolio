@@ -574,12 +574,13 @@ The Website Service must enforce slug uniqueness independently of frontend avail
 5. Otherwise lock the existing row:
    - `PREVIEW_READY`, `PUBLISHING`, `PUBLISH_FAILED`, `PUBLISHED` or `UNPUBLISHED`: generation is complete. Delete the message. The outbox relay handles result delivery.
    - `GENERATION_FAILED`: the failure was already reported. Delete the message.
-   - `GENERATING` with an unexpired lease: another worker is on it. Do **not** delete the message; set its visibility to the lease remainder.
+   - `GENERATING` with a retry reservation: discard a delivery timestamped before the reset. A retry delivery timestamped after the reset immediately claims a full worker lease.
+   - `GENERATING` with an unexpired worker lease: another worker is on it. Do **not** delete the message; set its visibility to the lease remainder.
    - `GENERATING` with an expired or unset lease: take over by setting a fresh lease while holding the row lock. Continue from step 4.
 
 A duplicate that arrives after completion does not regenerate anything or call the LLM again. The lease is 15 minutes.
 
-**Retry of a failed generation.** The retry **reuses the same website row**. Core calls the internal `retry-generation` endpoint (HTTP API Contracts §4.3), which resets `GENERATION_FAILED → GENERATING` with a fresh lease, and then re-publishes `profile.ready` for the same `profileId`. A stale duplicate arriving later for a `GENERATION_FAILED` row is still just deleted.
+**Retry of a failed generation.** Core's outbox relay calls the signed, bodyless `POST /internal/websites/{websiteId}/retry-generation` (HTTP API Contracts §4.3). The Website Service verifies the actor and locks the existing row. An owned `GENERATION_FAILED` website moves to `GENERATING`, clears its error fields, and receives a fresh reservation lease in one transaction. The endpoint returns an empty `200` after commit, or `409 JOB_NOT_RETRYABLE` for any other website state. Core then republishes `profile.ready` for the same profile and template. No retry attempt field is added to website events.
 
 **Publishing failures.** The publishing consumer reads `website-publishing` (with `website-publishing-dlq`). A failed publish sets the website to `PUBLISH_FAILED`, publishes `website.failed` with `stage = WEBSITE_PUBLISHING`, and Core returns the job to `PREVIEW_READY` so the user can try again. Because `index.html` is uploaded last and publishing is idempotent for the same website and slug, a repeated publish is safe.
 

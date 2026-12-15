@@ -24,6 +24,7 @@ from proofolio_worker import (
     PermanentError,
     Result,
     TransientError,
+    extraction_result_key,
     new_event_fields,
 )
 
@@ -68,7 +69,7 @@ class LinkedInExtractionHandler(Handler[LinkedinExtractRequested]):
         )
 
     def result_key(self, event: LinkedinExtractRequested) -> str:
-        return f"{event.jobId}/{event.taskId}/linkedin.json"
+        return extraction_result_key(event.jobId, event.taskId, "linkedin.json", event.attempt)
 
     def handle(self, event: LinkedinExtractRequested) -> Result:
         try:

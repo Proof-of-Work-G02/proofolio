@@ -24,6 +24,7 @@ from proofolio_worker import (
     PermanentError,
     Result,
     TransientError,
+    extraction_result_key,
     new_event_fields,
 )
 
@@ -68,7 +69,7 @@ class CvExtractionHandler(Handler[CvExtractRequested]):
         )
 
     def result_key(self, event: CvExtractRequested) -> str:
-        return f"{event.jobId}/{event.taskId}/cv.json"
+        return extraction_result_key(event.jobId, event.taskId, "cv.json", event.attempt)
 
     def handle(self, event: CvExtractRequested) -> Result:
         try:
