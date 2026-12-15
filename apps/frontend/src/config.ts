@@ -7,6 +7,10 @@
  * VITE_API_BASE_URL is the Core Backend origin (for example http://localhost:8000).
  * The frontend talks only to the Core Backend, and only under /api
  * (HTTP API Contracts §2.1 and §3), so the /api prefix is added here, not in the env file.
+ *
+ * VITE_AUTH_GOOGLE_ENABLED / VITE_AUTH_GITHUB_ENABLED (FE-36) turn on the matching login
+ * button. Set one to "true" only when that OAuth app is registered and its client id and
+ * secret are in the Core Backend's environment; anything else (or unset) keeps it disabled.
  */
 
 const DEV_DEFAULT_API_ORIGIN = "http://localhost:8000";
@@ -33,6 +37,19 @@ export function parseApiOrigin(raw: string | undefined, isDev: boolean): string 
   return url.origin;
 }
 
+/** True only for the exact text "true" (case and surrounding spaces ignored). */
+export function parseFlag(raw: string | undefined): boolean {
+  return raw?.trim().toLowerCase() === "true";
+}
+
+/**
+ * The demo login (Core's local-only `POST /auth/test-login`) is shown only in the Vite dev
+ * server or a mock build, never in a production build.
+ */
+export function isDemoLoginAvailable(isDev: boolean, mocks: boolean): boolean {
+  return isDev || mocks;
+}
+
 const apiOrigin = parseApiOrigin(import.meta.env.VITE_API_BASE_URL, import.meta.env.DEV);
 
 /**
@@ -48,4 +65,11 @@ export const config = {
   apiBaseUrl: `${apiOrigin}/api`,
   /** True in `npm run dev:mock`: API calls are answered by the MSW browser worker. */
   useMocks,
+  /** Which OAuth login buttons are enabled in this build. */
+  authProviders: {
+    google: parseFlag(import.meta.env.VITE_AUTH_GOOGLE_ENABLED),
+    github: parseFlag(import.meta.env.VITE_AUTH_GITHUB_ENABLED),
+  },
+  /** Show "Continue with demo account" (dev server and mock mode only). */
+  showDemoLogin: isDemoLoginAvailable(import.meta.env.DEV, useMocks),
 } as const;
