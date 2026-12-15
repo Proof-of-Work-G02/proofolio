@@ -279,3 +279,39 @@ def test_website_events_fill_job_status_response(
         "alex-popescu",
         "https://alex-popescu.ourdomain.com/",  # normalised by the response model
     )
+
+
+@pytest.mark.parametrize(
+    ("status", "stage", "shown"),
+    [
+        ("PREVIEW_READY", "WEBSITE_PUBLISHING", True),
+        ("PUBLISHING", "WEBSITE_PUBLISHING", False),
+        ("PREVIEW_READY", None, False),
+    ],
+)
+def test_failed_publish_error_is_returned_in_preview_ready(
+    auth_app: FastAPI,
+    owner: tuple[TestClient, UUID],
+    status: str,
+    stage: str | None,
+    shown: bool,
+) -> None:
+    client, user_id = owner
+    failure = (
+        {
+            "failed_stage": stage,
+            "error_code": "PUBLISH_ASSET_ERROR",
+            "error_message": "We could not publish your website. Please try again.",
+            "failed_retryable": True,
+        }
+        if stage
+        else {}
+    )
+    job_id = add_job(auth_app, user_id, status=status, **failure)
+
+    body = client.get(f"/api/jobs/{job_id}").json()
+
+    assert_contract(body)
+    assert ("error" in body) is shown
+    if shown:
+        assert body["error"]["stage"] == "WEBSITE_PUBLISHING"

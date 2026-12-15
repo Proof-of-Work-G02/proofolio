@@ -35,6 +35,14 @@ class Settings(DatabaseSettings):
     sqs_dlq_url_website_generation: AnyHttpUrl
     sqs_dlq_url_website_publishing: AnyHttpUrl
     sqs_dlq_url_processing_results: AnyHttpUrl
+    # DLQ listener and job watchdog (Failure Handling Design §4.3, §6.4).
+    dlq_poll_interval_seconds: float = Field(default=60, gt=0)
+    watchdog_interval_seconds: float = Field(default=30, gt=0)
+    watchdog_queued_timeout_seconds: float = Field(default=5 * 60, gt=0)
+    watchdog_processing_timeout_seconds: float = Field(default=30 * 60, gt=0)
+    watchdog_aggregating_timeout_seconds: float = Field(default=5 * 60, gt=0)
+    watchdog_generating_timeout_seconds: float = Field(default=30 * 60, gt=0)
+    watchdog_publishing_timeout_seconds: float = Field(default=10 * 60, gt=0)
     frontend_url: AnyHttpUrl
     website_service_url: AnyHttpUrl
     static_asset_base_url: AnyHttpUrl
