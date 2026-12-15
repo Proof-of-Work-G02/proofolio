@@ -146,6 +146,61 @@ def test_signed_out_request_is_rejected(auth_app: FastAPI) -> None:
     assert response.json()["error"]["code"] == "UNAUTHENTICATED"
 
 
+def test_retry_requires_a_session(auth_app: FastAPI) -> None:
+    response = TestClient(auth_app).post(f"/api/jobs/{uuid4()}/retry")
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "UNAUTHENTICATED"
+
+
+@pytest.mark.parametrize("headers", [{}, {"X-CSRF-Token": "invalid"}])
+def test_retry_requires_csrf(
+    owner: tuple[TestClient, UUID], headers: dict[str, str]
+) -> None:
+    client, _ = owner
+    response = client.post(f"/api/jobs/{uuid4()}/retry", headers=headers)
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "CSRF_INVALID"
+
+
+def test_retry_hides_foreign_and_unknown_jobs(
+    auth_app: FastAPI, owner: tuple[TestClient, UUID]
+) -> None:
+    job_id = add_job(auth_app, owner[1])
+    stranger, _ = sign_in(auth_app, "stranger")
+    for wanted in (job_id, str(uuid4()), "invalid"):
+        response = stranger.post(
+            f"/api/jobs/{wanted}/retry", headers={"X-CSRF-Token": "csrf"}
+        )
+        assert response.status_code == 404
+        assert response.json()["error"]["code"] == "NOT_FOUND"
+
+
+@pytest.mark.parametrize(
+    ("status", "stage", "retryable"),
+    [
+        ("PROCESSING", None, None),
+        ("FAILED", "CV_EXTRACTION", False),
+        ("FAILED", "WEBSITE_PUBLISHING", True),
+    ],
+)
+def test_ineligible_job_retries_return_conflict(
+    auth_app: FastAPI,
+    owner: tuple[TestClient, UUID],
+    status: str,
+    stage: str | None,
+    retryable: bool | None,
+) -> None:
+    client, user = owner
+    job_id = add_job(
+        auth_app, user, status=status, failed_stage=stage, failed_retryable=retryable
+    )
+    response = client.post(
+        f"/api/jobs/{job_id}/retry", headers={"X-CSRF-Token": "csrf"}
+    )
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "JOB_NOT_RETRYABLE"
+
+
 def test_website_id_is_present_only_after_the_website_exists(
     auth_app: FastAPI, owner: tuple[TestClient, UUID]
 ) -> None:

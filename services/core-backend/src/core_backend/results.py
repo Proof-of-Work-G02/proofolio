@@ -213,7 +213,10 @@ class ProcessingResultsHandler:
                 if not self._fail_task(db, job, task, attempt, failure, now):
                     return Outcome.IGNORED
                 _log("result rejected", event, attempt, errorCode=failure.code)
-            aggregate = _start_aggregation_if_ready(db, job_id)
+            aggregate = (
+                job.status in SOURCE_STAGE_JOB_STATUSES
+                and _start_aggregation_if_ready(db, job_id)
+            )
         self._after_commit(job_id, aggregate)
         return Outcome.APPLIED
 
@@ -268,7 +271,10 @@ class ProcessingResultsHandler:
                 stage=failure.stage,
                 attempts=event.attempts,
             )
-            aggregate = _start_aggregation_if_ready(db, job_id)
+            aggregate = (
+                job.status in SOURCE_STAGE_JOB_STATUSES
+                and _start_aggregation_if_ready(db, job_id)
+            )
         self._after_commit(job_id, aggregate)
         return Outcome.APPLIED
 
@@ -484,10 +490,14 @@ def _ignored(
     job: Job, task: JobTask, attempt: int, event: ProcessingCompleted | ProcessingFailed
 ) -> bool:
     reason = None
-    if job.status == "FAILED":
+    if attempt != task.attempt:
+        reason = "stale attempt" if attempt < task.attempt else "future attempt"
+    elif job.status == "FAILED" and not (
+        job.failed_stage == FailureStage.CV_EXTRACTION
+        and job.failed_retryable is True
+        and task.source_type != REQUIRED_SOURCE
+    ):
         reason = "job already failed"
-    elif attempt != task.attempt:
-        reason = "stale attempt"
     elif task.status != "PENDING":
         reason = f"task already {task.status}"
     if reason is None:

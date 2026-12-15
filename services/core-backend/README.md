@@ -206,8 +206,9 @@ publication results in deployment, and BE-19 handles `website.failed` in Core.
 A daemon thread long-polls `processing-results` and handles `processing.completed`
 and `processing.failed` (`core_backend.results`). Each result locks its job row, so
 results for one job apply one at a time, and every status change is a
-compare-and-set. A duplicate, a stale `attempt`, a task that is no longer `PENDING`
-or any event for a `FAILED` job is acknowledged without changes.
+compare-and-set. A duplicate, a mismatched `attempt`, or a result for a task
+that is no longer `PENDING` is acknowledged without changes. An omitted `attempt`
+means 1.
 
 - `processing.completed`: the file at `resultS3Key` in `S3_BUCKET_EXTRACTION_RESULTS`
   is read and validated against its result schema, and its `jobId` and `taskId` must
@@ -228,6 +229,68 @@ or any event for a `FAILED` job is acknowledged without changes.
   `processing.failed` whose `userId` does not own the job, and messages that fail
   their schema are not deleted, so they reach `processing-results-dlq` after
   `maxReceiveCount`. Database and S3 errors also leave the message for redelivery.
+
+## Retry a failed job (BE-24)
+
+Send a bodyless `POST /api/jobs/{jobId}/retry` with the owner's session cookie
+and `X-CSRF-Token`. A supported retryable failure returns `202` with the same
+job status schema as GET. An ineligible job returns `409 JOB_NOT_RETRYABLE`.
+Publishing retries use the publish endpoint.
+
+- Extraction retry locks the job, resets only failed tasks, and commits the
+  incremented attempts and new request events together. Core reads the original
+  input references from retained extraction request rows in its outbox. Keep these
+  rows and the uploaded source objects for as long as a job can be retried.
+- Optional-source results can finish while the job displays a retryable CV
+  failure. Core keeps the original job failure and does not advance it. The CV
+  retry reuses completed results. Workers isolate retry objects under
+  `<jobId>/<taskId>/attempt-<n>/<source>.json` starting at attempt 2. First
+  attempts use the original keys.
+- Generation retry verifies the website matches the job's existing profile and
+  owner, then commits `FAILED → GENERATING` with a durable outbox intent.
+  The relay resets the same website through the signed internal API, then commits
+  the outbox row as ready to publish `profile.ready` with the original profile
+  and template. A lost reset response leaves the intent available. A failed
+  queue send retries delivery from the prepared row.
+- BE-19 supplies the persisted generation failure on the Core job. The BE-24
+  PostgreSQL integration test seeds that state and verifies recovery through
+  an actual signed call to the Website Service and the existing result consumer.
+
+Deploy the updated Website Service and all three extraction worker pools before
+enabling retry in Core. Drain the older workers first. They echo later attempt
+numbers but can still reuse a first-attempt S3 object. The worker and shared
+Python changes are owned by the AI team. The checked-in result schema
+descriptions show first-attempt keys. The completion event accepts relative keys
+for every attempt. Updating those schema descriptions belongs in a separate
+contracts PR approved by all three teams.
+
+Use these PowerShell commands with the Core service running locally and
+`$jobId` set to an owned retryable failed job.
+
+```powershell
+$core = 'http://localhost:8000'
+$jar = [System.IO.Path]::GetTempFileName()
+try {
+    curl.exe -fsS -c $jar -X POST "$core/auth/test-login"
+    $csrf = (curl.exe -fsS -b $jar "$core/auth/me" | ConvertFrom-Json).csrfToken
+    curl.exe -sS -i -b $jar -H "X-CSRF-Token: $csrf" -X POST "$core/api/jobs/$jobId/retry"
+    curl.exe -fsS -b $jar "$core/api/jobs/$jobId"
+} finally {
+    Remove-Item -LiteralPath $jar
+}
+```
+
+Set `TEST_DATABASE_URL` to the disposable PostgreSQL maintenance database.
+Run the focused integration tests from the repository root.
+
+```powershell
+Push-Location services/core-backend
+try {
+    & ../../.venv/Scripts/python.exe -m pytest -q migration_tests/test_retry_db.py
+} finally {
+    Pop-Location
+}
+```
 
 ## Website events (BE-18)
 

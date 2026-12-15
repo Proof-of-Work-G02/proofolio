@@ -573,11 +573,12 @@ From `PROCESSING` a job fails only for a CV failure, a timeout, or when no requi
 | `processing.completed` for a task already `FAILED` | Ignored and logged |
 | `processing.failed` for an optional source after aggregation started | Task marked `FAILED`, warning added, aggregation not redone |
 | `processing.failed` for a task already `COMPLETED` | Ignored and logged |
-| Any event for a job already `FAILED` | Ignored, except `website.published` for a website that really was published (recorded; the job moves to `PUBLISHED` only if the transition is allowed) |
+| An in-flight optional-source result during a retryable CV failure | Record the result at the task's current attempt. The job stays `FAILED` with its existing error. |
+| Other events for a job already `FAILED` | Ignored, except `website.published` for a website that really was published (recorded; the job moves to `PUBLISHED` only if the transition is allowed) |
 | Event for an unknown `jobId` or `taskId` | Logged, then the message goes to the DLQ |
 | Event with an older `attempt` than the task's current one | Ignored |
 
-**Retry.** `POST /api/jobs/{jobId}/retry` is valid only for a `FAILED` job whose failure is `retryable`. A source failure resets the failed tasks to `PENDING`, increments `job_tasks.attempt` and re-publishes the request events with the new `attempt`. A website generation failure moves the job `FAILED → GENERATING`, resets the **same** website row through the Website Service and re-publishes `profile.ready` for the same `profileId`. See HTTP API Contracts §3.5.
+**Retry.** `POST /api/jobs/{jobId}/retry` requires the owner's session and CSRF token. A retryable source failure resets only the failed tasks to `PENDING`, increments their attempts and commits the request events to the outbox with the job transition to `PROCESSING`. A retryable generation failure commits the job transition to `GENERATING` with an outbox intent. The relay resets the same website through the signed internal API before it publishes `profile.ready` for the original profile and template. BE-19 supplies the failed job state used by this retry. See HTTP API Contracts §3.5 and Failure Handling Design §8.
 
 **Observability.** Log every failure with `jobId`, `taskId`, `eventId`, `stage`, `errorCode`, `attempt` and `receiveCount` (no personal data). Alarm on any DLQ message, on watchdog timeouts above a threshold and on `processing-results` queue age. Add `failed-jobs` to the operational dashboard.
 

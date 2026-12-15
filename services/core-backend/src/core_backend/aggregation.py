@@ -428,31 +428,18 @@ class ProfileAggregator:
                 _log("aggregation skipped: job is not AGGREGATING", job_id)
                 return
             profile_id = uuid4()
-            if not _insert_profile(db, profile_id, job, document):
+            created_at = _insert_profile(db, profile_id, job, document)
+            if created_at is None:
                 _log("aggregation skipped: profile already stored", job_id)
                 return
+            # Website retry reservations compare occurredAt against PostgreSQL time.
+            # SQLite returns its UTC timestamp without a time zone.
+            if created_at.tzinfo is None:
+                created_at = created_at.replace(tzinfo=UTC)
+            enqueue_profile_ready(
+                db, job, profile_id, created_at.astimezone(UTC).replace(microsecond=0)
+            )
             now = datetime.now(UTC)
-            event = ProfileReady.model_validate(
-                {
-                    "schemaVersion": 1,
-                    "eventId": uuid4(),
-                    "event": "profile.ready",
-                    "occurredAt": now.replace(microsecond=0),
-                    "jobId": str(job_id),
-                    "userId": str(job.user_id),
-                    "profileId": str(profile_id),
-                    "templateId": job.template_id,
-                }
-            )
-            payload = event.model_dump(mode="json", exclude_none=True)
-            _event_validator("profile.ready").validate(payload)
-            db.add(
-                CoreOutbox(
-                    queue=PROFILE_READY_QUEUE,
-                    event_type="profile.ready",
-                    payload=payload,
-                )
-            )
             # The row is locked and was AGGREGATING, so this changes one row.
             db.execute(
                 update(Job)
@@ -488,10 +475,35 @@ class ProfileAggregator:
         return SourceResult(source_type, str(task_id), data)
 
 
+def enqueue_profile_ready(
+    db: Session,
+    job: Job,
+    profile_id: UUID,
+    now: datetime,
+    *,
+    queue: str = PROFILE_READY_QUEUE,
+) -> None:
+    event = ProfileReady.model_validate(
+        {
+            "schemaVersion": 1,
+            "eventId": uuid4(),
+            "event": "profile.ready",
+            "occurredAt": now,
+            "jobId": str(job.id),
+            "userId": str(job.user_id),
+            "profileId": str(profile_id),
+            "templateId": job.template_id,
+        }
+    )
+    payload = event.model_dump(mode="json", exclude_none=True)
+    _event_validator("profile.ready").validate(payload)
+    db.add(CoreOutbox(queue=queue, event_type="profile.ready", payload=payload))
+
+
 def _insert_profile(
     db: Session, profile_id: UUID, job: Job, document: dict[str, Any]
-) -> bool:
-    """INSERT ... ON CONFLICT (job_id) DO NOTHING; False if the job has a profile.
+) -> datetime | None:
+    """Return the database creation time, or None if the profile already exists.
 
     RETURNING tells whether a row was inserted: through a Session, rowcount is -1
     on PostgreSQL (psycopg)."""
@@ -506,9 +518,9 @@ def _insert_profile(
             id=profile_id, user_id=job.user_id, job_id=job.id, profile_data=document
         )
         .on_conflict_do_nothing(index_elements=["job_id"])
-        .returning(Profile.id)
+        .returning(Profile.created_at)
     )
-    return db.scalar(statement) is not None
+    return db.scalar(statement)
 
 
 def _log(message: str, job_id: UUID) -> None:

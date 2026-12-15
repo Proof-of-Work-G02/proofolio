@@ -27,14 +27,14 @@ def test_happy_path_stores_a_valid_result_and_publishes_completed() -> None:
     rig = Rig()
     rig.llm.queue(summaries(*NAMES))
     assert rig.run() == "completed"
-    stored = rig.store.get_json(RESULTS, "job-1/task-1/github.json")
+    stored = rig.store.get_json(RESULTS, "job-1/task-1/attempt-2/github.json")
     assert not list(SCHEMA.iter_errors(stored))
     assert stored["githubUsername"] == "example-user"
     [(queue, _)] = rig.publisher.events
     [event] = rig.publisher.completed
     assert queue == RESULTS_QUEUE
     assert event.sourceType is SourceType.GITHUB
-    assert event.resultS3Key == "job-1/task-1/github.json" and event.attempt == 2
+    assert event.resultS3Key == "job-1/task-1/attempt-2/github.json" and event.attempt == 2
     assert rig.sqs.deleted
 
 

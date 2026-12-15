@@ -1,5 +1,6 @@
 """Job status for the progress page (HTTP API Contracts §3.2)."""
 
+from collections.abc import Sequence
 from typing import Annotated
 from uuid import UUID
 
@@ -13,6 +14,7 @@ from proofolio_contracts.models import (
     SourceType,
 )
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from core_backend.auth import db_session, require_user
 from core_backend.db_models import Job, User
@@ -32,19 +34,31 @@ def get_job(
     request: Request,
     user: Annotated[User, Depends(require_user)],
 ) -> JobStatusResponse:
+    with db_session(request) as db:
+        job = owned_job(db, job_id, user.id)
+        return job_status(job, job_tasks(db, job.id))
+
+
+def owned_job(db: Session, job_id: str, user_id: UUID, *, lock: bool = False) -> Job:
     # Malformed, unknown and foreign ids all look the same, so ids cannot be probed.
     try:
         wanted = UUID(job_id)
     except ValueError:
         raise HTTPException(404) from None
-    with db_session(request) as db:
-        job = db.scalar(select(Job).where(Job.id == wanted, Job.user_id == user.id))
-        if job is None:
-            raise HTTPException(404)
-        tasks = db.scalars(
-            select(JobTaskRecord).where(JobTaskRecord.job_id == job.id)
-        ).all()
+    query = select(Job).where(Job.id == wanted, Job.user_id == user_id)
+    if lock:
+        query = query.with_for_update()
+    job = db.scalar(query)
+    if job is None:
+        raise HTTPException(404)
+    return job
 
+
+def job_tasks(db: Session, job_id: UUID) -> Sequence[JobTaskRecord]:
+    return db.scalars(select(JobTaskRecord).where(JobTaskRecord.job_id == job_id)).all()
+
+
+def job_status(job: Job, tasks: Sequence[JobTaskRecord]) -> JobStatusResponse:
     error = None
     if job.status == JobStatus.FAILED:
         error = JobError.model_validate(

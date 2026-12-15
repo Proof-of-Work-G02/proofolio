@@ -15,7 +15,7 @@ from linkedin_extraction import LinkedInExtractor
 from tests.support import FIXTURES, MANIFEST, RESULTS, SUCCESS, FakePublisher, Rig, expected_profile
 
 RESULT_SCHEMA = Draft202012Validator(bundle_schema(load_schema("extraction/linkedin-result")))
-RESULT_KEY = "job-1/task-1/linkedin.json"
+RESULT_KEY = "job-1/task-1/attempt-2/linkedin.json"
 UNSUPPORTED = next(c for c in MANIFEST["linkedin"] if c["outcome"] == "FAILED")
 
 

@@ -23,6 +23,7 @@ from proofolio_worker import (
     PermanentError,
     Result,
     TransientError,
+    extraction_result_key,
     new_event_fields,
 )
 
@@ -78,7 +79,7 @@ class GitHubAnalysisHandler(Handler[GithubAnalyzeRequested]):
         )
 
     def result_key(self, event: GithubAnalyzeRequested) -> str:
-        return f"{event.jobId}/{event.taskId}/github.json"
+        return extraction_result_key(event.jobId, event.taskId, "github.json", event.attempt)
 
     def handle(self, event: GithubAnalyzeRequested) -> Result:
         data = self._fetch(event.githubUsername)

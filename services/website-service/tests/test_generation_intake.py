@@ -366,12 +366,21 @@ def test_failed_generation_retry_reuses_same_row(intake: Intake) -> None:
     intake.deliver("stale-duplicate")
     assert len(intake.outbox()) == 1
 
-    # Simulate the retry state change owned by BE-24 and delivery after its lease expires.
-    intake.update_website(
-        status="GENERATING",
-        generation_lease_expires_at=func.clock_timestamp() - timedelta(seconds=1),
+    assert intake.store.reset_failed(failed.id, failed.user_id) is None
+    (reserved,) = intake.websites()
+    assert reserved.generation_lease_expires_at is not None
+    assert reserved.generation_lease_expires_at > datetime.now(UTC)
+    intake.deliver("stale-after-reset")
+    assert len(intake.outbox()) == 1
+    intake.deliver(
+        "retry",
+        ready=intake.ready.model_copy(
+            update={
+                "eventId": uuid4(),
+                "occurredAt": reserved.updated_at.astimezone(UTC) + timedelta(microseconds=1),
+            }
+        ),
     )
-    intake.deliver("retry", ready=intake.ready.model_copy(update={"eventId": uuid4()}))
     (website,) = intake.websites()
     assert website.id == failed.id
     assert website.status == "PREVIEW_READY"

@@ -9,6 +9,14 @@ from typing import Any, ClassVar
 from pydantic import BaseModel
 
 
+def extraction_result_key(job_id: str, task_id: str, filename: str, attempt: int | None) -> str:
+    """Keep first-attempt keys and isolate cached results for later attempts."""
+    prefix = f"{job_id}/{task_id}"
+    if attempt is not None and attempt > 1:
+        prefix = f"{prefix}/attempt-{attempt}"
+    return f"{prefix}/{filename}"
+
+
 @dataclass(frozen=True)
 class Result:
     """What a handler returns. The framework stores ``data`` as JSON at ``result_key``."""

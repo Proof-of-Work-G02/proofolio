@@ -39,6 +39,8 @@ from core_backend.results import (
     ResultsConsumer,
     s3_result_store,
 )
+from core_backend.retry import prepare_generation_retry
+from core_backend.retry import router as retry_router
 from core_backend.templates import load_registry
 from core_backend.templates import router as templates_router
 
@@ -95,7 +97,12 @@ async def _relay_loop(app: FastAPI, settings: Settings) -> None:
         region_name=settings.aws_region,
     )
     relay = OutboxRelay(
-        session_factory(app), CoreOutbox, queue_urls, sqs, _job_dispatched
+        session_factory(app),
+        CoreOutbox,
+        queue_urls,
+        sqs,
+        _job_dispatched,
+        before_send=lambda db, row: prepare_generation_retry(db, row, settings),
     )
     while True:
         try:
@@ -180,6 +187,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(auth_router)
     app.include_router(ingestion_router)
     app.include_router(jobs_router)
+    app.include_router(retry_router)
     app.include_router(preview_router)
     app.include_router(publish_router)
     app.include_router(templates_router)

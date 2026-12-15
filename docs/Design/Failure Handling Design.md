@@ -343,7 +343,10 @@ on message profile.ready (jobId, userId, profileId, templateId):
             → work is already done. Delete the message.
        status = GENERATION_FAILED
             → failure was already reported. Delete the message.
-       status = GENERATING and lease not expired
+       status = GENERATING with a retry reservation
+            → ignore messages timestamped before the reset. A retry delivery
+              timestamped after the reset takes a full worker lease immediately.
+       status = GENERATING and worker lease not expired
             → another worker is on it. Do NOT delete the message.
               Set visibility to the lease remainder so it is retried later.
        status = GENERATING and lease expired or unset
@@ -379,7 +382,8 @@ Core must also tolerate duplicate source results:
 | `processing.completed` for a task already `FAILED` | Ignored and logged. (Only possible without a retry, or with a stale `attempt`.) |
 | `processing.failed` for an optional source after aggregation has started | Task is marked `FAILED` and a warning is added, but aggregation is not redone. |
 | `processing.failed` for a task already `COMPLETED` | Ignored and logged. |
-| Any event for a job already `FAILED` | Ignored, except `website.published` for a website that really was published (it is recorded, and the job is moved to `PUBLISHED` only if allowed by §6.4). |
+| An in-flight optional-source result during a retryable CV failure | Record the result for a pending task at its current attempt. Keep the job `FAILED` with its existing error and do not start aggregation. |
+| Other events for a job already `FAILED` | Ignored, except `website.published` for a website that really was published (it is recorded, and the job is moved to `PUBLISHED` only if allowed by §6.4). |
 | Event for an unknown `jobId` or `taskId` | Logged, then the message goes to the DLQ (Core §8.5 says completion events must match existing jobs). |
 | Event carrying an older `attempt` than the task's current one (after a retry, §8) | Ignored. |
 
@@ -387,14 +391,14 @@ Core must also tolerate duplicate source results:
 
 ## 8. User-visible failure and retry
 
-> The MVP offers a single user-initiated retry, via a new endpoint `POST /api/jobs/{jobId}/retry`. It is only valid when `status = FAILED` and the failed `retryable = true`.
+> The MVP offers `POST /api/jobs/{jobId}/retry` for supported failures when `status = FAILED` and the stored error has `retryable = true`.
 
 - Retrying a skipped optional source (job in `PREVIEW_READY` with a warning) is a separate case. It would change the profile after the website was generated, so for the MVP it creates a new job rather than reusing the old one.
-- Retrying a source failure (CV failure, job `FAILED`) resets only the failed tasks to `PENDING`, increments `job_tasks.attempt`, and re-publishes the request events. The existing task row is reused, which fits the proposed `UNIQUE(job_id, source_type)` constraint ("repeated attempts reuse the same logical task").
-- Request events gain an optional `attempt` field, and completion/failure events echo it. This lets Core drop stale results from the previous attempt (§7.4).
-- Retrying a website-generation failure (confirmed) **reuses the same website row**: the job goes `FAILED → GENERATING`, the website goes `GENERATION_FAILED → GENERATING` with a fresh lease, and Core re-publishes `profile.ready` for the same `profileId`. `UNIQUE(websites.profile_id)` therefore still holds and no duplicate is created. The Website Service's step 5 must treat a `GENERATION_FAILED` row that comes with a retry as claimable (see below).
-
-> To tell a retry from a stale duplicate, the retry sets `websites.status = 'GENERATING'` itself through the Website Service's internal API before re-publishing, so the normal "claim" path in §7.2 sees `GENERATING` with an expired or fresh lease. A stale duplicate arriving later for a `GENERATION_FAILED` row is still just deleted.
+- Retrying a source failure (CV failure, job `FAILED`) moves the job to `PROCESSING`, resets only the failed tasks to `PENDING`, increments `job_tasks.attempt`, and adds the request events to Core's outbox. The job, task and outbox changes commit together. Completed tasks and current in-flight tasks keep their results and attempt numbers.
+- Request events carry the optional `attempt` field, and completion and failure events echo it. A missing value means attempt 1. Core accepts only the current attempt, and workers store later attempts at separate S3 keys so an earlier output cannot be reused or overwrite a later one.
+- Generation retry reuses the same website and profile. Core commits `FAILED → GENERATING` with the retry intent. The relay calls the signed Website endpoint to move the website from `GENERATION_FAILED` to `GENERATING` with a reservation. The relay then marks the original profile and template ready for delivery using a PostgreSQL timestamp taken after the reset.
+- The original `profile.ready` uses the database's profile creation time. The shared clock keeps the original event older than the retry reservation even when the Core host clock is ahead. If the reset response is lost, the intent stays pending and the relay retries the reset. It can continue after the already-reset conflict. Intake gives the eligible delivery a worker lease immediately.
+- BE-19 must record the generation failure on the Core job after the website has reached `GENERATION_FAILED` and guard against older failure results arriving during a newer attempt. Publishing failures remain eligible for retry through the publish endpoint.
 - `GET /api/jobs/{jobId}` response gains `error: { code, message, stage, retryable }` when `FAILED`, using the same shape as the standard HTTP error object.
 
 ---
