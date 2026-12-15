@@ -190,7 +190,7 @@ def test_optional_completion_is_retained_and_retry_aggregates(
 
     class FastHostClock(datetime):
         @classmethod
-        def now(cls, tz: Any = None) -> datetime:
+        def now(cls, tz: Any = None) -> datetime: # type: ignore[override]
             return fast_host_time.astimezone(tz)
 
     with monkeypatch.context() as patch:
