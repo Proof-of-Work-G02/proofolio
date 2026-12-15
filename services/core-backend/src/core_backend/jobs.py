@@ -6,6 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from proofolio_contracts.models import (
+    FailureStage,
     JobError,
     JobStatus,
     JobStatusResponse,
@@ -60,7 +61,12 @@ def job_tasks(db: Session, job_id: UUID) -> Sequence[JobTaskRecord]:
 
 def job_status(job: Job, tasks: Sequence[JobTaskRecord]) -> JobStatusResponse:
     error = None
-    if job.status == JobStatus.FAILED:
+    # A failed publish keeps its error while the job is back in PREVIEW_READY.
+    publish_failed = (
+        job.status == JobStatus.PREVIEW_READY
+        and job.failed_stage == FailureStage.WEBSITE_PUBLISHING
+    )
+    if job.status == JobStatus.FAILED or publish_failed:
         error = JobError.model_validate(
             {
                 "code": job.error_code,

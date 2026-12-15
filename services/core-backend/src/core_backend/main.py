@@ -3,6 +3,7 @@ import logging
 import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
+from datetime import timedelta
 from typing import Literal
 from uuid import UUID
 
@@ -20,6 +21,7 @@ from core_backend.auth import router as auth_router
 from core_backend.auth import session_factory
 from core_backend.config import Settings
 from core_backend.db_models import CoreOutbox, Job
+from core_backend.dlq import DlqListener
 from core_backend.errors import handle_http_error, handle_validation_error
 from core_backend.ingestion import InvalidFields, handle_invalid_fields
 from core_backend.ingestion import router as ingestion_router
@@ -43,6 +45,7 @@ from core_backend.retry import prepare_generation_retry
 from core_backend.retry import router as retry_router
 from core_backend.templates import load_registry
 from core_backend.templates import router as templates_router
+from core_backend.watchdog import Watchdog
 
 logger = logging.getLogger(__name__)
 RESULTS_WAIT_SECONDS = 20  # SQS long poll
@@ -114,11 +117,11 @@ async def _relay_loop(app: FastAPI, settings: Settings) -> None:
             await asyncio.sleep(1)
 
 
-def _start_results_consumer(app: FastAPI, settings: Settings) -> threading.Event:
-    """Run the processing-results consumer in a daemon thread.
+def _start_background_workers(app: FastAPI, settings: Settings) -> threading.Event:
+    """Run the results consumer, DLQ listener and watchdog in daemon threads.
 
     A long poll cannot be interrupted, so shutdown only sets the stop flag and
-    never waits for the thread; it exits after its current poll.
+    never waits for the threads; each exits after its current pass.
     """
     sqs = boto3.client(
         "sqs",
@@ -134,22 +137,51 @@ def _start_results_consumer(app: FastAPI, settings: Settings) -> threading.Event
     )
     store = s3_result_store(settings)
     factory = session_factory(app)
-    handler = ProcessingResultsHandler(
-        factory,
-        store,
-        # Tests may replace Profile Aggregation (BE-15) through app state.
-        getattr(app.state, "aggregate", None) or ProfileAggregator(factory, store),
+    # Tests may replace Profile Aggregation (BE-15) through app state.
+    aggregate = getattr(app.state, "aggregate", None) or ProfileAggregator(
+        factory, store
     )
+    handler = ProcessingResultsHandler(factory, store, aggregate)
     consumer = ResultsConsumer(
         sqs,
         str(settings.sqs_queue_url_processing_results),
         handler,
         wait_seconds=RESULTS_WAIT_SECONDS,
     )
+    listener = DlqListener(
+        sqs,
+        {
+            "cv-extraction-dlq": str(settings.sqs_dlq_url_cv_extraction),
+            "github-analysis-dlq": str(settings.sqs_dlq_url_github_analysis),
+            "linkedin-extraction-dlq": str(settings.sqs_dlq_url_linkedin_extraction),
+            "website-generation-dlq": str(settings.sqs_dlq_url_website_generation),
+            "website-publishing-dlq": str(settings.sqs_dlq_url_website_publishing),
+            "processing-results-dlq": str(settings.sqs_dlq_url_processing_results),
+        },
+        factory,
+        aggregate,
+    )
+    watchdog = Watchdog(
+        factory,
+        aggregate,
+        {
+            status: timedelta(seconds=seconds)
+            for status, seconds in (
+                ("QUEUED", settings.watchdog_queued_timeout_seconds),
+                ("PROCESSING", settings.watchdog_processing_timeout_seconds),
+                ("AGGREGATING", settings.watchdog_aggregating_timeout_seconds),
+                ("GENERATING", settings.watchdog_generating_timeout_seconds),
+                ("PUBLISHING", settings.watchdog_publishing_timeout_seconds),
+            )
+        },
+    )
     stop = threading.Event()
-    threading.Thread(
-        target=consumer.run, args=(stop,), name="processing-results", daemon=True
-    ).start()
+    for name, target, args in (
+        ("processing-results", consumer.run, (stop,)),
+        ("dlq-listener", listener.run, (stop, settings.dlq_poll_interval_seconds)),
+        ("watchdog", watchdog.run, (stop, settings.watchdog_interval_seconds)),
+    ):
+        threading.Thread(target=target, args=args, name=name, daemon=True).start()
     return stop
 
 
@@ -158,11 +190,11 @@ def create_app(settings: Settings) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         load_registry()  # Fail at startup, not on the first request.
         relay = asyncio.create_task(_relay_loop(app, settings))
-        results = _start_results_consumer(app, settings)
+        workers = _start_background_workers(app, settings)
         try:
             yield
         finally:
-            results.set()
+            workers.set()
             relay.cancel()
             with suppress(asyncio.CancelledError):
                 await relay
