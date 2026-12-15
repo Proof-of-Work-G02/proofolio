@@ -327,7 +327,7 @@ def callback(
     with db_session(request) as db:
         user = _find_or_create(db, provider, identity)
         raw, _ = _create_session(db, user)
-    response = RedirectResponse(f"{str(settings.frontend_url).rstrip('/')}/new")
+    response = RedirectResponse(f"{str(settings.frontend_url).rstrip('/')}/")
     response.delete_cookie(
         OAUTH_COOKIE, path="/", secure=True, httponly=True, samesite="lax"
     )
