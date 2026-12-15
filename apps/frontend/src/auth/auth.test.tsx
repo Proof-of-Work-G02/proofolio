@@ -109,17 +109,17 @@ describe("authentication routes", () => {
     ).toMatchObject({ method: "POST", credentials: "include" });
   });
 
-  it("keeps unconfigured Google and GitHub sign-in unavailable", async () => {
+  it("keeps Google and GitHub sign-in disabled when the build flags are off", async () => {
     server.use(http.get(AUTH_ME, () => errorResponse(401, "UNAUTHENTICATED", "Please sign in.")));
     renderApp("/login");
 
     await screen.findByRole("heading", { name: "Sign in" });
-    expect(
-      screen.getByRole("button", { name: "Continue with Google (coming soon)" }),
-    ).toBeDisabled();
-    expect(
-      screen.getByRole("button", { name: "Continue with GitHub (coming soon)" }),
-    ).toBeDisabled();
+    for (const provider of ["Google", "GitHub"]) {
+      const button = screen.getByRole("button", { name: new RegExp(`Continue with ${provider}`) });
+      expect(button).toBeDisabled();
+      expect(button).toHaveTextContent("Not configured in this environment");
+      expect(screen.queryByRole("link", { name: `Continue with ${provider}` })).toBeNull();
+    }
   });
 
   it("sends the CSRF token on logout and clears auth state", async () => {

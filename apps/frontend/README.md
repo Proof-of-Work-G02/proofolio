@@ -25,13 +25,13 @@ Port 5173 is fixed because the Core Backend only accepts browser calls from `FRO
 
 The app routes are:
 
-| URL                            | Page                                              |
-| ------------------------------ | ------------------------------------------------- |
-| `/login`                       | Local demo sign-in; Google and GitHub coming soon |
-| `/new`                         | Create your website (protected)                   |
-| `/jobs/:jobId`                 | Job status (protected)                            |
-| `/websites/:websiteId/preview` | Website preview (protected)                       |
-| anything else                  | Page not found                                    |
+| URL                            | Page                                             |
+| ------------------------------ | ------------------------------------------------ |
+| `/login`                       | Sign in with Google or GitHub (demo in dev only) |
+| `/new`                         | Create your website (protected)                  |
+| `/jobs/:jobId`                 | Job status (protected)                           |
+| `/websites/:websiteId/preview` | Website preview (protected)                      |
+| anything else                  | Page not found                                   |
 
 `/` redirects to `/new` until there is a start page.
 
@@ -39,9 +39,11 @@ The app routes are:
 
 Copy `.env.example` to `.env.local` (ignored by git) and change it if your backend is not on `http://localhost:8000`.
 
-| Variable            | Meaning                                                                                                                                                                                                       |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `VITE_API_BASE_URL` | Core Backend origin, for example `http://localhost:8000`. No trailing `/api`: the app adds it. Optional in `npm run dev` (defaults to `http://localhost:8000`), required for `npm run build` output to start. |
+| Variable                   | Meaning                                                                                                                                                                                                       |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VITE_API_BASE_URL`        | Core Backend origin, for example `http://localhost:8000`. No trailing `/api`: the app adds it. Optional in `npm run dev` (defaults to `http://localhost:8000`), required for `npm run build` output to start. |
+| `VITE_AUTH_GOOGLE_ENABLED` | `true` enables **Continue with Google**. Default `false`: the button stays disabled with "Not configured in this environment". Turn it on only where Core has `GOOGLE_OAUTH_CLIENT_ID`/`_SECRET` set.         |
+| `VITE_AUTH_GITHUB_ENABLED` | Same for **Continue with GitHub** (`GITHUB_OAUTH_CLIENT_ID`/`_SECRET` in Core).                                                                                                                               |
 
 Only `src/config.ts` reads environment variables. Everywhere else, import `config` from it (or use `apiUrl()` from `src/api/url.ts`). Every `VITE_` variable ends up in the browser, so never put a secret in one.
 
@@ -84,13 +86,15 @@ try {
 
 `AuthProvider` calls `GET /auth/me` on app load and keeps the opaque `user` object and `csrfToken` in memory. Until BE-10 publishes the auth response schema, the frontend expects `{ user: object, csrfToken: string }`. Protected routes show a session-check spinner and send signed-out visitors to `/login`.
 
-**Continue with demo account** calls Core's existing `POST /auth/test-login` endpoint. Core enables it only with `APP_ENV=local` and localhost frontend/callback origins; it creates a generic local session without exercising OAuth. `npm run dev:mock` simulates that endpoint through MSW and does not need Core. Google and GitHub are separate, disabled buttons until their OAuth integration is ready.
+**Continue with demo account** calls Core's existing `POST /auth/test-login` endpoint. Core enables it only with `APP_ENV=local` and localhost frontend/callback origins; it creates a generic local session without exercising OAuth. `npm run dev:mock` simulates that endpoint through MSW and does not need Core. The demo button is rendered only by the Vite dev server (`import.meta.env.DEV`) or a mock build (`VITE_USE_MOCKS=true`), never in a production build.
+
+**Continue with Google / GitHub** (FE-36) are plain links to `{VITE_API_BASE_URL}/auth/google/start` and `/auth/github/start` (root `/auth`, not `/api`; HTTP API Contracts §3). Core runs the OAuth flow, sets `pf_session` and redirects back to the frontend. Each button is enabled by its build-time flag (see Configuration); we chose build flags over a "which providers are configured" endpoint because Core has no such endpoint and the contracts don't define one. If a flag is on but Core is missing that provider's keys, `/auth/{provider}/start` answers 503. How to register the OAuth apps: `docs/Setup/OAuth Login Setup.md`.
 
 After OAuth redirects to `/new`, `AuthProvider` checks `/auth/me` and `ProtectedRoute` consumes the saved protected destination. Only that sanitized path is held in `sessionStorage` across the full-page redirect; identity and CSRF data are never written to browser storage. Sign out sends `POST /auth/logout` with the `X-CSRF-Token` header.
 
 Any `401` from an `/api` call clears in-memory auth state, remembers the current destination, and sends the user to `/login`. A `401` from `/auth/me` means signed out and does not trigger a redirect loop.
 
-The demo button is always shown in the frontend; Core enforces that the test-login endpoint is available only in local mode.
+Core still enforces that the test-login endpoint is available only in local mode. A failed OAuth that comes back as `/login?error=...` shows a generic "We couldn't complete sign in" message (the provider's text is never shown).
 
 ### Mocks
 
