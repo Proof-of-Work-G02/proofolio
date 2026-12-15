@@ -23,7 +23,14 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import Session, sessionmaker
 
-from core_backend.db_models import ExtractionResult, Job, JobTask, Profile
+from core_backend.db_models import (
+    CoreOutbox,
+    DlqSeen,
+    ExtractionResult,
+    Job,
+    JobTask,
+    Profile,
+)
 from core_backend.results import (
     LeaveForDlq,
     Outcome,
@@ -53,9 +60,8 @@ def factory() -> Iterator[sessionmaker[Session]]:
             lambda value: "array" if isinstance(json.loads(value), list) else "object",
         )
 
-    tables = [
-        cast(Table, m.__table__) for m in (Job, JobTask, ExtractionResult, Profile)
-    ]
+    models = (Job, JobTask, ExtractionResult, Profile, CoreOutbox, DlqSeen)
+    tables = [cast(Table, m.__table__) for m in models]
     warnings = cast(Column[Any], Job.__table__.c.warnings)
     checks = [
         (table, constraint)
@@ -781,24 +787,3 @@ def test_website_events_for_unknown_or_foreign_jobs_go_to_dlq(
     for job in (job_id, other_job):
         assert job_row(factory, job).status == "GENERATING"
     assert job_row(factory, publishing).status == "PUBLISHING"
-
-
-def test_website_failed_is_left_for_the_dlq(handler: ProcessingResultsHandler) -> None:
-    body = json.dumps(
-        {
-            "schemaVersion": 1,
-            "eventId": str(uuid4()),
-            "event": "website.failed",
-            "occurredAt": "2026-12-14T10:00:00Z",
-            "jobId": str(uuid4()),
-            "userId": str(USER_ID),
-            "profileId": str(uuid4()),
-            "stage": "WEBSITE_GENERATION",
-            "errorCode": "AI_OUTPUT_INVALID",
-            "errorMessage": "We could not generate a valid website draft.",
-            "retryable": True,
-            "attempts": 3,
-        }
-    )
-    with pytest.raises(LeaveForDlq, match="no handler"):
-        handler.handle(body)

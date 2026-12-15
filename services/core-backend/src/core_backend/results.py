@@ -14,8 +14,6 @@ from __future__ import annotations
 import json
 import logging
 import threading
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Protocol
@@ -27,19 +25,30 @@ from jsonschema import ValidationError as SchemaValidationError
 from proofolio_contracts.models import (
     ErrorCode,
     FailureStage,
-    JobWarning,
     ProcessingCompleted,
     ProcessingFailed,
+    WebsiteFailed,
     WebsiteGenerated,
     WebsitePublished,
 )
 from pydantic import ValidationError
-from sqlalchemy import select, update
-from sqlalchemy.engine import CursorResult
+from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from core_backend.config import Settings
 from core_backend.db_models import ExtractionResult, Job, JobTask, Profile
+from core_backend.failures import (
+    SOURCE_STAGES,
+    Aggregate,
+    Failure,
+    fail_job,
+    fail_publishing,
+    fail_task,
+    run_aggregation,
+    set_job,
+    set_task,
+    start_aggregation_if_ready,
+)
 from core_backend.orchestration import _event_validator, _schema_validator
 
 if TYPE_CHECKING:
@@ -47,20 +56,10 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# Job states in which source results may still change the job (Failure Handling §6.4).
-SOURCE_STAGE_JOB_STATUSES = ("QUEUED", "PROCESSING")
-TERMINAL_TASK_STATUSES = frozenset({"COMPLETED", "FAILED"})
-REQUIRED_SOURCE = "CV"
-
 RESULT_SCHEMAS = {
     "CV": "cv-result",
     "GITHUB": "github-result",
     "LINKEDIN": "linkedin-result",
-}
-SOURCE_STAGES = {
-    "CV": FailureStage.CV_EXTRACTION,
-    "GITHUB": FailureStage.GITHUB_ANALYSIS,
-    "LINKEDIN": FailureStage.LINKEDIN_EXTRACTION,
 }
 # User-safe messages for a result file that Core cannot accept (no model output).
 INVALID_RESULT_MESSAGES = {
@@ -71,8 +70,13 @@ INVALID_RESULT_MESSAGES = {
     ),
 }
 
-Aggregate = Callable[[UUID], None]
-Event = ProcessingCompleted | ProcessingFailed | WebsiteGenerated | WebsitePublished
+Event = (
+    ProcessingCompleted
+    | ProcessingFailed
+    | WebsiteFailed
+    | WebsiteGenerated
+    | WebsitePublished
+)
 
 
 class Outcome(StrEnum):
@@ -132,17 +136,9 @@ def aggregation_not_available(job_id: UUID) -> None:
     )
 
 
-@dataclass(frozen=True)
-class _Failure:
-    code: str
-    message: str
-    stage: str
-    retryable: bool
-
-
 class ProcessingResultsHandler:
-    """Apply one processing.completed, processing.failed, website.generated or
-    website.published message."""
+    """Apply one processing.completed, processing.failed, website.generated,
+    website.published or website.failed message."""
 
     def __init__(
         self,
@@ -164,6 +160,8 @@ class ProcessingResultsHandler:
             return self._failed(event)
         if isinstance(event, WebsiteGenerated):
             return self._generated(event)
+        if isinstance(event, WebsiteFailed):
+            return self._website_failed(event)
         # The URL exactly as sent (schema-checked); pydantic's AnyUrl would add a "/".
         return self._published(event, str(json.loads(body)["url"]))
 
@@ -189,7 +187,7 @@ class ProcessingResultsHandler:
                 return Outcome.IGNORED
             now = datetime.now(UTC)
             if failure is None:
-                if not _set_task(
+                if not set_task(
                     db, task_id, attempt, status="COMPLETED", completed_at=now
                 ):
                     return Outcome.IGNORED
@@ -210,18 +208,18 @@ class ProcessingResultsHandler:
                     )
                 _log("task completed", event, attempt)
             else:
-                if not self._fail_task(db, job, task, attempt, failure, now):
+                if not fail_task(db, job, task, attempt, failure, now):
                     return Outcome.IGNORED
                 _log("result rejected", event, attempt, errorCode=failure.code)
-            aggregate = _start_aggregation_if_ready(db, job_id)
+            aggregate = start_aggregation_if_ready(db, job_id)
         self._after_commit(job_id, aggregate)
         return Outcome.APPLIED
 
     def _read_result(
         self, event: ProcessingCompleted
-    ) -> tuple[dict[str, Any] | None, _Failure | None]:
+    ) -> tuple[dict[str, Any] | None, Failure | None]:
         source = event.sourceType.value
-        invalid = _Failure(
+        invalid = Failure(
             code=ErrorCode.AI_OUTPUT_INVALID.value,
             message=INVALID_RESULT_MESSAGES[source],
             stage=SOURCE_STAGES[source].value,
@@ -243,7 +241,7 @@ class ProcessingResultsHandler:
     def _failed(self, event: ProcessingFailed) -> Outcome:
         job_id, task_id = _ids(event.jobId, event.taskId)
         attempt = event.attempt or 1
-        failure = _Failure(
+        failure = Failure(
             code=event.errorCode.value,
             message=event.errorMessage,
             stage=event.stage.value,
@@ -257,7 +255,7 @@ class ProcessingResultsHandler:
                 raise LeaveForDlq("userId does not own the job")
             if _ignored(job, task, attempt, event):
                 return Outcome.IGNORED
-            if not self._fail_task(db, job, task, attempt, failure, datetime.now(UTC)):
+            if not fail_task(db, job, task, attempt, failure, datetime.now(UTC)):
                 return Outcome.IGNORED
             # job_tasks has no column for the producer's `attempts`; it is logged.
             _log(
@@ -268,73 +266,13 @@ class ProcessingResultsHandler:
                 stage=failure.stage,
                 attempts=event.attempts,
             )
-            aggregate = _start_aggregation_if_ready(db, job_id)
+            aggregate = start_aggregation_if_ready(db, job_id)
         self._after_commit(job_id, aggregate)
         return Outcome.APPLIED
 
-    # -- shared ------------------------------------------------------------------------
-
-    def _fail_task(
-        self,
-        db: Session,
-        job: Job,
-        task: JobTask,
-        attempt: int,
-        failure: _Failure,
-        now: datetime,
-    ) -> bool:
-        changed = _set_task(
-            db,
-            task.id,
-            attempt,
-            status="FAILED",
-            error_code=failure.code,
-            error_message=failure.message,
-            failed_at=now,
-        )
-        if not changed:
-            return False
-        if task.source_type == REQUIRED_SOURCE:
-            # The CV is required: its failure fails the job (Failure Handling §6.2).
-            db.execute(
-                update(Job)
-                .where(Job.id == job.id, Job.status.in_(SOURCE_STAGE_JOB_STATUSES))
-                .values(
-                    status="FAILED",
-                    failed_stage=failure.stage,
-                    error_code=failure.code,
-                    error_message=failure.message,
-                    failed_retryable=failure.retryable,
-                    failed_at=now,
-                    status_changed_at=now,
-                    updated_at=now,
-                )
-            )
-        else:
-            # Optional source: the job continues with a warning (§6.5).
-            warning = JobWarning.model_validate(
-                {
-                    "sourceType": task.source_type,
-                    "errorCode": failure.code,
-                    "message": failure.message,
-                }
-            ).model_dump(mode="json")
-            job.warnings = [*(job.warnings or []), warning]
-            job.updated_at = now
-        return True
-
     def _after_commit(self, job_id: UUID, aggregate: bool) -> None:
-        if not aggregate:
-            return
-        try:
-            self.aggregate(job_id)
-        except Exception:
-            # Only the caller that moved the job to AGGREGATING runs aggregation, so a
-            # redelivery would not retry it; the watchdog fails a stuck job (§6.4).
-            logger.exception(
-                "Profile aggregation failed",
-                extra={"event": "aggregation.failed", "jobId": str(job_id)},
-            )
+        if aggregate:
+            run_aggregation(self.aggregate, job_id)
 
     # -- website.generated / website.published (BE-18) -------------------------------
 
@@ -345,15 +283,9 @@ class ProcessingResultsHandler:
             job = _owned_job(db, job_id, event.userId)
             if job.website_id is not None and job.website_id != website_id:
                 raise LeaveForDlq("website does not belong to the job")
-            profile = db.scalar(
-                select(Profile.id).where(
-                    Profile.id == _uuid(event.profileId), Profile.job_id == job_id
-                )
-            )
-            if profile is None:
-                raise LeaveForDlq("profile does not belong to the job")
+            _require_profile(db, job_id, event.profileId)
             now = datetime.now(UTC)
-            changed = _set_job(
+            changed = set_job(
                 db,
                 job_id,
                 "GENERATING",
@@ -382,7 +314,7 @@ class ProcessingResultsHandler:
                 if job.slug == event.slug and job.published_url == url:
                     _log_website("event ignored: already recorded", event, ignored=True)
                     return Outcome.IGNORED
-                _set_job(
+                set_job(
                     db,
                     job_id,
                     "FAILED",
@@ -392,13 +324,18 @@ class ProcessingResultsHandler:
                 )
                 _log_website("published website recorded on failed job", event)
                 return Outcome.APPLIED
-            changed = _set_job(
+            changed = set_job(
                 db,
                 job_id,
                 "PUBLISHING",
                 status="PUBLISHED",
                 slug=event.slug,
                 published_url=url,
+                # An earlier failed publish no longer applies.
+                failed_stage=None,
+                error_code=None,
+                error_message=None,
+                failed_retryable=None,
                 status_changed_at=now,
                 updated_at=now,
             )
@@ -406,6 +343,39 @@ class ProcessingResultsHandler:
                 _log_website(f"event ignored: job is {job.status}", event, ignored=True)
                 return Outcome.IGNORED
         _log_website("job published", event)
+        return Outcome.APPLIED
+
+    # -- website.failed --------------------------------------------------------------
+
+    def _website_failed(self, event: WebsiteFailed) -> Outcome:
+        """Generation: GENERATING -> FAILED. Publishing: PUBLISHING -> PREVIEW_READY.
+
+        The stored message is Core's own, not the event's ``errorMessage``."""
+        job_id = _uuid(event.jobId)
+        website_id = _uuid(event.websiteId) if event.websiteId else None
+        failure = Failure.of(event.errorCode, event.stage, event.retryable)
+        with self.factory.begin() as db:
+            job = _owned_job(db, job_id, event.userId)
+            if website_id and job.website_id and job.website_id != website_id:
+                raise LeaveForDlq("website does not belong to the job")
+            _require_profile(db, job_id, event.profileId)
+            now = datetime.now(UTC)
+            if event.stage == FailureStage.WEBSITE_GENERATION:
+                # Keep the website id: a retry reuses the same website (BE-24).
+                values = {"website_id": website_id} if website_id else {}
+                changed = fail_job(db, job_id, "GENERATING", failure, now, **values)
+            else:
+                changed = fail_publishing(db, job_id, failure, now)
+            if not changed:
+                _log_website(f"event ignored: job is {job.status}", event, ignored=True)
+                return Outcome.IGNORED
+        _log_website(
+            "website failure recorded",
+            event,
+            errorCode=failure.code,
+            stage=failure.stage,
+            attempts=event.attempts,
+        )
         return Outcome.APPLIED
 
 
@@ -419,13 +389,13 @@ def _parse(body: str) -> Event:
     models: dict[str, type[Event]] = {
         "processing.completed": ProcessingCompleted,
         "processing.failed": ProcessingFailed,
+        "website.failed": WebsiteFailed,
         "website.generated": WebsiteGenerated,
         "website.published": WebsitePublished,
     }
     name = data.get("event")
     model = models.get(name) if isinstance(name, str) else None
     if model is None or not isinstance(name, str):
-        # website.failed is not handled yet: it is left for the DLQ.
         raise LeaveForDlq(f"no handler for event {name!r}")
     try:
         _event_validator(name).validate(data)
@@ -460,12 +430,14 @@ def _owned_job(db: Session, job_id: UUID, user_id: str) -> Job:
     return job
 
 
-def _set_job(db: Session, job_id: UUID, expected: str, **values: Any) -> bool:
-    """Compare-and-set on the job status (Failure Handling §6.4)."""
-    result = db.execute(
-        update(Job).where(Job.id == job_id, Job.status == expected).values(**values)
+def _require_profile(db: Session, job_id: UUID, profile_id: str) -> None:
+    found = db.scalar(
+        select(Profile.id).where(
+            Profile.id == _uuid(profile_id), Profile.job_id == job_id
+        )
     )
-    return _rowcount(result) == 1
+    if found is None:
+        raise LeaveForDlq("profile does not belong to the job")
 
 
 def _job_and_task(
@@ -496,54 +468,6 @@ def _ignored(
     return True
 
 
-def _set_task(db: Session, task_id: UUID, attempt: int, **values: Any) -> bool:
-    """Compare-and-set PENDING -> terminal for the current attempt."""
-    result = db.execute(
-        update(JobTask)
-        .where(
-            JobTask.id == task_id,
-            JobTask.status == "PENDING",
-            JobTask.attempt == attempt,
-        )
-        .values(**values)
-    )
-    return _rowcount(result) == 1
-
-
-def _start_aggregation_if_ready(db: Session, job_id: UUID) -> bool:
-    """When every task is terminal and the CV completed, move the job to AGGREGATING.
-    True only for the caller whose compare-and-set changed the row."""
-    db.flush()
-    tasks: Sequence[tuple[str, str]] = (
-        db.execute(
-            select(JobTask.source_type, JobTask.status).where(JobTask.job_id == job_id)
-        )
-        .tuples()
-        .all()
-    )
-    if not tasks or any(status not in TERMINAL_TASK_STATUSES for _, status in tasks):
-        return False
-    if not any(src == REQUIRED_SOURCE and st == "COMPLETED" for src, st in tasks):
-        return False
-    now = datetime.now(UTC)
-    result = db.execute(
-        update(Job)
-        .where(Job.id == job_id, Job.status.in_(SOURCE_STAGE_JOB_STATUSES))
-        .values(status="AGGREGATING", status_changed_at=now, updated_at=now)
-    )
-    started = _rowcount(result) == 1
-    if started:
-        logger.info(
-            "job ready for aggregation",
-            extra={"event": "job.aggregating", "jobId": str(job_id)},
-        )
-    return started
-
-
-def _rowcount(result: Any) -> int:
-    return result.rowcount if isinstance(result, CursorResult) else 0
-
-
 def _log(
     message: str,
     event: ProcessingCompleted | ProcessingFailed,
@@ -564,12 +488,17 @@ def _log(
 
 
 def _log_website(
-    message: str, event: WebsiteGenerated | WebsitePublished, *, ignored: bool = False
+    message: str,
+    event: WebsiteFailed | WebsiteGenerated | WebsitePublished,
+    *,
+    ignored: bool = False,
+    **details: Any,
 ) -> None:
     extra: dict[str, Any] = {
         "event": event.event,
         "eventId": str(event.eventId),
         "jobId": event.jobId,
+        **details,
     }
     if ignored:
         extra["outcome"] = Outcome.IGNORED.value

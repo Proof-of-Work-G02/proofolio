@@ -245,7 +245,44 @@ The same consumer handles the Website Service results (SQS Event Contracts §6.2
   stays `FAILED`.
 - An unknown job, a job owned by another `userId`, or a profile or website that
   does not belong to the job is not deleted, so it reaches the DLQ.
-- `website.failed` has no handler yet; it is left for the DLQ.
+- `website.failed` is described under Failure handling.
+
+## Failure handling
+
+The goal is that no job stays in a working status forever. The consumer, the DLQ
+listener and the watchdog share the "mark failed" operations in
+`core_backend.failures`, all compare-and-set. Messages that Core writes itself come
+from one table in `core_backend.failure_messages`.
+
+- `website.failed` with `WEBSITE_GENERATION`: `GENERATING → FAILED`, keeping the
+  `websiteId` so a retry reuses the website. With `WEBSITE_PUBLISHING`:
+  `PUBLISHING → PREVIEW_READY` with the error columns set, so the draft is kept.
+  `GET /api/jobs/{jobId}` returns that `error` until a publish succeeds. The stored
+  message is from Core's table, not the event's `errorMessage`. An `errorCode`
+  outside the contract fails validation and reaches the DLQ.
+- **DLQ listener** (`core_backend.dlq`) reads all six DLQs every
+  `DLQ_POLL_INTERVAL_SECONDS` (60). It takes only identifiers from a message,
+  checks them against the database and marks the task or job failed with
+  `RETRIES_EXHAUSTED`. Missing or inconsistent ids only log an alarm
+  (`dlq.poison`). Messages are never deleted or sent again; `dlq_seen` stops a
+  second handling. Every dead letter is logged at `ERROR`.
+- **Watchdog** (`core_backend.watchdog`) runs every `WATCHDOG_INTERVAL_SECONDS` (30)
+  and compares `jobs.status_changed_at` with
+  `WATCHDOG_{STATUS}_TIMEOUT_SECONDS`:
+
+  | Status | Default | When it is exceeded |
+  | --- | --- | --- |
+  | `QUEUED`, `PROCESSING` | 5 min, 30 min | Pending tasks fail with `TIMEOUT`; the CV fails the job, an optional source adds a warning |
+  | `AGGREGATING` | 5 min | Aggregation runs once more; if it does not finish, the job fails |
+  | `GENERATING` | 30 min | The job fails |
+  | `PUBLISHING` | 10 min | Back to `PREVIEW_READY` |
+
+  A job that times out in `AGGREGATING` is stored with stage `WEBSITE_GENERATION`,
+  because the contracts have no aggregation stage.
+
+Core does not write `website.websites`. After a `GENERATING` or `PUBLISHING`
+timeout or dead letter, the website row keeps its status until the Website Service
+changes it.
 
 ## Profile aggregation (BE-15)
 

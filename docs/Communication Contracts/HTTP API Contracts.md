@@ -194,7 +194,7 @@ The `websiteId` becomes available after website generation.
 - Task `status` is `PENDING`, `COMPLETED` or `FAILED`.
 - `warnings` is always present (empty by default) and lists skipped optional sources (Shared Data Contracts §3.4). A job with warnings in `PREVIEW_READY` is a success.
 - When the job is `FAILED`, the response contains `error: { code, message, stage, retryable }` (Shared Data Contracts §3.3).
-- A failed publish returns the job from `PUBLISHING` to `PREVIEW_READY`; it is not `FAILED`.
+- A failed publish returns the job from `PUBLISHING` to `PREVIEW_READY`; it is not `FAILED`. Until a publish succeeds, the response contains the same `error` object with `stage = WEBSITE_PUBLISHING`.
 
 The Frontend can poll this endpoint to track progress.
 
