@@ -213,6 +213,19 @@ services:
       GITHUB_CACHE_TTL_SECONDS:
       GITHUB_TIMEOUT_SECONDS:
 
+  # Prometheus (BE-23): scrapes the services running on your machine and evaluates
+  # the alarm rules. `docker compose --profile monitoring up -d prometheus`, then
+  # http://localhost:9090/alerts.
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: ["monitoring"]
+    command: ["--config.file=/etc/prometheus/prometheus.yml"]
+    volumes:
+      - ../monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["9090:9090"]
+
   # frontend:
   #   build: ../../apps/frontend
   #   ports: ["5173:5173"]

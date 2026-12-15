@@ -321,6 +321,7 @@ async def upload_job(
         sources = await run_in_threadpool(
             store_sources, storage, user.id, template, github, cv, cv_type, linkedin
         )
+        request.state.job_id = str(sources.job_id)  # For the HTTP log line (BE-23).
         # After handoff, the outbox owns recovery. Do not delete files on an ambiguous
         # commit failure: a durable job may already refer to them.
         return await run_in_threadpool(creator, sources)

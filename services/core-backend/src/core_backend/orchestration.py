@@ -1,6 +1,7 @@
 """Create a job, its source tasks and their request events atomically."""
 
 import json
+import logging
 import os
 from datetime import UTC, datetime
 from functools import lru_cache
@@ -25,6 +26,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from core_backend.db_models import CoreOutbox, Job, JobTask
 from core_backend.ingestion import IngestedSources
+
+logger = logging.getLogger(__name__)
 
 EXTRACTION_REQUESTS: dict[str, tuple[str, str, type[BaseModel], str]] = {
     "CV": ("cv-extraction", "cv.extract.requested", CvExtractRequested, "cvS3Key"),
@@ -111,6 +114,16 @@ def create_job(
                     status=TaskStatus.PENDING,
                 )
             )
+    for created in response_tasks:
+        logger.info(
+            "job task created",
+            extra={
+                "event": "job.created",
+                "jobId": str(sources.job_id),
+                "taskId": created.taskId,
+                "sourceType": created.sourceType.value,
+            },
+        )
     return CreateJobResponse(
         jobId=str(sources.job_id), status="QUEUED", tasks=response_tasks
     )

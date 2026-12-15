@@ -1,0 +1,93 @@
+# Proofolio alarms (BE-23). Docs: Failure Handling Design §5 and §9, SQS Event
+# Contracts §2, Core Backend Service "Observability".
+#
+# Every rule reads a metric the services export (see services/*/src/*/metrics.py),
+# so the same rules run locally (infra/monitoring/prometheus.yml) and on any
+# Prometheus-compatible backend. The SQS alarms also exist as CloudWatch alarms
+# on the native AWS/SQS metrics: infra/terraform/monitoring/alarms.tf.
+#
+# Thresholds marked "proposed" are not fixed by the docs; change them here.
+groups:
+  - name: proofolio-queues
+    rules:
+      # Docs: "Alarm on any DLQ message" (every DLQ, CloudWatch
+      # ApproximateNumberOfMessagesVisible > 0).
+      - alert: DeadLetterQueueNotEmpty
+        expr: max by (queue) (proofolio_sqs_messages{queue=~".+-dlq", state="visible"}) > 0
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.queue }} has {{ $value }} message(s)"
+          description: >-
+            A message was received maxReceiveCount times without success. The Core
+            DLQ listener marks the job failed with RETRIES_EXHAUSTED; find it with
+            the jobId in the dlq.message log line, then redrive or purge the DLQ.
+
+      # Docs: alarm on processing-results queue age. SQS reports the age of the
+      # oldest message only to CloudWatch; locally, messages that stay visible for
+      # 5 minutes mean Core is not consuming them (proposed threshold).
+      - alert: ProcessingResultsBacklog
+        expr: max(proofolio_sqs_messages{queue="processing-results", state="visible"}) > 0
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: "processing-results has had unconsumed messages for 5 minutes"
+          description: Core's results consumer is down or failing; check result.retry logs.
+
+  - name: proofolio-outbox
+    rules:
+      # Task BE-23: outbox backlog above threshold. The relay sends rows within
+      # seconds, so a row older than 5 minutes means SQS or the relay is failing
+      # (proposed threshold).
+      - alert: OutboxBacklog
+        expr: max by (service) (proofolio_outbox_oldest_age_seconds) > 300
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.service }} outbox has unsent rows older than 5 minutes"
+          description: >-
+            {{ $labels.service }} cannot send events to SQS. Check the "Outbox row
+            could not be published" log lines.
+
+      - alert: OutboxBacklogSize
+        expr: max by (service) (proofolio_outbox_backlog) > 100
+        for: 10m
+        labels:
+          severity: warn
+        annotations:
+          summary: "{{ $labels.service }} outbox holds {{ $value }} unsent rows"
+
+  - name: proofolio-jobs
+    rules:
+      # Docs: "job watchdog timeouts above a threshold". Proposed: more than 3
+      # jobs timed out in one hour.
+      - alert: WatchdogTimeouts
+        expr: sum(increase(proofolio_watchdog_timeouts_total[1h])) > 3
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $value }} jobs timed out in the last hour"
+          description: >-
+            Workers are not reporting results. Group the watchdog.timeout log lines
+            by status and stage to see which service is stuck.
+
+  - name: proofolio-metrics
+    rules:
+      - alert: MetricsSourceDown
+        expr: min by (service, source) (proofolio_metrics_source_up) == 0
+        for: 5m
+        labels:
+          severity: warn
+        annotations:
+          summary: "{{ $labels.service }} cannot read {{ $labels.source }} for metrics"
+          description: The alarms above that use this source are blind until it is back.
+
+      - alert: ServiceDown
+        expr: up{job=~"core-backend|website-service"} == 0
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.job }} metrics endpoint is unreachable"

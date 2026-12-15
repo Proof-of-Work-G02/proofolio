@@ -45,6 +45,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from website_service.db_models import Website, WebsiteOutbox, core_profiles
 from website_service.generation import RESULTS_QUEUE
+from website_service.metrics import timed
 from website_service.validation import validator
 
 logger = logging.getLogger(__name__)
@@ -360,7 +361,10 @@ class PublishConsumer:
         ).get("Messages", [])
         for message in messages:
             receive_count = int(message.get("Attributes", {}).get("ApproximateReceiveCount", 1))
-            if self.handle(message["Body"], receive_count, message["MessageId"]):
+            with timed("website-publishing") as result:
+                deleted = self.handle(message["Body"], receive_count, message["MessageId"])
+                result["outcome"] = "deleted" if deleted else "kept"
+            if deleted:
                 self.sqs.delete_message(
                     QueueUrl=self.queue_url, ReceiptHandle=message["ReceiptHandle"]
                 )

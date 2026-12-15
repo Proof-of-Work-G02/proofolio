@@ -12,6 +12,7 @@ dependencies = [
     "fastapi>=0.115,<1",
     "httpx>=0.28,<1",
     "jsonschema>=4.23,<5",
+    "prometheus-client>=0.21,<1",
     "pypdf>=5,<7",
     "proofolio-shared[db]==0.1.0",
     "pydantic-settings>=2.7,<3",

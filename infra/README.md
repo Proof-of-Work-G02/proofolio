@@ -5,7 +5,8 @@ Owner: Backend team.
 | Folder | What it is |
 |---|---|
 | `compose/` | Local development stack (KAN-8): Postgres, SQS (ElasticMQ), S3 (RustFS) |
-| `terraform/` | AWS environment (KAN-10). Not started: AWS is on hold for now |
+| `monitoring/` | Prometheus scrape config and alarm rules (BE-23); `prometheus` runs them locally under the `monitoring` Compose profile |
+| `terraform/` | AWS environment (KAN-10). Not started: AWS is on hold for now. `terraform/monitoring/` holds the CloudWatch alarm stub (BE-23) |
 
 ## Local stack
 
@@ -29,6 +30,7 @@ Configuration comes from `.env` if it exists, otherwise `.env.example`
 | Postgres | `localhost:5432`, db/user/password `proofolio` | `postgres:5432` |
 | SQS API | `http://localhost:9324` | `http://elasticmq:9324` |
 | S3 API | `http://localhost:9000` | `http://s3:9000` |
+| Prometheus (optional, `--profile monitoring`) | `http://localhost:9090` | |
 | S3 web console | `http://localhost:9001/rustfs/console/index.html` (`proofolio` / `proofolio-secret`) | |
 
 The Compose project is called `proofolio-dev`, so `down` and `reset` never touch

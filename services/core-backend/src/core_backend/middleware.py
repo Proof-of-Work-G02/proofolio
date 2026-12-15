@@ -14,7 +14,8 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from core_backend.auth import _utc, db_session, session_hash
 from core_backend.db_models import SessionRecord
 from core_backend.errors import error_response
-from core_backend.logging import request_id
+from core_backend.logging import log_context, request_id
+from core_backend.metrics import HTTP_REQUESTS, SERVICE
 
 logger = logging.getLogger(__name__)
 REQUEST_ID_HEADER = "X-Request-Id"
@@ -85,10 +86,20 @@ class RequestContextMiddleware:
         async def send_with_request_id(message: Message) -> None:
             if message["type"] == "http.response.start":
                 MutableHeaders(scope=message)[REQUEST_ID_HEADER] = current_id
-                logger.info(
-                    "HTTP response started",
-                    extra={"event": "http.response", "statusCode": message["status"]},
-                )
+                status = message["status"]
+                # Routing has filled in the route and its path parameters.
+                route = getattr(scope.get("route"), "path", "unmatched")
+                params = scope.get("path_params", {})
+                state = scope.get("state", {})
+                HTTP_REQUESTS.labels(SERVICE, scope["method"], route, status).inc()
+                with log_context(
+                    jobId=params.get("job_id") or state.get("job_id"),
+                    websiteId=params.get("websiteId"),
+                ):
+                    logger.info(
+                        "HTTP response started",
+                        extra={"event": "http.response", "statusCode": status},
+                    )
             await send(message)
 
         try:

@@ -18,10 +18,12 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from website_generator import generate_draft
+from website_service import metrics
 from website_service.config import Settings
 from website_service.consumer import Generator, ProfileReadyConsumer
 from website_service.db_models import WebsiteOutbox
 from website_service.generation import RESULTS_QUEUE, GenerationStore
+from website_service.metrics import HTTP_REQUESTS, SERVICE
 from website_service.preview import router as preview_router
 from website_service.publish import PUBLISH_EVENT, PUBLISH_QUEUE
 from website_service.publish import router as publish_router
@@ -56,10 +58,15 @@ class RequestContextMiddleware:
         async def send_with_request_id(message: Message) -> None:
             if message["type"] == "http.response.start":
                 MutableHeaders(scope=message)[REQUEST_ID_HEADER] = request_id
-                logger.info(
-                    "HTTP response started",
-                    extra={"event": "http.response", "statusCode": message["status"]},
-                )
+                status = message["status"]
+                # Routing has filled in the route and its path parameters.
+                route = getattr(scope.get("route"), "path", "unmatched")
+                HTTP_REQUESTS.labels(SERVICE, scope["method"], route, status).inc()
+                with log_context(websiteId=scope.get("path_params", {}).get("websiteId")):
+                    logger.info(
+                        "HTTP response started",
+                        extra={"event": "http.response", "statusCode": status},
+                    )
             await send(message)
 
         with log_context(requestId=request_id):
@@ -120,6 +127,21 @@ def _publisher(
         S3SiteStorage(s3, settings.s3_bucket_published_websites),
         settings.public_site_domain,
     )
+
+
+def _outbox_sent(_db: Session, row: WebsiteOutbox) -> None:
+    """Log every event the Website Service sends, with the ids from its payload."""
+    payload = row.payload if isinstance(row.payload, dict) else {}
+    ids = {
+        name: value
+        for name in ("jobId", "eventId", "websiteId", "profileId")
+        if isinstance(value := payload.get(name), str)
+    }
+    with log_context(**ids):
+        logger.info(
+            "outbox event sent",
+            extra={"event": "outbox.sent", "eventType": row.event_type, "queue": row.queue},
+        )
 
 
 async def _run_loop(run_once: Callable[[], bool], stop: asyncio.Event) -> None:
@@ -185,6 +207,12 @@ def create_app(settings: Settings, generator: Generator = generate_draft) -> Fas
                     PUBLISH_QUEUE: str(settings.sqs_queue_url_website_publishing),
                 },
                 sqs,
+                _outbox_sent,
+            )
+            stop_metrics = (
+                metrics.serve(settings.website_metrics_port, factory)
+                if settings.website_metrics_port
+                else None
             )
             stop = asyncio.Event()
             try:
@@ -198,6 +226,8 @@ def create_app(settings: Settings, generator: Generator = generate_draft) -> Fas
                         yield
                     finally:
                         stop.set()
+                        if stop_metrics is not None:
+                            stop_metrics()
             finally:
                 sqs.close()
         finally:

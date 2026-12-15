@@ -14,7 +14,8 @@ def settings(monkeypatch: pytest.MonkeyPatch) -> Settings:
     for line in example.read_text(encoding="utf-8").splitlines():
         if line and not line.startswith("#"):
             key, value = line.split("=", 1)
-            monkeypatch.setenv(key, value)
+            if not key.endswith("_METRICS_PORT"):  # Tests never open real ports.
+                monkeypatch.setenv(key, value)
     return Settings()
 
 
