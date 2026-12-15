@@ -138,14 +138,15 @@ def test_missing_session_state_and_csrf(
     wrong = auth_client.get("/auth/github/callback?code=mock&state=wrong")
     assert wrong.status_code == 400
     state = parse_qs(urlsplit(start.headers["location"]).query)["state"][0]
-    assert (
-        auth_client.get(
-            "/auth/github/callback",
-            params={"code": "mock", "state": state},
-            follow_redirects=False,
-        ).status_code
-        == 307
+    callback = auth_client.get(
+        "/auth/github/callback",
+        params={"code": "mock", "state": state},
+        follow_redirects=False,
     )
+    assert callback.status_code == 307
+    # Land on the app root: the frontend sends "/" on to its home page.
+    assert callback.headers["location"] == "http://localhost:5173/"
+    assert "pf_session=" in callback.headers.get_list("set-cookie")[-1]
     missing = auth_client.post("/api/test-protected")
     assert missing.status_code == 403
     assert missing.json()["error"]["code"] == "CSRF_INVALID"
