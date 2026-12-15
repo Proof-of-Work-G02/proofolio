@@ -14,6 +14,11 @@ test.describe("Proofolio end-to-end journey", () => {
 
     await page.getByRole("button", { name: "Continue with demo account" }).click();
 
+    // FE-34: sign-in lands on My sites; the mocked list holds one published site.
+    await expect(page).toHaveURL(/\/sites$/);
+    await expect(page.getByRole("heading", { level: 1, name: "My sites" })).toBeVisible();
+    await page.getByRole("link", { name: "Create another site" }).click();
+
     await expect(page).toHaveURL(/\/new$/);
     await expect(
       page.getByRole("heading", { level: 1, name: "Create your website" }),
@@ -106,7 +111,9 @@ test.describe("Proofolio end-to-end journey", () => {
     await expect(page).toHaveURL(/\/login/);
     await page.getByRole("button", { name: "Continue with demo account" }).click();
 
-    await expect(page).toHaveURL(/\/new/);
+    await expect(page).toHaveURL(/\/sites$/);
+    await page.getByRole("link", { name: "Create another site" }).click();
+    await expect(page).toHaveURL(/\/new$/);
     await page.getByLabel("Your CV").setInputFiles(SAMPLE_CV_PATH);
     await page.locator("label", { hasText: "Minimal" }).click();
     await expect(page.getByRole("radio", { name: "Minimal" })).toBeChecked();

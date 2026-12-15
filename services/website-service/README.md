@@ -109,6 +109,54 @@ failed publication can be retried after BE-21 records `PUBLISH_FAILED` and
 BE-19 returns the job to `PREVIEW_READY`. The retry uses the stored draft and
 reserved slug.
 
+## Publisher (BE-21)
+
+`website_service.publisher.PublishConsumer` consumes `website.publish.requested`
+from `website-publishing` and turns the approved draft into the static site.
+
+- **Checks:** the website must exist, belong to `userId`, and its profile must
+  belong to `jobId`; otherwise the message stays on the queue and reaches
+  `website-publishing-dlq` after 3 receives. A website already `PUBLISHED` under
+  the same slug re-emits `website.published` without rendering or uploading
+  again. A stale message (another slug, `PUBLISH_FAILED`, `UNPUBLISHED`) is
+  acknowledged and logged.
+- **Render:** the stored draft is re-validated against `website-draft` and sent
+  with the stored `template_version` as a `RenderRequest`. Locally the publisher
+  calls `POST {RENDER_WORKER_URL}/render`, signed with the BE-10 HMAC scheme. On
+  AWS, set `RENDER_WORKER_LAMBDA_FUNCTION` and it invokes the Lambda (IAM).
+  - Each call has a 10 s budget. A 5xx, a Lambda crash or a timeout is retried
+    up to 3 times with backoff; any other answer (422, 404, …) is permanent.
+  - Requests and responses over 6 MB are rejected.
+  - The renderer version (`X-Renderer-Version`, or `rendererVersion` from
+    Lambda) must be in `RENDERER_ALLOWED_VERSIONS`.
+  - Every file must have the content type of its extension. JavaScript files
+    and `<script` in HTML are rejected: published sites ship no client
+    JavaScript.
+- **Upload:** every file goes to
+  `{S3_BUCKET_PUBLISHED_WEBSITES}/{slug}/{path}` with its content type,
+  `index.html` last, so a half-finished upload is never served.
+- **Outcome:** one transaction moves the website `PUBLISHING → PUBLISHED`
+  (setting `s3_path` and `published_url = https://{slug}.{PUBLIC_SITE_DOMAIN}`)
+  and writes `website.published` to the outbox. On failure, it moves the website
+  to `PUBLISH_FAILED` and writes `website.failed` with
+  `stage = WEBSITE_PUBLISHING`, `retryable = true` and `errorCode`:
+  - `TIMEOUT` when the render calls timed out;
+  - `RETRIES_EXHAUSTED` after repeated 5xx or crashes;
+  - `PUBLISH_ASSET_ERROR` otherwise.
+  The message is deleted after the commit. Database errors leave it for
+  redelivery.
+- **Retry:** a retry through the publish endpoint with the same slug renders
+  again and overwrites the same keys, so it resumes safely.
+
+The publisher starts only when a render worker, `S3_BUCKET_PUBLISHED_WEBSITES`,
+`PUBLIC_SITE_DOMAIN` and `RENDERER_ALLOWED_VERSIONS` are configured; otherwise
+the service logs `publisher.disabled`.
+
+Tests: `tests/test_publisher.py`. The flow tests need `TEST_DATABASE_URL`. With
+the render worker running (`RENDER_WORKER_URL=http://localhost:8010`), the golden
+test checks that the uploaded `index.html` equals the render worker's golden
+file, which its parity test ties to the preview.
+
 ## Generation and delivery
 
 Intake validates the event, checks the profile's owner and job, and inserts

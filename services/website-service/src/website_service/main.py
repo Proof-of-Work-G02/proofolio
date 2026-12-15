@@ -2,7 +2,7 @@ import asyncio
 import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
-from typing import Literal
+from typing import Any, Literal
 from uuid import uuid4
 
 import boto3
@@ -13,7 +13,7 @@ from proofolio_outbox import OutboxRelay
 from proofolio_templates import latest_templates
 from proofolio_worker.logging import log_context
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import Session, sessionmaker
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -25,6 +25,13 @@ from website_service.generation import RESULTS_QUEUE, GenerationStore
 from website_service.preview import router as preview_router
 from website_service.publish import PUBLISH_EVENT, PUBLISH_QUEUE
 from website_service.publish import router as publish_router
+from website_service.publisher import (
+    HttpRenderWorker,
+    LambdaRenderWorker,
+    PublishConsumer,
+    RenderWorker,
+    S3SiteStorage,
+)
 from website_service.retry import router as retry_router
 from website_service.validation import validator
 
@@ -59,6 +66,62 @@ class RequestContextMiddleware:
             await self.app(scope, receive, send_with_request_id)
 
 
+def _publisher(
+    settings: Settings, factory: sessionmaker[Session], sqs: Any
+) -> PublishConsumer | None:
+    """The website.publish.requested consumer, or None when it is not configured."""
+    worker: RenderWorker | None = None
+    versions = settings.allowed_renderer_versions
+    if settings.render_worker_lambda_function:
+        client = boto3.client(
+            "lambda",
+            region_name=settings.aws_region,
+            # One attempt per call: the publisher retries (Failure Handling Design §5).
+            config=Config(connect_timeout=5, read_timeout=10, retries={"total_max_attempts": 1}),
+        )
+        worker = LambdaRenderWorker(client, settings.render_worker_lambda_function, versions)
+    elif settings.render_worker_url:
+        worker = HttpRenderWorker(
+            str(settings.render_worker_url),
+            settings.internal_service_secret.get_secret_value(),
+            versions,
+        )
+    if worker is None or not (
+        settings.s3_bucket_published_websites and settings.public_site_domain and versions
+    ):
+        logger.warning(
+            "Publisher disabled: set a render worker, S3_BUCKET_PUBLISHED_WEBSITES, "
+            "PUBLIC_SITE_DOMAIN and RENDERER_ALLOWED_VERSIONS",
+            extra={"event": "publisher.disabled"},
+        )
+        return None
+    s3 = boto3.client(
+        "s3",
+        region_name=settings.aws_region,
+        endpoint_url=str(settings.aws_endpoint_url_s3) if settings.aws_endpoint_url_s3 else None,
+        aws_access_key_id=settings.s3_access_key_id,
+        aws_secret_access_key=(
+            settings.s3_secret_access_key.get_secret_value()
+            if settings.s3_secret_access_key
+            else None
+        ),
+        config=Config(
+            connect_timeout=5,
+            read_timeout=10,
+            retries={"max_attempts": 3, "mode": "standard"},
+            s3={"addressing_style": "path"},
+        ),
+    )
+    return PublishConsumer(
+        factory,
+        sqs,
+        str(settings.sqs_queue_url_website_publishing),
+        worker,
+        S3SiteStorage(s3, settings.s3_bucket_published_websites),
+        settings.public_site_domain,
+    )
+
+
 async def _run_loop(run_once: Callable[[], bool], stop: asyncio.Event) -> None:
     while not stop.is_set():
         try:
@@ -80,6 +143,9 @@ def create_app(settings: Settings, generator: Generator = generate_draft) -> Fas
             "events/profile.ready",
             "events/website.generated",
             "events/website.failed",
+            "events/website.published",
+            "http/render-request",
+            "http/render-response",
             f"events/{PUBLISH_EVENT}",
             "http/publish-response",
             "http/website-preview",
@@ -125,6 +191,9 @@ def create_app(settings: Settings, generator: Generator = generate_draft) -> Fas
                 async with asyncio.TaskGroup() as tasks:
                     tasks.create_task(_run_loop(consumer.run_once, stop))
                     tasks.create_task(_run_loop(relay.run_once, stop))
+                    publisher = _publisher(settings, factory, sqs)
+                    if publisher is not None:
+                        tasks.create_task(_run_loop(publisher.run_once, stop))
                     try:
                         yield
                     finally:

@@ -94,10 +94,49 @@ describe("pages", () => {
     ).toBeInTheDocument();
   });
 
-  it("redirects / to /new", async () => {
+  it("redirects / to /sites", async () => {
     const router = renderRoute("/");
-    await screen.findByRole("heading", { level: 1, name: "Create your website" });
+    await screen.findByRole("heading", { level: 1, name: "My sites" });
+    expect(router.state.location.pathname).toBe("/sites");
+  });
+
+  it("renders My sites at /sites with the header link marked as the current page", async () => {
+    renderRoute("/sites");
+    expect(await screen.findByRole("heading", { level: 1, name: "My sites" })).toBeInTheDocument();
+    // The default mock answers the contract example, one PUBLISHED site.
+    expect(
+      await screen.findByRole("link", { name: /https:\/\/alex-popescu\.ourdomain\.com/ }),
+    ).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    expect(within(nav).getByRole("link", { name: "My sites" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  it("shows the empty state at /sites and starts the upload flow from it", async () => {
+    const user = userEvent.setup();
+    server.use(...scenarioHandlers["my-sites-empty"]);
+    const router = renderRoute("/sites");
+    await user.click(await screen.findByRole("link", { name: "Create your site" }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Create your website" }),
+    ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/new");
+  });
+
+  it("opens a PUBLISH_FAILED site's preview from /sites with a retry notice and its address", async () => {
+    const user = userEvent.setup();
+    server.use(...scenarioHandlers["my-sites-all-statuses"]);
+    const router = renderRoute("/sites");
+    await user.click(await screen.findByRole("link", { name: "Open preview and retry" }));
+    await screen.findByTitle("Website preview");
+    expect(router.state.location.pathname).toBe("/websites/website-publish-failed/preview");
+    expect(screen.getByRole("alert")).toHaveTextContent("Your last publish didn't finish.");
+
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByLabelText("Site address")).toHaveValue("alex-retry");
   });
 
   it("looks up jobId on direct preview open, publishes via 202 polling, and shows the live URL", async () => {

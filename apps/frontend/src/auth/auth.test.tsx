@@ -93,6 +93,19 @@ describe("authentication routes", () => {
     expect(sessionStorage.getItem(RETURN_TO_KEY)).toBeNull();
   });
 
+  it("lands on /sites after sign-in without a saved return path (FE-34)", async () => {
+    server.use(...scenarioHandlers.unauthenticated);
+    const user = userEvent.setup();
+    const router = renderApp("/login");
+
+    await screen.findByRole("heading", { name: "Sign in" });
+    expect(sessionStorage.getItem(RETURN_TO_KEY)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Continue with demo account" }));
+
+    expect(await screen.findByRole("heading", { level: 1, name: "My sites" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/sites");
+  });
+
   it("uses the local test-login endpoint for the demo account", async () => {
     const fetcher = vi.fn<typeof fetch>((input, init) => globalThis.fetch(input, init));
     server.use(...scenarioHandlers.unauthenticated);
@@ -102,8 +115,8 @@ describe("authentication routes", () => {
     await screen.findByRole("heading", { name: "Sign in" });
     await user.click(screen.getByRole("button", { name: "Continue with demo account" }));
 
-    expect(await screen.findByRole("heading", { name: "Create your website" })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/new");
+    expect(await screen.findByRole("heading", { name: "My sites" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/sites");
     expect(
       fetcher.mock.calls.find(([input]) => input === `${config.apiOrigin}/auth/test-login`)?.[1],
     ).toMatchObject({ method: "POST", credentials: "include" });

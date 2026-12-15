@@ -412,6 +412,12 @@ export const scenarioHandlers = {
       errorResponse(415, "UNSUPPORTED_FILE_TYPE", "Upload your CV as a PDF or DOCX file."),
     ),
   ],
+  /** listWebsites answers no sites: the My sites empty state (FE-34). */
+  "my-sites-empty": [http.get(`${api}/websites`, () => HttpResponse.json({ websites: [] }))],
+  /** listWebsites answers one site per website status (FE-34). */
+  "my-sites-all-statuses": [
+    http.get(`${api}/websites`, () => HttpResponse.json(fixtures.websiteListAllStatuses)),
+  ],
   /** 422 VALIDATION_ERROR with field details on createJob and publishWebsite. */
   "validation-error": [
     http.post(`${api}/jobs`, () =>

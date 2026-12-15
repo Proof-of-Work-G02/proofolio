@@ -4,6 +4,7 @@ import { useAuth } from "../auth/AuthProvider.tsx";
 import { AuthLoading } from "../auth/AuthLoading.tsx";
 import { safeReturnPath, takeReturnPath } from "../auth/returnTo.ts";
 import { config } from "../config.ts";
+import { HOME_PATH } from "../homePath.ts";
 import "./LoginPage.css";
 
 type OAuthProvider = "google" | "github";
@@ -54,7 +55,7 @@ export function LoginPage({
       typeof state === "object" && state !== null && "from" in state
         ? safeReturnPath(state.from)
         : null;
-    navigate(takeReturnPath() ?? routeTarget ?? "/new", { replace: true });
+    navigate(takeReturnPath() ?? routeTarget ?? HOME_PATH, { replace: true });
   }, [location.state, navigate, status]);
 
   if (status === "loading" || status === "authenticated") return <AuthLoading />;
