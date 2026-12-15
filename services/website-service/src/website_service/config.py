@@ -12,3 +12,22 @@ class Settings(DatabaseSettings):
     sqs_dlq_url_website_generation: AnyHttpUrl
     sqs_queue_url_website_publishing: AnyHttpUrl
     sqs_queue_url_processing_results: AnyHttpUrl
+
+    # Publisher (BE-21). The publisher runs only when a render worker, the bucket
+    # and the public domain are configured.
+    aws_endpoint_url_s3: AnyHttpUrl | None = None
+    s3_access_key_id: str | None = None
+    s3_secret_access_key: SecretStr | None = None
+    s3_bucket_published_websites: str | None = None
+    # Sites are served at https://<slug>.<public_site_domain>.
+    public_site_domain: str | None = None
+    # Local Docker Compose: HTTP with the BE-10 HMAC scheme.
+    render_worker_url: AnyHttpUrl | None = None
+    # AWS: Lambda function name or ARN; takes precedence over render_worker_url.
+    render_worker_lambda_function: str | None = None
+    # Comma-separated renderer versions the publisher accepts (X-Renderer-Version).
+    renderer_allowed_versions: str = ""
+
+    @property
+    def allowed_renderer_versions(self) -> tuple[str, ...]:
+        return tuple(v.strip() for v in self.renderer_allowed_versions.split(",") if v.strip())
