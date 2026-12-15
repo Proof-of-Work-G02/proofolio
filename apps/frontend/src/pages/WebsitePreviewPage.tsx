@@ -18,15 +18,31 @@ function readJobId(state: unknown): string | undefined {
   return undefined;
 }
 
+/** Message shown when My sites (FE-34) sends a PUBLISH_FAILED site here to retry. */
+const EARLIER_PUBLISH_FAILED = "Your last publish didn't finish. Your draft is safe.";
+
+/** My sites hands over `publishFailed` (and the reserved `slug`) for a PUBLISH_FAILED site. */
+function readEarlierFailure(state: unknown): PublishFailure | null {
+  if (typeof state !== "object" || state === null || !("publishFailed" in state)) return null;
+  if (state.publishFailed !== true) return null;
+  const slug = "slug" in state && typeof state.slug === "string" ? state.slug : "";
+  return { slug, message: EARLIER_PUBLISH_FAILED, detail: null };
+}
+
 interface WorkspaceProps {
   websiteId: string;
   initialJobId?: string;
+  earlierFailure?: PublishFailure | null;
 }
 
-function WebsitePreviewWorkspace({ websiteId, initialJobId }: WorkspaceProps) {
+function WebsitePreviewWorkspace({
+  websiteId,
+  initialJobId,
+  earlierFailure = null,
+}: WorkspaceProps) {
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [lastSlug, setLastSlug] = useState("");
-  const [publishFailure, setPublishFailure] = useState<PublishFailure | null>(null);
+  const [lastSlug, setLastSlug] = useState(earlierFailure?.slug ?? "");
+  const [publishFailure, setPublishFailure] = useState<PublishFailure | null>(earlierFailure);
   const [published, setPublished] = useState<PublishSuccess | null>(null);
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -120,12 +136,14 @@ export function WebsitePreviewPage() {
   const { websiteId = "" } = useParams();
   const location = useLocation();
   const initialJobId = readJobId(location.state);
+  const earlierFailure = readEarlierFailure(location.state);
 
   return (
     <WebsitePreviewWorkspace
       key={websiteId}
       websiteId={websiteId}
       {...(initialJobId ? { initialJobId } : {})}
+      earlierFailure={earlierFailure}
     />
   );
 }

@@ -1,4 +1,5 @@
-import { Link, Outlet, useLocation } from "react-router";
+import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { HOME_PATH } from "../homePath.ts";
 import { useAuth } from "../auth/AuthProvider.tsx";
 import { PageLayout } from "./PageLayout.tsx";
 
@@ -25,6 +26,13 @@ export function Layout() {
       </div>
     ) : undefined;
 
+  const nav =
+    status === "authenticated" ? (
+      <NavLink className="page-layout__nav-link" to={HOME_PATH} end>
+        My sites
+      </NavLink>
+    ) : undefined;
+
   return (
     <PageLayout
       logo={
@@ -33,6 +41,7 @@ export function Layout() {
           <span>Proofolio</span>
         </Link>
       }
+      nav={nav}
       logoutAction={logoutAction}
       {...(className ? { className } : {})}
     >

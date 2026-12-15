@@ -73,6 +73,39 @@ const localTemplateListResponse: TemplateListResponse = {
   })),
 };
 
+type SiteFixture = WebsiteListResponse["websites"][number];
+
+const [exampleSite] = (websiteListResponse as WebsiteListResponse).websites;
+if (exampleSite === undefined)
+  throw new Error("contracts/examples/website-list-response.json is empty");
+
+/** A site with the contract example's template and dates, without slug and url unless given. */
+function site(name: string, status: SiteFixture["status"], extra: Partial<SiteFixture> = {}) {
+  const { templateId, createdAt, updatedAt } = exampleSite as SiteFixture;
+  return {
+    websiteId: `website-${name}`,
+    jobId: `job-${name}`,
+    status,
+    templateId,
+    createdAt,
+    updatedAt,
+    ...extra,
+  };
+}
+
+/** One site per WebsiteStatus, for the My sites page (FE-34). Built from the contract example. */
+const websiteListAllStatuses: WebsiteListResponse = {
+  websites: [
+    site("generating", "GENERATING", { templateId: "minimal" }),
+    site("generation-failed", "GENERATION_FAILED"),
+    site("preview-ready", "PREVIEW_READY"),
+    site("publishing", "PUBLISHING", { slug: "alex-publishing" }),
+    site("publish-failed", "PUBLISH_FAILED", { slug: "alex-retry" }),
+    exampleSite,
+    site("unpublished", "UNPUBLISHED"),
+  ],
+};
+
 export const fixtures = {
   createJobResponse: createJobResponse as CreateJobResponse,
   /** A PUBLISHED job. */
@@ -80,7 +113,9 @@ export const fixtures = {
   /** status PUBLISHING (the 202 answer). */
   publishResponse: publishResponse as PublishResponse,
   templateListResponse: localTemplateListResponse,
+  /** One PUBLISHED site. */
   websiteListResponse: websiteListResponse as WebsiteListResponse,
+  websiteListAllStatuses,
   websitePreview: websitePreview as WebsitePreview,
   /** 409 SLUG_TAKEN. */
   errorResponse: errorResponse as ErrorResponse,

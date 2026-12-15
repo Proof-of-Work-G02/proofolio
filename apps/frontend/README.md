@@ -28,12 +28,13 @@ The app routes are:
 | URL                            | Page                                              |
 | ------------------------------ | ------------------------------------------------- |
 | `/login`                       | Local demo sign-in; Google and GitHub coming soon |
+| `/sites`                       | My sites, the start page (protected)              |
 | `/new`                         | Create your website (protected)                   |
 | `/jobs/:jobId`                 | Job status (protected)                            |
 | `/websites/:websiteId/preview` | Website preview (protected)                       |
 | anything else                  | Page not found                                    |
 
-`/` redirects to `/new` until there is a start page.
+`/` redirects to `/sites` (My sites, FE-34). After sign-in without a saved return path, the login page also goes to `/sites`. Use `HOME_PATH` from `src/homePath.ts` rather than hard-coding a landing page.
 
 ## Configuration
 
@@ -86,7 +87,7 @@ try {
 
 **Continue with demo account** calls Core's existing `POST /auth/test-login` endpoint. Core enables it only with `APP_ENV=local` and localhost frontend/callback origins; it creates a generic local session without exercising OAuth. `npm run dev:mock` simulates that endpoint through MSW and does not need Core. Google and GitHub are separate, disabled buttons until their OAuth integration is ready.
 
-After OAuth redirects to `/new`, `AuthProvider` checks `/auth/me` and `ProtectedRoute` consumes the saved protected destination. Only that sanitized path is held in `sessionStorage` across the full-page redirect; identity and CSRF data are never written to browser storage. Sign out sends `POST /auth/logout` with the `X-CSRF-Token` header.
+After OAuth redirects to `/new` (Core's callback still hard-codes that path), `AuthProvider` checks `/auth/me` and `ProtectedRoute` consumes the saved protected destination. Only that sanitized path is held in `sessionStorage` across the full-page redirect; identity and CSRF data are never written to browser storage. Sign out sends `POST /auth/logout` with the `X-CSRF-Token` header.
 
 Any `401` from an `/api` call clears in-memory auth state, remembers the current destination, and sends the user to `/login`. A `401` from `/auth/me` means signed out and does not trigger a redirect loop.
 
@@ -109,6 +110,8 @@ The demo button is always shown in the frontend; Core enforces that the test-log
 | `file-too-large`        | 413 `FILE_TOO_LARGE`                                 | `createJob`                                                 |
 | `unsupported-file-type` | 415 `UNSUPPORTED_FILE_TYPE`                          | `createJob`                                                 |
 | `validation-error`      | 422 `VALIDATION_ERROR` with `details`                | `createJob` (`githubUsername`), `publishWebsite` (`slug`)   |
+| `my-sites-empty`        | no websites (My sites empty state)                   | `listWebsites`                                              |
+| `my-sites-all-statuses` | one website per website status                       | `listWebsites`                                              |
 
 **In `npm run dev:mock`**, add `?mock=<scenario>` to any page, for example `http://localhost:5173/new?mock=file-too-large`. Combine with commas (`?mock=slug-taken,forbidden`). The choice is kept for the browser tab while you navigate; `?mock=` with nothing after it goes back to the happy path. The browser console shows the active scenarios. Without a scenario, `POST /api/jobs/{jobId}/retry` answers 409 `JOB_NOT_RETRYABLE`, because the example job is not `FAILED`.
 
