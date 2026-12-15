@@ -89,6 +89,8 @@ def _login(client: TestClient, provider: str) -> str:
         for flag in ("httponly", "secure", "samesite=lax", "path=/", "max-age=604800")
     )
     assert client.cookies.get("pf_session"), dict(client.cookies)
+    portfolio = client.build_request("GET", "https://mara.localtest.me/")
+    assert "cookie" not in portfolio.headers
     me = client.get("/auth/me")
     assert me.status_code == 200, (me.status_code, me.text, dict(client.cookies))
     return str(me.json()["user"]["id"])

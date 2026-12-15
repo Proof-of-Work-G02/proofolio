@@ -2,7 +2,8 @@
 
 The flow tests run on PostgreSQL (``TEST_DATABASE_URL``) and reserve the slug through
 the real BE-20 publish transaction. ``RENDER_WORKER_URL`` adds the golden test
-against the real render worker container.
+against the real render worker container. ``HOSTING_TEST_URL`` also checks the
+published output through the local hosting proxy and private RustFS bucket.
 """
 
 import base64
@@ -14,8 +15,10 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
+import boto3
 import httpx
 import pytest
+from botocore.config import Config
 from botocore.exceptions import ReadTimeoutError
 from proofolio_contracts.models import ErrorCode
 from proofolio_http_auth import verify_request
@@ -33,6 +36,7 @@ from website_service.publisher import (
     PublishFailed,
     Rendered,
     RenderedFile,
+    S3SiteStorage,
     parse_render_response,
     upload_order,
 )
@@ -566,3 +570,48 @@ def test_published_html_equals_the_preview_golden(
     assert content_type.startswith("text/html")
     assert html.decode() == GOLDEN.read_text(encoding="utf-8")
     assert website_row(factory, website).status == "PUBLISHED"
+
+
+@pytest.mark.skipif(not os.environ.get("HOSTING_TEST_URL"), reason="requires the hosting stack")
+def test_real_publisher_output_is_served_through_local_hosting(
+    factory: sessionmaker[Session], live_worker: HttpRenderWorker
+) -> None:
+    user, _job, website = ready_website(factory)
+    name = slug()
+    bucket = os.environ.get("S3_BUCKET_PUBLISHED_WEBSITES", "published-websites")
+    client = boto3.client(
+        "s3",
+        endpoint_url=os.environ["AWS_ENDPOINT_URL_S3"],
+        region_name=os.environ.get("AWS_REGION", "eu-central-1"),
+        aws_access_key_id=os.environ["S3_ACCESS_KEY_ID"],
+        aws_secret_access_key=os.environ["S3_SECRET_ACCESS_KEY"],
+        config=Config(s3={"addressing_style": "path"}),
+    )
+    try:
+        storage = S3SiteStorage(client, bucket)
+        publisher = PublishConsumer(
+            factory, None, "website-publishing", live_worker, storage, "localtest.me"
+        )
+        assert publisher.handle(request_publish(factory, user, website, name), 1, "m1")
+        published = website_row(factory, website)
+        assert published.status == "PUBLISHED"
+        assert published.published_url == f"https://{name}.localtest.me"
+
+        with httpx.Client(
+            base_url=os.environ["HOSTING_TEST_URL"],
+            headers={"Host": f"{name}.localtest.me"},
+            trust_env=False,
+        ) as browser:
+            page = browser.get("/")
+            css = browser.get("/assets/style.css")
+        assert page.status_code == css.status_code == 200
+        assert page.text == GOLDEN.read_text(encoding="utf-8")
+        assert css.headers["content-type"].startswith("text/css")
+        assert css.content
+    finally:
+        for batch in client.get_paginator("list_objects_v2").paginate(
+            Bucket=bucket, Prefix=f"{name}/"
+        ):
+            for item in batch.get("Contents", []):
+                client.delete_object(Bucket=bucket, Key=item["Key"])
+        client.close()

@@ -162,6 +162,11 @@ the render worker running (`RENDER_WORKER_URL=http://localhost:8010`), the golde
 test checks that the uploaded `index.html` equals the render worker's golden
 file, which its parity test ties to the preview.
 
+For local hosting, set `PUBLIC_SITE_DOMAIN=localtest.me` and start the
+[BE-22 hosting profile](../../infra/README.md#local-portfolio-hosting-be-22).
+The Publisher's HTTPS link works with Caddy's local CA. The profile also supports
+plain HTTP for direct local access.
+
 ## Generation and delivery
 
 Intake validates the event, checks the profile's owner and job, and inserts

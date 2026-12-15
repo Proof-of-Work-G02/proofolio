@@ -137,6 +137,80 @@ services:
       postgres:
         condition: service_healthy
 
+  # Local portfolio hosting is opt-in. Only the proxy publishes host ports.
+  hosting-init:
+    image: rustfs/rustfs:1.0.7
+    profiles: ["hosting"]
+    entrypoint: ["/bin/sh", "/hosting/provision.sh"]
+    environment:
+      HOME: /tmp
+      AWS_REGION: ${AWS_REGION:-eu-central-1}
+      AWS_ENDPOINT_URL_S3: http://s3:9000
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-proofolio}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-proofolio-secret}
+      S3_BUCKET_UPLOADS: ${S3_BUCKET_UPLOADS:-portfolio-uploads}
+      S3_BUCKET_EXTRACTION_RESULTS: ${S3_BUCKET_EXTRACTION_RESULTS:-extraction-results}
+      S3_BUCKET_PUBLISHED_WEBSITES: ${S3_BUCKET_PUBLISHED_WEBSITES:-published-websites}
+      HOSTING_S3_ACCESS_KEY_ID: ${HOSTING_S3_ACCESS_KEY_ID:-}
+      HOSTING_S3_SECRET_ACCESS_KEY: ${HOSTING_S3_SECRET_ACCESS_KEY:-}
+    volumes:
+      - ./hosting/provision.sh:/hosting/provision.sh:ro
+    tmpfs: ["/tmp"]
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    restart: "no"
+
+  hosting-origin:
+    build:
+      context: ../..
+      dockerfile: services/website-service/Dockerfile
+    profiles: ["hosting"]
+    command: ["python", "-m", "website_service.hosting"]
+    environment:
+      AWS_REGION: ${AWS_REGION:-eu-central-1}
+      AWS_ENDPOINT_URL_S3: http://s3:9000
+      S3_BUCKET_PUBLISHED_WEBSITES: ${S3_BUCKET_PUBLISHED_WEBSITES:-published-websites}
+      HOSTING_S3_ACCESS_KEY_ID: ${HOSTING_S3_ACCESS_KEY_ID:-}
+      HOSTING_S3_SECRET_ACCESS_KEY: ${HOSTING_S3_SECRET_ACCESS_KEY:-}
+    depends_on:
+      hosting-init:
+        condition: service_completed_successfully
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/healthz', timeout=2).close()"]
+
+  hosting:
+    image: caddy:2.11.3-alpine
+    profiles: ["hosting"]
+    ports:
+      - "127.0.0.1:${HOSTING_HTTP_PORT:-80}:80"
+      - "127.0.0.1:${HOSTING_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./hosting/Caddyfile:/etc/caddy/Caddyfile:ro
+      - hosting-caddy-data:/data
+    depends_on:
+      hosting-origin:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2016/healthz"]
+
+  hosting-smoke:
+    build: ./tools
+    profiles: ["hosting-test"]
+    command: ["python", "/tools/hosting_smoke.py"]
+    environment:
+      <<: *storage-environment
+      S3_BUCKET_PUBLISHED_WEBSITES: ${S3_BUCKET_PUBLISHED_WEBSITES:-published-websites}
+      HOSTING_S3_ACCESS_KEY_ID: ${HOSTING_S3_ACCESS_KEY_ID:-}
+      HOSTING_S3_SECRET_ACCESS_KEY: ${HOSTING_S3_SECRET_ACCESS_KEY:-}
+    volumes:
+      - ./tools:/tools:ro
+    depends_on:
+      hosting:
+        condition: service_healthy
+
   # ---------------------------------------------------------------------------
   # Application services. Each team uncomments its service once it has a
   # Dockerfile. Inside the network use the service names below
@@ -233,3 +307,4 @@ services:
 volumes:
   postgres-data:
   s3-data:
+  hosting-caddy-data:

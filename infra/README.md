@@ -65,6 +65,106 @@ All private (anonymous reads return 403).
 | `extraction-results` | JSON results of the AI services |
 | `published-websites` | Rendered static sites |
 
+## Local portfolio hosting (BE-22)
+
+The opt-in `hosting` profile adds Caddy on loopback ports 80 and 443 and a
+private Python origin on the Compose network. Caddy proxies `*.localtest.me`
+and strips browser credentials. The origin checks the complete hostname against
+BE-20's slug format and reserved names, validates the original path, and fetches
+`{slug}/{path}` from RustFS. Directory paths append `index.html`. The root
+`{slug}/index.html` must exist before any file in a new prefix is served,
+matching BE-21's index-last upload order. A takeover of an already-published
+slug follows BE-21's existing in-place overwrite behavior. HTML and assets
+require revalidation before reuse because publication can overwrite the same
+URLs.
+
+Bucket initialization stays private. A one-shot provisioner uses the
+RustFS image's bundled `rc` to create or refresh a dedicated service account.
+Its policy allows only `s3:GetObject` within prefixes of the published bucket.
+The origin signs its S3 requests using Boto3 and receives only the reader's
+credentials. Core's host-only session cookie stays scoped to the application.
+Local hosting uses RustFS. BE-26 covers AWS and CloudFront separately.
+
+### Start and try a sample in PowerShell
+
+Run from the repository root. Set these values in the shell or your ignored
+`.env`. Use a dedicated reader key for each development environment. Generate
+the shell credentials only on first setup. The provisioner updates the
+configured reader if it already exists.
+
+| Variable | Local value |
+|---|---|
+| `HOSTING_S3_ACCESS_KEY_ID`, `HOSTING_S3_SECRET_ACCESS_KEY` | Required dedicated RustFS reader credentials |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Existing RustFS credentials used by the one-shot provisioner |
+| `S3_BUCKET_PUBLISHED_WEBSITES` | `published-websites` by default |
+| `HOSTING_HTTP_PORT`, `HOSTING_HTTPS_PORT` | Loopback host ports, default `80` and `443` |
+| `PUBLIC_SITE_DOMAIN` | Use `localtest.me` in the Website Service publisher environment |
+
+```powershell
+# First-time setup when supplying credentials in the shell
+$env:HOSTING_S3_ACCESS_KEY_ID = 'portfolio-' + [guid]::NewGuid().ToString('N').Substring(0, 12)
+$env:HOSTING_S3_SECRET_ACCESS_KEY = [guid]::NewGuid().ToString('N')
+```
+
+```powershell
+$envFile = if (Test-Path -LiteralPath .env) { '.env' } else { '.env.example' }
+$stack = @('compose', '--env-file', $envFile, '-f', 'infra/compose/docker-compose.yml', '--profile', 'hosting')
+docker @stack up -d --wait --build hosting
+
+$slug = 'mara-demo-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+$upload = 'import sys; from stack import buckets, s3; s3().put_object(Bucket=buckets()[2], Key=sys.argv[1] + "/index.html", Body=b"<!doctype html><h1>Mara portfolio</h1>", ContentType="text/html; charset=utf-8")'
+docker @stack run --rm --no-deps -T init python -c $upload $slug
+$site = "$slug.localtest.me"
+curl.exe --noproxy '*' --resolve "${site}:80:127.0.0.1" -i "http://$site/"
+curl.exe --noproxy '*' --resolve "${site}:80:127.0.0.1" -I "http://$site/"
+curl.exe --noproxy '*' --resolve 'unknown.localtest.me:80:127.0.0.1' -i 'http://unknown.localtest.me/'
+curl.exe --noproxy '*' -I "http://localhost:9000/published-websites/$slug/index.html"
+docker @stack run --rm --no-deps --build hosting-smoke
+```
+
+The direct RustFS request should return `403`. The smoke test uploads and
+removes only its uniquely named sample objects. Use your configured bucket
+and S3 port in the direct check if you changed the defaults.
+
+To rotate the reader secret, keep the same access key ID, change
+`HOSTING_S3_SECRET_ACCESS_KEY`, and run `docker @stack up -d --wait hosting`
+again. Compose reruns provisioning and recreates the origin with the new
+environment. To change the access key ID, revoke the old reader in RustFS after
+the new one is in use.
+
+### KAN-11 and HTTPS
+
+When opting into hosting, set `PUBLIC_SITE_DOMAIN=localtest.me` in the
+Website Service publisher environment and use the same published bucket.
+The Publisher continues to return HTTPS URLs as required by the shared contract.
+Caddy serves them using a local CA. Copy only its public certificate and pass it
+to the test client.
+
+```powershell
+$ca = Join-Path ([System.IO.Path]::GetTempPath()) "proofolio-$slug-ca.crt"
+docker @stack cp hosting:/data/caddy/pki/authorities/local/root.crt $ca
+curl.exe --noproxy '*' --ssl-revoke-best-effort --cacert $ca --resolve "${site}:443:127.0.0.1" -i "https://$site/"
+Remove-Item -LiteralPath $ca
+```
+
+The Windows curl option handles missing revocation information from the local
+CA while retaining certificate and hostname verification.
+For browser testing, use the HTTP URL directly or configure the test browser to
+trust that CA. Compose does not install certificates on the host. For the BE-21
+integration test, start the render worker, set `TEST_DATABASE_URL`,
+`RENDER_WORKER_URL`, `AWS_ENDPOINT_URL_S3`, the existing RustFS writer
+credentials and `HOSTING_TEST_URL=http://127.0.0.1:80`. Run
+`tests/test_publisher.py::test_real_publisher_output_is_served_through_local_hosting`
+from `services/website-service` using pytest.
+
+If local DNS filters loopback answers, use `curl --resolve` as shown above.
+If port 80 or 443 is occupied, set `HOSTING_HTTP_PORT` or `HOSTING_HTTPS_PORT`
+and use that port in the client. For a nondefault HTTPS port, set
+`PUBLIC_SITE_DOMAIN=localtest.me:<port>` in the Publisher so its links include it.
+Keep the application on its own host, such as `localhost`.
+
+## Database and development
+
 ### Database migrations
 
 Install both service packages and the development tools from the repository root.
