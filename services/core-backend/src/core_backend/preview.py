@@ -112,6 +112,7 @@ def require_owned_website(
         )
     if job_id is None:
         raise HTTPException(404, headers=NO_STORE)
+    request.state.job_id = str(job_id)  # For the HTTP log line (BE-23).
     return website_id
 
 

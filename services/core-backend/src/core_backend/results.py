@@ -50,6 +50,8 @@ from core_backend.failures import (
     set_task,
     start_aggregation_if_ready,
 )
+from core_backend.logging import log_context, message_ids
+from core_backend.metrics import timed
 from core_backend.orchestration import _event_validator, _schema_validator
 
 if TYPE_CHECKING:
@@ -554,10 +556,17 @@ class ResultsConsumer:
 
     def process(self, message: dict[str, Any]) -> bool:
         """Handle one message. True when it was deleted."""
+        body = message.get("Body", "")
+        with log_context(**message_ids(body)), timed("processing-results") as result:
+            deleted = self._process(message, body)
+            result["outcome"] = "deleted" if deleted else "kept"
+            return deleted
+
+    def _process(self, message: dict[str, Any], body: str) -> bool:
         receives = message.get("Attributes", {}).get("ApproximateReceiveCount")
         context = {"messageId": message.get("MessageId"), "receiveCount": receives}
         try:
-            outcome = self.handler.handle(message.get("Body", ""))
+            outcome = self.handler.handle(body)
         except LeaveForDlq as err:
             logger.error(
                 "processing result left for the DLQ: %s",

@@ -4,7 +4,7 @@ import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from datetime import timedelta
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 import boto3
@@ -16,6 +16,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException
 
+from core_backend import metrics
 from core_backend.aggregation import ProfileAggregator
 from core_backend.auth import router as auth_router
 from core_backend.auth import session_factory
@@ -26,6 +27,7 @@ from core_backend.errors import handle_http_error, handle_validation_error
 from core_backend.ingestion import InvalidFields, handle_invalid_fields
 from core_backend.ingestion import router as ingestion_router
 from core_backend.jobs import router as jobs_router
+from core_backend.logging import log_context, message_ids
 from core_backend.middleware import (
     REQUEST_ID_HEADER,
     CoreCORSMiddleware,
@@ -85,6 +87,45 @@ def _job_dispatched(db: Session, row: CoreOutbox) -> None:
         )
 
 
+def _outbox_sent(db: Session, row: CoreOutbox) -> None:
+    """Log every event Core sends with the ids from its payload (BE-23)."""
+    with log_context(**message_ids(row.payload)):
+        logger.info(
+            "outbox event sent",
+            extra={"event": "outbox.sent", "queue": row.queue},
+        )
+    _job_dispatched(db, row)
+
+
+def _queues(settings: Settings) -> dict[str, str]:
+    """Every queue and DLQ, for the queue depth metric."""
+    names = (
+        "cv_extraction",
+        "github_analysis",
+        "linkedin_extraction",
+        "website_generation",
+        "website_publishing",
+        "processing_results",
+    )
+    queues = {}
+    for name in names:
+        queue = name.replace("_", "-")
+        queues[queue] = str(getattr(settings, f"sqs_queue_url_{name}"))
+        queues[f"{queue}-dlq"] = str(getattr(settings, f"sqs_dlq_url_{name}"))
+    return queues
+
+
+def _sqs(settings: Settings) -> Any:
+    return boto3.client(
+        "sqs",
+        endpoint_url=str(settings.aws_endpoint_url_sqs)
+        if settings.aws_endpoint_url_sqs
+        else None,
+        region_name=settings.aws_region,
+        config=Config(connect_timeout=2, read_timeout=5, retries={"max_attempts": 1}),
+    )
+
+
 async def _relay_loop(app: FastAPI, settings: Settings) -> None:
     queue_urls = {
         "cv-extraction": str(settings.sqs_queue_url_cv_extraction),
@@ -104,7 +145,7 @@ async def _relay_loop(app: FastAPI, settings: Settings) -> None:
         CoreOutbox,
         queue_urls,
         sqs,
-        _job_dispatched,
+        _outbox_sent,
         before_send=lambda db, row: prepare_generation_retry(db, row, settings),
     )
     while True:
@@ -191,9 +232,21 @@ def create_app(settings: Settings) -> FastAPI:
         load_registry()  # Fail at startup, not on the first request.
         relay = asyncio.create_task(_relay_loop(app, settings))
         workers = _start_background_workers(app, settings)
+        stop_metrics = (
+            metrics.serve(
+                settings.core_metrics_port,
+                session_factory(app),
+                _sqs(settings),
+                _queues(settings),
+            )
+            if settings.core_metrics_port
+            else None
+        )
         try:
             yield
         finally:
+            if stop_metrics is not None:
+                stop_metrics()
             workers.set()
             relay.cancel()
             with suppress(asyncio.CancelledError):

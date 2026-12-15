@@ -49,6 +49,9 @@ class Settings(DatabaseSettings):
     session_secret: NonEmptySecret
     internal_service_secret: NonEmptySecret
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+    # Prometheus metrics on their own port, never on the public API (BE-23).
+    # Unset: no metrics endpoint.
+    core_metrics_port: int | None = Field(default=None, ge=1, le=65535)
 
     @field_validator("static_asset_base_url")
     @classmethod

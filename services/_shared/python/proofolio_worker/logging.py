@@ -11,8 +11,25 @@ from datetime import UTC, datetime
 
 _context: ContextVar[dict[str, str]] = ContextVar("worker_log_context", default={})
 
-CONTEXT_FIELDS = ("jobId", "taskId", "eventId", "requestId", "websiteId")
-EXTRA_FIELDS = ("event", "errorCode", "messageId", "outcome", "statusCode", "outbox_id")
+# Same names as the Core Backend log fields (Communication Standards §10.2, BE-23).
+CONTEXT_FIELDS = ("jobId", "taskId", "eventId", "requestId", "websiteId", "profileId")
+EXTRA_FIELDS = (
+    "event",
+    "eventType",
+    "errorCode",
+    "messageId",
+    "receiveCount",
+    "attempt",
+    "attempts",
+    "stage",
+    "status",
+    "sourceType",
+    "queue",
+    "outcome",
+    "statusCode",
+    "durationMs",
+    "outbox_id",
+)
 
 
 @contextmanager

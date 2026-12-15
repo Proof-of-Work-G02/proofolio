@@ -26,6 +26,7 @@ from website_service.generation import (
     GenerationStore,
     RejectedProfile,
 )
+from website_service.metrics import timed
 from website_service.validation import validator
 
 logger = logging.getLogger(__name__)
@@ -56,7 +57,9 @@ class ProfileReadyConsumer:
             QueueUrl=self.queue_url, MaxNumberOfMessages=1, WaitTimeSeconds=10
         ).get("Messages", [])
         for message in messages:
-            self.handle(message["Body"], message["ReceiptHandle"], message["MessageId"])
+            with timed("website-generation") as result:
+                self.handle(message["Body"], message["ReceiptHandle"], message["MessageId"])
+                result["outcome"] = "handled"
         return bool(messages)
 
     def handle(self, body: str, receipt_handle: str, message_id: str) -> None:

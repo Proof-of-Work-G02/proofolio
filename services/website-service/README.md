@@ -2,7 +2,12 @@
 
 The FastAPI process serves `GET /health` and runs the `profile.ready` consumer
 and Website outbox relay. HTTP responses carry `X-Request-Id`. JSON logs include
-the request or event correlation IDs.
+the request or event correlation IDs, with the same field names as Core, and
+every sent event is logged as `outbox.sent` with its ids. With
+`WEBSITE_METRICS_PORT` set (9101 in `.env.example`) Prometheus metrics are served
+on `http://localhost:9101/metrics`: HTTP responses, message processing time and
+the Website outbox backlog. To trace one job across all services, and for the
+alarm rules, see "Observability (BE-23)" in the Core Backend README.
 
 ## Local startup
 

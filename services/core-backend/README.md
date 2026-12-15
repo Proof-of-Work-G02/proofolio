@@ -382,6 +382,104 @@ changes it.
   the merge rules, regenerate them with `UPDATE_GOLDEN=1 pytest
   tests/test_aggregation.py` and review the diff.
 
+## Observability (BE-23)
+
+### Correlation ids in logs
+
+Every service writes one JSON object per line with the same field names
+(Communication Standards §10 and §13): `timestamp`, `level`, `service`,
+`message`, `event`, and the ids `requestId`, `jobId`, `taskId`, `eventId`,
+`profileId`, `websiteId`, plus `stage`, `errorCode`, `attempt`, `receiveCount`,
+`status` and `outcome` where they apply. No personal data and no document
+contents are logged.
+
+How the ids get from one service to the next:
+
+| Boundary | How the ids travel |
+|---|---|
+| Browser → Core | `X-Request-Id` (Core creates one when it is missing and returns it). The response line also carries `jobId` and `websiteId` from the route. |
+| Core → Website Service (HTTP) | `X-Request-Id` is forwarded. |
+| Any service → SQS → any service | The event body carries `jobId`, `eventId`, and `taskId`, `profileId` or `websiteId` as its contract defines. Each consumer puts them on every line it writes while it handles the message, and every relay logs `outbox.sent` with the ids of the event it sent. |
+
+`requestId` is not copied into events: the event schemas in `contracts/` do not
+allow extra fields. `jobId` links the HTTP lines to the queue lines.
+
+### Trace one job locally
+
+1. Run Core and the Website Service with their output saved to files (PowerShell,
+   from the repository root, settings loaded as in "Run locally"):
+
+   ```powershell
+   New-Item -ItemType Directory -Force logs | Out-Null
+   python -m core_backend 2>&1 | Tee-Object logs/core.log
+   python -m website_service 2>&1 | Tee-Object logs/website.log   # second terminal
+   ```
+
+2. Run a job, take its `jobId` from the `POST /api/jobs` response, and collect
+   the AI workers' lines too:
+
+   ```powershell
+   docker compose -f infra/compose/docker-compose.yml logs --no-log-prefix cv-extraction github-analysis linkedin-extraction > logs/workers.log
+   ```
+
+3. Show the job's whole journey, in time order:
+
+   ```powershell
+   $job = '<jobId>'
+   Get-Content logs/*.log | Where-Object { $_ -like "{*`"jobId`": `"$job`"*" } |
+     ForEach-Object { $_ | ConvertFrom-Json } | Sort-Object timestamp |
+     Format-Table timestamp, service, event, eventType, taskId, websiteId, status, errorCode, message
+   ```
+
+   With `jq`: `cat logs/*.log | jq -c "select(.jobId == \"$job\")" | sort`.
+
+A finished job shows, in order: `job.created` (one line per task),
+`outbox.sent` for each extraction request, the workers' lines for each `taskId`,
+`result.handled` for each `processing.completed`, `profile.aggregation`,
+`outbox.sent` for `profile.ready`, the Website Service's generation and its
+`outbox.sent` for `website.generated`, and the publish request and
+`website.published` lines when the site is published. A line with an HTTP
+`requestId` but no `jobId` (for example a rejected upload) is found by its
+`requestId`, which the response header returns.
+
+### Metrics
+
+With `CORE_METRICS_PORT` set (9100 in `.env.example`) Core serves Prometheus
+metrics on `http://localhost:9100/metrics`; the Website Service does the same on
+`WEBSITE_METRICS_PORT` (9101). The port is separate from the API, so the public
+load balancer never exposes it. Leave the variable empty to turn it off.
+
+| Metric | What it counts |
+|---|---|
+| `proofolio_http_requests_total{service,method,route,status}` | HTTP responses by route template and status |
+| `proofolio_jobs{status}` | Jobs by current status; `PREVIEW_READY`, `PUBLISHED` and `FAILED` are the final ones |
+| `proofolio_failed_jobs{failed_stage,error_code}` | `FAILED` jobs, for the failed-jobs dashboard |
+| `proofolio_consumer_processing_seconds{service,consumer,outcome}` | Time to handle one message (`processing-results`, `website-generation`, `website-publishing`) |
+| `proofolio_outbox_backlog{service}`, `proofolio_outbox_oldest_age_seconds{service}` | Unsent outbox rows of Core and of the Website Service |
+| `proofolio_sqs_messages{queue,state}` | Depth of the six queues and six DLQs (`visible`, `in_flight`, `delayed`) |
+| `proofolio_watchdog_timeouts_total{status}` | Jobs the watchdog timed out |
+| `proofolio_dlq_messages_total{queue,outcome}` | Dead letters the DLQ listener handled |
+| `proofolio_metrics_source_up{service,source}` | 0 when PostgreSQL or SQS could not be read for a scrape |
+
+Job counts, the outbox and queue depth are read when the endpoint is scraped, so
+they are right after a restart; the others count from process start.
+
+### Alarms
+
+The alarm rules are in [`infra/monitoring/alerts.yml`](../../infra/monitoring/alerts.yml):
+any message in a DLQ, unconsumed `processing-results`, outbox backlog, watchdog
+timeouts above a threshold, and a metrics source or service being down. To see them
+evaluated locally:
+
+```powershell
+docker compose -f infra/compose/docker-compose.yml --profile monitoring up -d prometheus
+```
+
+then open `http://localhost:9090/alerts`. The CloudWatch alarms for AWS (DLQs and
+`processing-results` age, on the native SQS metrics) are a Terraform stub in
+[`infra/terraform/monitoring/alarms.tf`](../../infra/terraform/monitoring/alarms.tf)
+for KAN-10.
+
 ## Run locally
 
 With Python 3.12 active in a virtual environment, install from the repository root.

@@ -31,6 +31,8 @@ from core_backend.failures import (
     run_aggregation,
     start_aggregation_if_ready,
 )
+from core_backend.logging import log_context
+from core_backend.metrics import WATCHDOG_TIMEOUTS
 
 logger = logging.getLogger(__name__)
 
@@ -75,7 +77,8 @@ class Watchdog:
                 ).all()
             for job_id in job_ids:
                 try:
-                    self._handle(job_id, status, cutoff)
+                    with log_context(jobId=str(job_id)):
+                        self._handle(job_id, status, cutoff)
                 except Exception:
                     # One broken job must not protect the others from the watchdog.
                     logger.exception(
@@ -165,3 +168,4 @@ def _log(job_id: UUID, status: str, failure: Failure | None) -> None:
     if failure is not None:
         extra |= {"stage": failure.stage, "errorCode": failure.code}
     logger.warning("job timed out", extra=extra)
+    WATCHDOG_TIMEOUTS.labels(status).inc()

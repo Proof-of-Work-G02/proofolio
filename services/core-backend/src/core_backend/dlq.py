@@ -36,6 +36,8 @@ from core_backend.failures import (
     run_aggregation,
     start_aggregation_if_ready,
 )
+from core_backend.logging import log_context, message_ids
+from core_backend.metrics import DLQ_MESSAGES
 
 logger = logging.getLogger(__name__)
 
@@ -101,8 +103,10 @@ class DlqListener:
             if not messages:
                 return
             for message in messages:
+                body = message.get("Body", "")
                 try:
-                    self.handle(name, message["MessageId"], message.get("Body", ""))
+                    with log_context(**message_ids(body)):
+                        self.handle(name, message["MessageId"], body)
                 except Exception:
                     # Nothing was recorded, so a later receive tries again.
                     logger.exception(
@@ -125,6 +129,7 @@ class DlqListener:
                 if start_aggregation_if_ready(db, job_id):
                     aggregate_job = job_id
         _alarm(dlq_name, message_id, data, outcome)
+        DLQ_MESSAGES.labels(dlq_name, outcome.value).inc()
         if aggregate_job is not None:
             run_aggregation(self.aggregate, aggregate_job)
         return outcome
