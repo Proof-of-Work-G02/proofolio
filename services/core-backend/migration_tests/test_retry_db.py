@@ -142,6 +142,8 @@ def completion(
 def test_optional_completion_is_retained_and_retry_aggregates(
     factory: sessionmaker[Session], settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # The installed (non-editable) services cannot find contracts/ by walking up.
+    monkeypatch.setenv("CONTRACTS_DIR", str(ROOT / "contracts"))
     actor = new_actor(factory)
     job_id, tasks = source_job(factory, actor)
     files = ResultFiles()
