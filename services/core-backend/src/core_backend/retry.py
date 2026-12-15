@@ -20,6 +20,7 @@ from core_backend.auth import require_user, session_factory
 from core_backend.config import Settings
 from core_backend.db_models import CoreOutbox, Job, JobTask, Profile, User
 from core_backend.errors import error_response
+from core_backend.failures import SOURCE_STAGES
 from core_backend.jobs import job_status, job_tasks, owned_job
 from core_backend.orchestration import (
     EXTRACTION_REQUESTS,
@@ -27,7 +28,7 @@ from core_backend.orchestration import (
     enqueue_extraction,
 )
 from core_backend.preview import website_reference, website_request
-from core_backend.results import SOURCE_STAGES
+
 
 router = APIRouter()
 # This is a Core outbox routing key. Only the normal profile.ready event reaches SQS.
