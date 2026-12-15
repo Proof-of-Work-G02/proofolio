@@ -29,7 +29,6 @@ from core_backend.orchestration import (
 )
 from core_backend.preview import website_reference, website_request
 
-
 router = APIRouter()
 # This is a Core outbox routing key. Only the normal profile.ready event reaches SQS.
 GENERATION_RETRY_QUEUE = "website-generation-retry"
