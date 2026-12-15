@@ -3,10 +3,28 @@ import { useLocation, useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider.tsx";
 import { AuthLoading } from "../auth/AuthLoading.tsx";
 import { safeReturnPath, takeReturnPath } from "../auth/returnTo.ts";
+import { config } from "../config.ts";
 import { HOME_PATH } from "../homePath.ts";
 import "./LoginPage.css";
 
-export function LoginPage() {
+type OAuthProvider = "google" | "github";
+
+const PROVIDERS: readonly { id: OAuthProvider; label: string; mark: string }[] = [
+  { id: "google", label: "Google", mark: "G" },
+  { id: "github", label: "GitHub", mark: "GH" },
+];
+
+export interface LoginPageProps {
+  /** Which OAuth buttons are enabled. Defaults to the build flags in `config`. */
+  providers?: Readonly<Record<OAuthProvider, boolean>>;
+  /** Show the local demo login. Defaults to dev server or mock mode only. */
+  showDemoLogin?: boolean;
+}
+
+export function LoginPage({
+  providers = config.authProviders,
+  showDemoLogin = config.showDemoLogin,
+}: LoginPageProps = {}) {
   const { status, error, refresh, loginWithTestUser } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
@@ -82,26 +100,52 @@ export function LoginPage() {
           </p>
         )}
         <div className="login-card__providers">
-          <button
-            className="login-provider"
-            type="button"
-            disabled={isSigningIn}
-            onClick={() => void signInWithTestUser()}
-          >
-            {isSigningIn ? "Signing in..." : "Continue with demo account"}
-          </button>
-          <button className="login-provider" type="button" disabled>
-            <span className="login-provider__google" aria-hidden="true">
-              G
-            </span>
-            Continue with Google (coming soon)
-          </button>
-          <button className="login-provider" type="button" disabled>
-            <span className="login-provider__github" aria-hidden="true">
-              GH
-            </span>
-            Continue with GitHub (coming soon)
-          </button>
+          {showDemoLogin && (
+            <button
+              className="login-provider"
+              type="button"
+              disabled={isSigningIn}
+              onClick={() => void signInWithTestUser()}
+            >
+              {isSigningIn ? "Signing in..." : "Continue with demo account"}
+            </button>
+          )}
+          {PROVIDERS.map(({ id, label, mark }) => {
+            const icon = (
+              <span className={`login-provider__${id}`} aria-hidden="true">
+                {mark}
+              </span>
+            );
+            if (providers[id]) {
+              // A full-page navigation: Core runs the OAuth flow and redirects back with a
+              // pf_session cookie (HTTP API Contracts §3, root /auth path, not /api).
+              return (
+                <a
+                  key={id}
+                  className="login-provider"
+                  href={`${config.apiOrigin}/auth/${id}/start`}
+                >
+                  {icon}
+                  Continue with {label}
+                </a>
+              );
+            }
+            return (
+              <button
+                key={id}
+                className="login-provider login-provider--unavailable"
+                type="button"
+                disabled
+                title="Not configured in this environment"
+              >
+                {icon}
+                <span>
+                  Continue with {label}
+                  <span className="login-provider__note">Not configured in this environment</span>
+                </span>
+              </button>
+            );
+          })}
         </div>
         <p className="login-card__hint">
           Your Proofolio journey starts here. Your data stays yours.

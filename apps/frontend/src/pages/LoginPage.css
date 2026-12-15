@@ -171,3 +171,13 @@
     animation: none;
   }
 }
+
+.login-provider--unavailable > span:last-child {
+  display: grid;
+  text-align: left;
+}
+
+.login-provider__note {
+  font-size: var(--font-size-small);
+  font-weight: 400;
+}
