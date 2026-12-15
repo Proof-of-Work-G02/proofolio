@@ -331,6 +331,35 @@ input:focus-visible,
   background: var(--color-surface);
 }
 
+.page-layout__start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.page-layout__nav {
+  display: flex;
+  gap: var(--space-4);
+}
+
+.page-layout__nav-link {
+  color: var(--color-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.page-layout__nav-link:hover {
+  text-decoration: underline;
+}
+
+/* aria-current from NavLink; underlined so the current page is not shown by colour alone. */
+.page-layout__nav-link[aria-current="page"] {
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
 .page-layout__logo {
   color: var(--color-primary);
   font-size: var(--font-size-heading);
