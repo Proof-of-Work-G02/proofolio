@@ -6,7 +6,7 @@ Owner: Backend team.
 |---|---|
 | `compose/` | Local development stack (KAN-8): Postgres, SQS (ElasticMQ), S3 (RustFS) |
 | `monitoring/` | Prometheus scrape config and alarm rules (BE-23); `prometheus` runs them locally under the `monitoring` Compose profile |
-| `terraform/` | AWS environment (KAN-10). Not started: AWS is on hold for now. `terraform/monitoring/` holds the CloudWatch alarm stub (BE-23) |
+| `terraform/` | AWS portfolio hosting (BE-26) and the CloudWatch alarm stub (BE-23). AWS deployment depends on KAN-10. |
 
 ## Local stack
 
@@ -162,6 +162,110 @@ If port 80 or 443 is occupied, set `HOSTING_HTTP_PORT` or `HOSTING_HTTPS_PORT`
 and use that port in the client. For a nondefault HTTPS port, set
 `PUBLIC_SITE_DOMAIN=localtest.me:<port>` in the Publisher so its links include it.
 Keep the application on its own host, such as `localhost`.
+
+## AWS portfolio hosting (BE-26)
+
+`terraform/portfolio-hosting/` defines one distribution and one private S3 bucket
+per environment. The viewer-request Function accepts `GET` and `HEAD` on a
+single valid, nonreserved slug under the portfolio domain. It validates the
+URI before rewriting it to `/{slug}/{path}` within S3's 1,024-byte key limit.
+Root and directory URLs map to `index.html`. The default CloudFront hostname
+and bare portfolio domain cannot serve tenant content. CloudFront requires
+HTTPS and uses the S3 REST endpoint with an always-signing Origin Access
+Control (OAC). The bucket policy grants
+only `s3:GetObject` to the CloudFront service principal for this distribution.
+
+For files other than the root index, the Function makes one OAC-signed
+`HEAD /{slug}/index.html` call. Both `403` and `404` from the check mean the
+request cannot proceed. Other origin statuses and network errors fail closed
+with `503`. An S3 miss on the forwarded object can return `403` because the
+reader has no `s3:ListBucket`. A known published URL is the check for broken
+OAC access. Viewer cookies, authorization and query strings stay out of both
+origin requests. CloudFront disables edge caching, and its response policy
+requires browser revalidation of successful HTML and assets.
+
+### Configuration and deployment prerequisites
+
+| Terraform input | Value |
+|---|---|
+| `aws_region` | Region of the private published-sites bucket |
+| `name_prefix` | Unique environment-specific prefix for CloudFront resources |
+| `bucket_name` | Globally unique bucket name for published portfolios |
+| `portfolio_domain` | Approved lowercase DNS suffix for portfolio sites, without `*.` or a scheme |
+| `route53_zone_id` | Existing public zone ID for Terraform-managed DNS. Omit for externally managed DNS. |
+| `certificate_arn` | Optional issued ACM certificate ARN in the distribution's AWS account and `us-east-1`, with the portfolio wildcard in its SANs. Required for external DNS or a portfolio suffix longer than 62 characters. |
+
+With a Route 53 zone and no supplied certificate, Terraform requests
+`*.{portfolio_domain}` in `us-east-1`. The suffix and `*.` must fit ACM's
+64-character common name limit. Terraform creates its DNS validation record and
+waits for issuance. Keep the validation record for renewal. The stack creates
+wildcard `A` and `AAAA` aliases after granting OAC access. With external DNS,
+have the DNS and certificate owners validate the ACM wildcard first, then
+point the wildcard CNAME at the `distribution_domain` output after deployment.
+Check for overlapping aliases and keep the application and API on their own
+hostnames. [ACM and CloudFront requirements](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cnames-and-https-requirements.html)
+
+Agree with KAN-10 on the AWS account, Terraform state backend and deployment
+role before rollout. The deployment role needs access to the chosen state and
+the S3, CloudFront, ACM and optional Route 53 resources. Scope DNS changes to
+the approved public zone and records. Choose CloudFront pay-as-you-go or Pro
+or above for flat-rate billing. The index check adds one origin request per
+asset request and has a one-second timeout. Function network calls require a
+standard distribution without CloudFront continuous deployment. Use a standalone
+sandbox distribution with a distinct wildcard. [Function network calls](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/helper-functions-network-calls.html)
+
+### Website Publisher integration
+
+Set `S3_BUCKET_PUBLISHED_WEBSITES` and `PUBLIC_SITE_DOMAIN` to the
+`published_bucket_name` and `public_site_domain` outputs. Set `AWS_REGION` to
+the AWS region and configure the existing SQS queue URLs,
+`RENDER_WORKER_LAMBDA_FUNCTION` and `RENDERER_ALLOWED_VERSIONS`. Use the
+Website Service task IAM role with `s3:PutObject` on `published_object_arn`,
+`lambda:InvokeFunction` on the configured function and its existing SQS
+permissions. Leave the local S3 and SQS endpoint overrides and static S3 keys
+unset in AWS. Enable the production publisher configuration after verifying the
+distribution. The publisher keeps returning `https://{slug}.{PUBLIC_SITE_DOMAIN}`
+through the existing publish flow.
+
+### Verification
+
+These commands run without AWS credentials. Initialization downloads the
+locked provider from the registry. Run them from the repository root.
+
+```sh
+terraform fmt -check -recursive infra/terraform
+terraform -chdir=infra/terraform/portfolio-hosting init -backend=false -input=false -lockfile=readonly
+terraform -chdir=infra/terraform/portfolio-hosting validate
+node --test infra/terraform/portfolio-hosting/tests/viewer-request.test.mjs
+```
+
+Once the approved sandbox distribution is deployed, use two disposable slugs
+with different content at the same asset path and verify the following.
+
+1. Wildcard DNS resolves over IPv4 and IPv6, the certificate matches both
+   hosts, HTTP is rejected, and HTTPS `GET` and `HEAD` serve the right tenant.
+2. With only assets uploaded for a new slug, the CDN denies asset access.
+   After uploading its root index, the same asset succeeds. Anonymous direct
+   S3 reads remain denied, including for files visible through CloudFront.
+3. Reserved and invalid hosts, the default CloudFront hostname, ambiguous
+   paths and unsupported methods cannot fetch tenant content. CloudFront can
+   reject a method with its own `403` before the Function runs. Use
+   `curl --path-as-is` to exercise path handling through the deployed edge.
+4. Republish under one slug and fetch its HTML and assets at the same URLs.
+   Check for updated bytes and `Cache-Control: no-cache`. A known-good asset
+   should still load after an earlier request for a missing object.
+
+CloudFront's `TestFunction` API cannot exercise network calls. The Node tests
+stub the index check, so confirm OAC signing and real edge behavior through
+the sandbox distribution.
+
+### Republishing limits
+
+The root-index gate protects a new prefix. When a later publish takes over an
+existing slug, BE-21 overwrites files one at a time while the prior index still
+exists. Readers can encounter mixed versions during a successful or failed
+takeover, and files omitted from the new output stay in the bucket. Edge cache
+settings cannot make that operation atomic.
 
 ## Database and development
 

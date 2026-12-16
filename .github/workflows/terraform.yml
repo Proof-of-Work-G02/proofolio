@@ -1,4 +1,4 @@
-# Terraform fmt, validate and plan (never apply).
+# Credential-free Terraform validation and CloudFront Function tests.
 #
 # Path-filtered (KAN-9): the real work only runs when the paths below change, but the
 # job named "terraform" always runs and reports, so a required check never waits forever.
@@ -29,13 +29,25 @@ jobs:
             run:
               - 'infra/terraform/**'
               - '.github/workflows/terraform.yml'
+              - 'contracts/schemas/common/fields.schema.json'
+              - 'services/website-service/src/website_service/slugs.py'
   run:
     name: terraform (run)
     needs: changes
     if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
     steps:
-      - run: echo "Placeholder. Replaced by KAN-10; AWS is on hold, so there is nothing to plan yet."
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.14.6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: terraform fmt -check -recursive infra/terraform
+      - run: terraform -chdir=infra/terraform/portfolio-hosting init -backend=false -input=false -lockfile=readonly
+      - run: terraform -chdir=infra/terraform/portfolio-hosting validate -no-color
+      - run: node --test infra/terraform/portfolio-hosting/tests/viewer-request.test.mjs
   terraform:
     needs: [changes, run]
     if: always()
