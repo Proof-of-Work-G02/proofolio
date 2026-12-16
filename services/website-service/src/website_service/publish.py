@@ -17,27 +17,12 @@ from starlette.responses import JSONResponse
 
 from website_service.db_models import Website, WebsiteOutbox, core_profiles
 from website_service.preview import NO_STORE, _error, _signed_actor
+from website_service.slugs import RESERVED_SLUGS
 from website_service.validation import validator
 
 router = APIRouter()
 PUBLISH_QUEUE = "website-publishing"
 PUBLISH_EVENT = "website.publish.requested"
-RESERVED_SLUGS = frozenset(
-    {
-        "www",
-        "api",
-        "admin",
-        "app",
-        "static",
-        "cdn",
-        "mail",
-        "docs",
-        "status",
-        "login",
-        "auth",
-        "assets",
-    }
-)
 ERRORS = {
     ErrorCode.NOT_FOUND: (404, "Not Found"),
     ErrorCode.NOT_READY: (409, "The website is not ready to start publishing."),

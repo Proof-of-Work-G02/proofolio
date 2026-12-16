@@ -1,0 +1,38 @@
+{
+	admin off
+	auto_https disable_redirects
+	skip_install_trust
+	servers {
+		protocols h1 h2
+	}
+}
+
+(portfolio_origin) {
+	reverse_proxy hosting-origin:8080 {
+		header_up -Cookie
+		header_up -Authorization
+		header_up -Proxy-Authorization
+		header_down -Set-Cookie
+	}
+	handle_errors {
+		respond "Portfolio temporarily unavailable" 503
+	}
+}
+
+http://*.localtest.me {
+	import portfolio_origin
+}
+
+https://*.localtest.me {
+	tls internal
+	import portfolio_origin
+}
+
+http:// {
+	respond "Not found" 404
+}
+
+http://:2016 {
+	bind 127.0.0.1
+	respond /healthz 200
+}
