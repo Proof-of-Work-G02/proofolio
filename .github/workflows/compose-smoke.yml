@@ -51,7 +51,7 @@ jobs:
           python-version: '3.12'
       - name: Install migrations and backend services
         run: python -m pip install ./services/_shared/python ./services/core-backend ./services/website-service
-      - run: make PYTHON=python up smoke
+      - run: make PYTHON=python up-infra smoke
       - name: Container logs
         if: failure()
         run: |

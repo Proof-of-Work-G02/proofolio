@@ -16,6 +16,8 @@ COPY contracts/schemas/ ./contracts/schemas/
 COPY packages/templates/ ./packages/templates/
 COPY services/core-backend/pyproject.toml ./core/pyproject.toml
 COPY services/core-backend/src/ ./core/src/
+COPY services/core-backend/alembic.ini ./alembic/alembic.ini
+COPY services/core-backend/migrations/ ./alembic/migrations/
 RUN pip install --no-cache-dir ./shared ./core
 # Fail the build on a bad registry and record the bundled template versions.
 RUN python -m core_backend.templates > template-versions.txt && cat template-versions.txt

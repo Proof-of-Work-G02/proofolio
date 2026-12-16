@@ -14,14 +14,27 @@ Needs Docker Desktop and the Python 3.12 backend environment described below. Lo
 infrastructure uses the example credentials.
 
 ```sh
-python scripts/dev.py up      # start everything, create buckets, run migrations
+python scripts/dev.py up      # the whole app: infrastructure, migrations, Core Backend, Website
+                              # Service, CV worker, render worker, site hosting, frontend
+python scripts/dev.py up-infra  # only Postgres, ElasticMQ and S3, plus migrations from the host
 python scripts/dev.py smoke   # prove every queue, DLQ and bucket works
 python scripts/dev.py down    # stop (data is kept)
 python scripts/dev.py reset   # stop, delete all data, start again
 ```
 
-On Linux/macOS `make up`, `make smoke`, `make down`, `make reset` do the same.
-For queue and object storage work, use `python scripts/dev.py up --skip-migrations`.
+On Linux/macOS `make up`, `make up-infra`, `make smoke`, `make down`, `make reset` do the same.
+For queue and object storage work, use `make up-infra` (or `python scripts/dev.py up --skip-migrations`
+to also skip migrations).
+
+`up` needs no host Python or Node: everything runs in containers. Open
+http://localhost:5173 and press "Continue with demo account". Migrations run as the one-shot
+services `migrate-core` and `migrate-website`. By default the fake LLM is used, so every CV
+gives the same canned profile; for real AI set `LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`
+in the shell before `up`. Published sites open at `http://<slug>.localtest.me`; if port 80 is
+taken (IIS on Windows), set `HOSTING_HTTP_PORT=8088` and `PUBLIC_SITE_DOMAIN=localtest.me:8088`.
+The frontend container runs the Vite dev server (the demo login button exists only there).
+To run a service from your machine instead, stop its container
+(`docker compose stop core-backend`) and start it from the host.
 Configuration comes from `.env` if it exists, otherwise `.env.example`
 (copy it: `cp .env.example .env`).
 
@@ -304,9 +317,10 @@ from the database selected by `DATABASE_URL` and rolls back Website before Core.
 
 ### Adding your service
 
-`compose/docker-compose.yml` has a commented block per service. Uncomment yours once
-it has a Dockerfile, and use the in-network hosts from the table above
-(`postgres`, `elasticmq`, `s3`), not `localhost`.
+Add a service to `compose/docker-compose.yml`, add it to `APP_SERVICES` in `scripts/dev.py`
+so `make up` starts it, and use the in-network hosts from the table above
+(`postgres`, `elasticmq`, `s3`), not `localhost`. Reuse the `queue-environment` and
+`database-environment` blocks at the top of the file.
 
 ### Why RustFS and not MinIO
 
