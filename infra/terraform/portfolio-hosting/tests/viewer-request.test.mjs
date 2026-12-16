@@ -144,7 +144,7 @@ test("enforces the S3 key limit after decoding and expanding the directory index
     expectError(await handler(event(slug, directory.slice(0, -1) + "b/")), 400);
     assert.deepEqual(calls, []);
 
-    const encodedDirectory = directory.replace("a", "%61");
+    const encodedDirectory = directory.replace(/a/g, "%61");
     const result = await handler(event(slug, encodedDirectory));
     assert.equal(result.uri, `/${slug}${directory}index.html`);
     assert.equal(Buffer.byteLength(result.uri.slice(1)), 1024);
