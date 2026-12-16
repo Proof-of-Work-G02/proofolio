@@ -39,7 +39,7 @@
         },
         "url": {
           "$ref": "../common/fields.schema.json#/$defs/httpsUrl",
-          "description": "Present once published."
+          "description": "Present only while status is PUBLISHED. An UNPUBLISHED site's address may now belong to another site."
         },
         "createdAt": {
           "$ref": "../common/fields.schema.json#/$defs/occurredAt"

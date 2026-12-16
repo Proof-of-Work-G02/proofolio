@@ -1144,7 +1144,10 @@ class WebsiteSummary(BaseModel):
         description='Present once a slug is reserved.',
         pattern='^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$',
     )
-    url: AnyUrl | None = Field(None, description='Present once published.')
+    url: AnyUrl | None = Field(
+        None,
+        description="Present only while status is PUBLISHED. An UNPUBLISHED site's address may now belong to another site.",
+    )
     createdAt: AwareDatetime = Field(
         ..., description='UTC RFC 3339 timestamp, for example 2026-11-17T14:30:00Z.'
     )
@@ -1306,7 +1309,10 @@ class InternalWebsiteSummary(BaseModel):
         description='Present once a slug is reserved.',
         pattern='^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$',
     )
-    url: AnyUrl | None = Field(None, description='Present once published.')
+    url: AnyUrl | None = Field(
+        None,
+        description="Present only while status is PUBLISHED. An UNPUBLISHED site's address may now belong to another site.",
+    )
     createdAt: AwareDatetime = Field(
         ..., description='UTC RFC 3339 timestamp, for example 2026-11-17T14:30:00Z.'
     )

@@ -720,7 +720,7 @@ export interface InternalWebsiteSummary {
    */
   slug?: string;
   /**
-   * Present once published.
+   * Present only while status is PUBLISHED. An UNPUBLISHED site's address may now belong to another site.
    */
   url?: string;
   /**
@@ -1482,7 +1482,7 @@ export interface WebsiteSummary {
    */
   slug?: string;
   /**
-   * Present once published.
+   * Present only while status is PUBLISHED. An UNPUBLISHED site's address may now belong to another site.
    */
   url?: string;
   /**

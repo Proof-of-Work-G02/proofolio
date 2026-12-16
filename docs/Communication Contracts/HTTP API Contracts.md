@@ -317,7 +317,9 @@ Lists the signed-in user's websites for the "My sites" page: website identifier,
 3. Add each website's `jobId` from the profile it was generated from, keeping only profiles that belong to the same user.
 4. Return them newest first.
 
-**Success Response — 200 OK:** `WebsiteListResponse`: `{ websites: [{ websiteId, jobId, status, templateId, slug?, url?, createdAt, updatedAt }] }`. `slug` is present once reserved and `url` once published. A user with no websites gets `{ "websites": [] }`. Every website status can appear; for a site still `GENERATING` the frontend follows the job through `jobId`.
+**Success Response — 200 OK:** `WebsiteListResponse`: `{ websites: [{ websiteId, jobId, status, templateId, slug?, url?, createdAt, updatedAt }] }`. `slug` is present once reserved. `url` is present only while `status` is `PUBLISHED`: an `UNPUBLISHED` site's address may now belong to another site. A user with no websites gets `{ "websites": [] }`. Every website status can appear; for a site still `GENERATING` the frontend follows the job through `jobId`.
+
+**Error Response — 503 Service Unavailable:** `SERVICE_UNAVAILABLE` when the Website Service is unreachable or answers outside its contract.
 
 ## 4. Internal API — Core Backend ↔ Website Service
 
@@ -408,7 +410,7 @@ Returns `200 OK`. Returns `409 Conflict` when the website is not in `GENERATION_
 
 Lists the websites of the user Core acts for, newest first. The user is the signed `X-Actor-User-Id` header, as in the other internal calls; there are no query parameters, so one user cannot ask for another user's list.
 
-**Response — 200 OK:** `InternalWebsiteListResponse`: `{ websites: [{ websiteId, profileId, status, templateId, slug?, url?, createdAt, updatedAt }] }`, possibly empty. The Website Service does not own `jobId`; Core resolves it from `profileId` (§3.6).
+**Response — 200 OK:** `InternalWebsiteListResponse`: `{ websites: [{ websiteId, profileId, status, templateId, slug?, url?, createdAt, updatedAt }] }`, possibly empty. `slug` is present once reserved; `url` is present only while `status` is `PUBLISHED`. The Website Service does not own `jobId`; Core resolves it from `profileId` (§3.6).
 
 ## 5. Authentication and Authorization
 
