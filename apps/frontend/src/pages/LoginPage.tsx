@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider.tsx";
 import { GitHubIcon, GoogleIcon } from "../components/BrandIcons.tsx";
+import { RisingLetters, SceneBackdrop } from "../components/SceneBackdrop.tsx";
 import { AuthLoading } from "../auth/AuthLoading.tsx";
 import { safeReturnPath, takeReturnPath } from "../auth/returnTo.ts";
 import { config } from "../config.ts";
@@ -64,13 +65,14 @@ export function LoginPage({
   if (status === "error") {
     return (
       <section className="login-page">
+        <SceneBackdrop word="Proofolio" />
         <div className="login-card">
           <p className="login-card__eyebrow">Welcome to Proofolio</p>
           <h1>Sign in</h1>
           <p className="login-card__description" role="alert">
             {error}
           </p>
-          <button className="login-provider" type="button" onClick={() => void refresh()}>
+          <button className="scene-button" type="button" onClick={() => void refresh()}>
             Try again
           </button>
         </div>
@@ -80,6 +82,34 @@ export function LoginPage({
 
   return (
     <section className="login-page">
+      <SceneBackdrop word="Proofolio" />
+
+      <div className="login-hero">
+        <p className="scene-eyebrow" aria-hidden="true">
+          <span className="scene-eyebrow__star">✱</span>
+          <span>Portfolio builder</span>
+          <span className="scene-eyebrow__rule" />
+          <span>CV to site</span>
+        </p>
+        <p className="login-hero__title" aria-label="Your work, proven.">
+          <span className="login-hero__line">
+            <RisingLetters text="Your work," />
+          </span>
+          <span className="login-hero__line login-hero__line--accent">
+            <RisingLetters text="proven." step={45} />
+          </span>
+        </p>
+        <p className="login-hero__lead">
+          Drop in your CV, add GitHub and LinkedIn if you like, pick a design and get a portfolio
+          site at your own address.
+        </p>
+        <ul className="login-hero__facts">
+          <li>CV, GitHub, LinkedIn</li>
+          <li>Live design previews</li>
+          <li>Your own address</li>
+        </ul>
+      </div>
+
       <div className="login-card">
         <div className="login-card__brand" aria-hidden="true">
           <img className="login-card__brand-mark" src="/proofolio-mark.png" alt="" />

@@ -1,4 +1,5 @@
 import { Link, Outlet, useLocation } from "react-router";
+import { HOME_PATH } from "../homePath.ts";
 import { useAuth } from "../auth/AuthProvider.tsx";
 import { MySitesMenu } from "./MySitesMenu.tsx";
 import { PageLayout } from "./PageLayout.tsx";
@@ -43,9 +44,13 @@ export function Layout() {
   );
 }
 
-/** The login page has its own look; the preview page is wide enough for the desktop frame. */
+/**
+ * Sign in and My sites are full-screen scenes (the design step on /new becomes one by itself);
+ * the preview page is wide enough for the desktop frame.
+ */
 function layoutClass(pathname: string): string | undefined {
-  if (pathname === "/login") return "page-layout--login";
+  if (pathname === "/login") return "page-layout--login page-layout--scene";
+  if (pathname === HOME_PATH) return "page-layout--scene";
   if (/^\/websites\/[^/]+\/preview$/.test(pathname)) return "page-layout--wide";
   return undefined;
 }

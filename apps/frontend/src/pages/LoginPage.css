@@ -1,27 +1,114 @@
+/*
+ * Sign in, as a full-screen scene: a huge two-line promise on the left, the sign-in card as a
+ * frosted panel on the right, and the drifting backdrop behind (see .page-layout--scene).
+ */
 .login-page {
   display: grid;
-  min-height: calc(100vh - 4rem);
-  place-items: center;
-  padding: clamp(1rem, 5vw, 3rem) 0;
-  background: radial-gradient(ellipse at 50% 20%, var(--color-login-accent-glow), transparent 58%);
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  align-items: center;
+  gap: clamp(2rem, 6vw, 6rem);
+  min-height: calc(100vh - 4.5rem);
+  min-height: calc(100dvh - 4.5rem);
+  padding: clamp(1.5rem, 5vh, 3rem) clamp(1rem, 6vw, 6rem);
+  color: var(--showcase-ink);
+}
+
+.page-layout--login .page-layout__main {
+  width: 100%;
+  margin: 0;
+}
+
+.login-hero {
+  display: grid;
+  gap: clamp(1rem, 2.5vh, 1.75rem);
+  min-width: 0;
+}
+
+.login-hero__title {
+  display: grid;
+  margin: 0;
+  font-size: clamp(3rem, min(8.5vw, 14vh), 9rem);
+  font-weight: 900;
+  letter-spacing: -0.05em;
+  line-height: 0.86;
+  text-transform: uppercase;
+}
+
+.login-hero__line {
+  display: block;
+  white-space: nowrap;
+}
+
+/* The second line in outline, filled by the accent on hover. */
+.login-hero__line--accent {
+  color: transparent;
+  -webkit-text-stroke: 2px var(--showcase-ink);
+  background: linear-gradient(90deg, var(--showcase-accent), var(--showcase-accent)) no-repeat 0 0 /
+    0% 100%;
+  background-clip: text;
+  transition: background-size 700ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.login-hero:hover .login-hero__line--accent {
+  background-size: 100% 100%;
+}
+
+.login-hero__lead {
+  max-width: 34rem;
+  margin: 0;
+  font-size: clamp(1rem, 2vh, 1.2rem);
+  line-height: 1.5;
+  opacity: 0.85;
+}
+
+.login-hero__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.login-hero__facts li {
+  padding: 0.35rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--showcase-ink) 28%, transparent);
+  border-radius: 999px;
+  font-size: var(--font-size-small);
+  font-weight: 700;
 }
 
 .login-card {
-  width: min(100%, 29rem);
-  padding: clamp(1.75rem, 6vw, 3rem);
-  border: 1px solid var(--color-login-border);
-  border-radius: 1rem;
-  background: var(--color-login-surface);
-  box-shadow: 0 1.25rem 3.5rem var(--color-login-shadow);
+  justify-self: end;
+  width: min(100%, 27rem);
+  padding: clamp(1.75rem, 4vw, 2.5rem);
+  border: 1px solid color-mix(in srgb, var(--showcase-ink) 16%, transparent);
+  border-radius: 1.5rem;
+  color: var(--showcase-ink);
+  background: color-mix(in srgb, var(--showcase-ink) 7%, transparent);
+  box-shadow:
+    0 2.5rem 5rem rgb(0 0 0 / 35%),
+    0 0 6rem color-mix(in srgb, var(--showcase-accent) 18%, transparent);
+  backdrop-filter: blur(18px) saturate(1.3);
+  animation: login-card-in 800ms 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* The error state shows the card alone. */
+.login-page:not(:has(.login-hero)) {
+  grid-template-columns: 1fr;
+  justify-items: center;
+}
+
+.login-page:not(:has(.login-hero)) .login-card {
+  justify-self: center;
 }
 
 .login-card__brand {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  margin-bottom: 2rem;
-  color: var(--color-login-text);
-  font-weight: 700;
+  margin-bottom: 1.75rem;
+  font-weight: 800;
 }
 
 .login-card__brand-mark {
@@ -33,24 +120,25 @@
 
 .login-card__eyebrow {
   margin: 0 0 0.5rem;
-  color: var(--color-login-accent);
+  color: var(--showcase-accent);
   font-size: var(--font-size-small);
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-weight: 800;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .login-card h1 {
   margin: 0;
-  color: var(--color-login-text);
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(2rem, 6vw, 2.6rem);
-  line-height: 1.15;
+  font-size: clamp(2.25rem, 5vw, 3rem);
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  text-transform: uppercase;
 }
 
 .login-card__description {
-  margin: 0.8rem 0 1.75rem;
-  color: var(--color-login-text-muted);
+  margin: 0.9rem 0 1.75rem;
+  opacity: 0.8;
 }
 
 .login-card__providers {
@@ -58,41 +146,52 @@
   gap: 0.75rem;
 }
 
+/* Provider buttons: light pills on the dark panel. */
 .login-provider {
   display: flex;
   min-height: 3.25rem;
   align-items: center;
   justify-content: center;
   gap: 0.75rem;
-  padding: 0.65rem 1rem;
-  border: 1px solid var(--color-login-provider-border);
-  border-radius: 0.55rem;
-  color: var(--color-login-text);
-  background: var(--color-surface);
+  padding: 0.65rem 1.25rem;
+  border: 2px solid var(--showcase-ink);
+  border-radius: 999px;
+  color: var(--showcase-bg);
+  background: var(--showcase-ink);
   font: inherit;
-  font-weight: 650;
+  font-weight: 800;
   text-decoration: none;
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    border-color 140ms ease,
-    transform 140ms ease;
+    background-color 160ms ease,
+    transform 160ms ease;
 }
 
 .login-provider:hover {
-  transform: translateY(-1px);
-  border-color: var(--color-login-provider-hover-border);
-  background: var(--color-login-provider-hover-surface);
+  transform: translateY(-2px);
+  background: color-mix(in srgb, var(--showcase-ink) 85%, var(--showcase-accent));
 }
 
-.login-provider:disabled {
-  border-color: var(--color-login-disabled-border);
-  color: var(--color-login-disabled-text);
-  background: var(--color-login-disabled-surface);
-  cursor: not-allowed;
+.login-provider:focus-visible {
+  outline: 3px solid var(--showcase-accent);
+  outline-offset: 3px;
 }
 
+.login-provider:first-child:not(:has(.login-provider__icon)) {
+  color: var(--showcase-ink);
+  background: transparent;
+}
+
+.login-provider:first-child:not(:has(.login-provider__icon)):hover {
+  background: color-mix(in srgb, var(--showcase-ink) 12%, transparent);
+}
+
+.login-provider:disabled,
 .login-provider:disabled:hover {
+  border-color: color-mix(in srgb, var(--showcase-ink) 25%, transparent);
+  color: color-mix(in srgb, var(--showcase-ink) 70%, transparent);
+  background: transparent;
+  cursor: not-allowed;
   transform: none;
 }
 
@@ -102,24 +201,35 @@
   flex: 0 0 1.25rem;
 }
 
+/* The GitHub mark takes the text colour; on the light pill that is the dark scene colour. */
 .login-provider:disabled .login-provider__icon {
-  opacity: 0.55;
+  opacity: 0.6;
+}
+
+.login-provider--unavailable > span:last-child {
+  display: grid;
+  text-align: left;
+}
+
+.login-provider__note {
+  font-size: 0.75rem;
+  font-weight: 500;
 }
 
 .login-card__hint {
   margin: 1.25rem 0 0;
-  color: var(--color-login-hint);
   font-size: var(--font-size-small);
   text-align: center;
+  opacity: 0.65;
 }
 
 .login-card__error {
   padding: 0.75rem 1rem;
   margin: 0 0 1rem;
-  border: 1px solid var(--color-login-error-border);
-  border-radius: 0.5rem;
-  color: var(--color-login-error-text);
-  background: var(--color-login-error-surface);
+  border: 1px solid var(--color-danger);
+  border-radius: 0.75rem;
+  color: var(--color-danger);
+  background: var(--color-danger-surface);
 }
 
 .auth-loading {
@@ -129,6 +239,10 @@
   justify-content: center;
   gap: 0.75rem;
   color: var(--color-text-muted);
+}
+
+.page-layout--scene .auth-loading {
+  color: var(--showcase-ink);
 }
 
 .auth-loading__spinner {
@@ -157,8 +271,32 @@
   }
 }
 
+@keyframes login-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(2rem) rotate(2deg);
+  }
+}
+
+@media (max-width: 56rem) {
+  .login-page {
+    grid-template-columns: 1fr;
+    align-content: start;
+  }
+
+  .login-card {
+    justify-self: stretch;
+    width: 100%;
+  }
+
+  .login-hero__title {
+    font-size: clamp(2.75rem, 15vw, 5rem);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .login-provider {
+  .login-provider,
+  .login-hero__line--accent {
     transition: none;
   }
 
@@ -166,17 +304,8 @@
     transform: none;
   }
 
+  .login-card,
   .auth-loading__spinner {
     animation: none;
   }
-}
-
-.login-provider--unavailable > span:last-child {
-  display: grid;
-  text-align: left;
-}
-
-.login-provider__note {
-  font-size: var(--font-size-small);
-  font-weight: 400;
 }

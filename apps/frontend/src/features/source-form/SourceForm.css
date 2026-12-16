@@ -53,46 +53,6 @@
   min-height: 0;
 }
 
-.page-layout:has(.source-form--design) {
-  display: flex;
-  flex-direction: column;
-  overflow: clip;
-  color: var(--showcase-ink);
-  background: var(--showcase-bg);
-  transition:
-    background-color 600ms ease,
-    color 600ms ease;
-}
-
-.page-layout:has(.source-form--design) .page-layout__header {
-  position: relative;
-  z-index: 3;
-  border-bottom-color: color-mix(in srgb, var(--showcase-ink) 14%, transparent);
-  background: transparent;
-}
-
-.page-layout:has(.source-form--design) .page-layout__logo,
-.page-layout:has(.source-form--design) .page-layout__brand {
-  color: var(--showcase-ink);
-}
-
-.page-layout:has(.source-form--design) .page-layout__logout-actions .button {
-  border-color: color-mix(in srgb, var(--showcase-ink) 40%, transparent);
-  border-radius: 999px;
-  color: var(--showcase-ink);
-  background: transparent;
-}
-
-.page-layout:has(.source-form--design) .my-sites-menu__button {
-  color: var(--showcase-bg);
-  background: var(--showcase-ink);
-}
-
-.page-layout:has(.source-form--design) .my-sites-menu__count {
-  color: var(--showcase-ink);
-  background: var(--showcase-bg);
-}
-
 .page-layout:has(.source-form--design) .page-layout__main {
   display: grid;
   flex: 1;

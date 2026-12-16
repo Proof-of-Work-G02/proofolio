@@ -1,26 +1,147 @@
+/*
+ * My sites, as a full-screen scene: a huge title with the counts and the create button, then the
+ * sites as frosted cards, each with a cover in its template's own colours.
+ */
+.sites-page {
+  padding: clamp(1.5rem, 5vh, 3rem) clamp(1rem, 6vw, 6rem) var(--space-7);
+  color: var(--showcase-ink);
+}
+
+.page-layout--scene .page-layout__main:has(> .sites-page) {
+  width: 100%;
+  margin: 0;
+}
+
 .my-sites {
   display: grid;
+  gap: clamp(1.5rem, 4vh, 2.5rem);
+}
+
+.my-sites__hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
   gap: var(--space-5);
+}
+
+.my-sites__hero-text {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.my-sites__title {
+  display: flex;
+  margin: 0;
+  font-size: clamp(3.25rem, min(10vw, 17vh), 10rem);
+  font-weight: 900;
+  letter-spacing: -0.05em;
+  line-height: 0.85;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.my-sites__summary {
+  margin: 0;
+  font-size: 1.1rem;
+  opacity: 0.85;
+}
+
+.my-sites__summary strong {
+  color: var(--showcase-accent);
+  font-size: 1.35rem;
+}
+
+.my-sites__loading {
+  margin: 0;
 }
 
 .my-sites__list {
   display: grid;
-  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: clamp(1rem, 2vw, 1.5rem);
   padding: 0;
   margin: 0;
   list-style: none;
 }
 
 .my-sites__card {
-  padding: var(--space-5);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-medium);
-  background: var(--color-surface);
+  --cover-bg: color-mix(in srgb, var(--showcase-ink) 10%, transparent);
+  --cover-ink: var(--showcase-ink);
+  --cover-accent: var(--showcase-accent);
+
+  display: grid;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--showcase-ink) 16%, transparent);
+  border-radius: 1.25rem;
+  background: color-mix(in srgb, var(--showcase-ink) 6%, transparent);
+  box-shadow: 0 1.5rem 3.5rem rgb(0 0 0 / 28%);
+  backdrop-filter: blur(16px) saturate(1.3);
+  animation: my-sites-card-in 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transition:
+    transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 260ms ease;
+}
+
+.my-sites__card:hover {
+  transform: translateY(-4px) rotate(-0.4deg);
+  border-color: color-mix(in srgb, var(--showcase-accent) 60%, transparent);
+}
+
+/* The cover: the template's colours, the site's initial huge and cut off by the edge. */
+.my-sites__cover {
+  position: relative;
+  height: 9rem;
+  overflow: hidden;
+  color: var(--cover-ink);
+  background:
+    radial-gradient(
+      circle at 85% 20%,
+      color-mix(in srgb, var(--cover-accent) 45%, transparent),
+      transparent 55%
+    ),
+    var(--cover-bg);
+}
+
+.my-sites__cover-initial {
+  position: absolute;
+  right: -0.05em;
+  bottom: -0.3em;
+  font-size: 11rem;
+  font-weight: 900;
+  line-height: 1;
+  text-transform: uppercase;
+  opacity: 0.9;
+  transition: transform 400ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.my-sites__card:hover .my-sites__cover-initial {
+  transform: translate(-0.15em, -0.1em) rotate(-6deg);
+}
+
+.my-sites__cover-template {
+  position: absolute;
+  top: var(--space-4);
+  left: var(--space-4);
+  padding: 0.2rem 0.7rem;
+  border: 1px solid color-mix(in srgb, var(--cover-ink) 35%, transparent);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.my-sites__cover-template::before {
+  content: attr(data-label);
 }
 
 .my-sites__card article {
   display: grid;
+  align-content: start;
   gap: var(--space-4);
+  padding: var(--space-5);
 }
 
 .my-sites__card-header {
@@ -33,44 +154,53 @@
 
 .my-sites__card-title {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.5rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
 
-/* The label text carries the status; the colour and border style only repeat it. */
+/* The label text carries the status; the dot and its colour only repeat it. */
 .my-sites__badge {
   display: inline-flex;
   align-items: center;
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid currentColor;
+  gap: 0.45rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--showcase-ink) 28%, transparent);
   border-radius: 999px;
   font-size: var(--font-size-small);
-  font-weight: 700;
+  font-weight: 800;
 }
 
-.my-sites__badge--progress,
-.my-sites__badge--ready {
-  color: var(--color-info);
-  background: var(--color-info-surface);
+.my-sites__badge::before {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+
+.my-sites__badge--success::before {
+  background: #3ddc84;
+  box-shadow: 0 0 0.6rem #3ddc84;
+  animation: my-sites-pulse 2s ease-in-out infinite;
+}
+
+.my-sites__badge--progress::before,
+.my-sites__badge--ready::before {
+  background: var(--showcase-accent);
 }
 
 .my-sites__badge--progress {
   border-style: dashed;
 }
 
-.my-sites__badge--success {
-  color: var(--color-success);
-  background: var(--color-success-surface);
-}
-
-.my-sites__badge--danger {
-  color: var(--color-danger);
-  background: var(--color-danger-surface);
+.my-sites__badge--danger::before {
+  background: #ff6b6b;
 }
 
 .my-sites__badge--neutral {
-  color: var(--color-text-muted);
-  background: var(--color-surface-subtle);
+  opacity: 0.7;
 }
 
 .my-sites__meta {
@@ -82,12 +212,12 @@
 }
 
 .my-sites__meta dt {
-  color: var(--color-text-muted);
+  opacity: 0.65;
 }
 
 .my-sites__meta dd {
   margin: 0;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .my-sites__actions {
@@ -97,8 +227,16 @@
   gap: var(--space-3);
 }
 
-.my-sites .button {
-  text-decoration: none;
+.my-sites .scene-button {
+  min-height: 2.75rem;
+  padding: 0.45rem 1.25rem;
+  font-size: 0.95rem;
+}
+
+.my-sites__hero .scene-button {
+  min-height: 3.25rem;
+  padding: 0.6rem 1.6rem;
+  font-size: 1.05rem;
 }
 
 .my-sites__note,
@@ -107,11 +245,15 @@
   margin: 0;
 }
 
+.my-sites__note {
+  opacity: 0.8;
+}
+
 .my-sites__progress {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .my-sites__spinner {
@@ -123,10 +265,57 @@
   animation: my-sites-spin 0.8s linear infinite;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .my-sites__spinner {
-    animation: none;
-  }
+.my-sites__live-url {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--showcase-ink);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-color: var(--showcase-accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.3em;
+}
+
+.my-sites__live-url::after {
+  content: "↗";
+  transition: transform 200ms ease;
+}
+
+.my-sites__live-url:hover::after {
+  transform: translate(2px, -2px);
+}
+
+.my-sites__live-url:focus-visible {
+  outline: 3px solid var(--showcase-accent);
+  outline-offset: 3px;
+}
+
+.my-sites__problem {
+  opacity: 0.8;
+}
+
+.my-sites__empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+  max-width: 40rem;
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+  border: 1px dashed color-mix(in srgb, var(--showcase-ink) 35%, transparent);
+  border-radius: 1.25rem;
+  background: color-mix(in srgb, var(--showcase-ink) 5%, transparent);
+  backdrop-filter: blur(16px);
+}
+
+.my-sites__empty h2,
+.my-sites__empty p {
+  margin: 0;
+}
+
+.my-sites__empty h2 {
+  font-size: 1.75rem;
+  font-weight: 900;
 }
 
 @keyframes my-sites-spin {
@@ -135,23 +324,28 @@
   }
 }
 
-.my-sites__live-url {
-  font-weight: 600;
-  overflow-wrap: anywhere;
+@keyframes my-sites-pulse {
+  50% {
+    opacity: 0.45;
+  }
 }
 
-.my-sites__problem {
-  color: var(--color-text-muted);
+@keyframes my-sites-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(2rem) scale(0.97);
+  }
 }
 
-.my-sites__empty {
-  padding: var(--space-6);
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius-medium);
-  background: var(--color-surface);
-}
+@media (prefers-reduced-motion: reduce) {
+  .my-sites__spinner,
+  .my-sites__card,
+  .my-sites__badge--success::before {
+    animation: none;
+  }
 
-.my-sites__empty h2,
-.my-sites__empty p {
-  margin: 0;
+  .my-sites__card,
+  .my-sites__cover-initial {
+    transition: none;
+  }
 }

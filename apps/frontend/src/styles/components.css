@@ -700,3 +700,244 @@ input:focus-visible,
 .page-layout__logout-actions .button {
   white-space: nowrap;
 }
+
+/*
+ * Full-screen scene pages (sign in, My sites, the design step): the page and its header take the
+ * scene colours. The design step sets them from the shown template; the others use the defaults.
+ */
+:root {
+  --showcase-bg: #142338;
+  --showcase-ink: #f4f7fb;
+  --showcase-accent: #8db4ff;
+}
+
+.page-layout--scene,
+.page-layout:has(.source-form--design) {
+  display: flex;
+  flex-direction: column;
+  overflow: clip;
+  color: var(--showcase-ink);
+  background: var(--showcase-bg);
+  transition:
+    background-color 600ms ease,
+    color 600ms ease;
+}
+
+.page-layout--scene .page-layout__header,
+.page-layout:has(.source-form--design) .page-layout__header {
+  position: relative;
+  z-index: 3;
+  border-bottom-color: color-mix(in srgb, var(--showcase-ink) 14%, transparent);
+  background: transparent;
+}
+
+.page-layout--scene .page-layout__logo,
+.page-layout:has(.source-form--design) .page-layout__logo,
+.page-layout--scene .page-layout__brand,
+.page-layout:has(.source-form--design) .page-layout__brand {
+  color: var(--showcase-ink);
+}
+
+.page-layout--scene .page-layout__logout-actions .button,
+.page-layout:has(.source-form--design) .page-layout__logout-actions .button {
+  border-color: color-mix(in srgb, var(--showcase-ink) 40%, transparent);
+  border-radius: 999px;
+  color: var(--showcase-ink);
+  background: transparent;
+}
+
+.page-layout--scene .my-sites-menu__button,
+.page-layout:has(.source-form--design) .my-sites-menu__button {
+  color: var(--showcase-bg);
+  background: var(--showcase-ink);
+}
+
+.page-layout--scene .my-sites-menu__count,
+.page-layout:has(.source-form--design) .my-sites-menu__count {
+  color: var(--showcase-ink);
+  background: var(--showcase-bg);
+}
+
+.page-layout--scene .page-layout__main {
+  position: relative;
+  z-index: 1;
+}
+
+.scene-backdrop {
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.scene-backdrop__glow {
+  position: absolute;
+  width: 55vmax;
+  height: 55vmax;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--showcase-accent) 30%, transparent),
+    transparent 62%
+  );
+}
+
+.scene-backdrop__glow--a {
+  top: -22vmax;
+  right: -14vmax;
+  animation: scene-drift 18s ease-in-out infinite alternate;
+}
+
+.scene-backdrop__glow--b {
+  bottom: -30vmax;
+  left: -18vmax;
+  opacity: 0.6;
+  animation: scene-drift 24s ease-in-out infinite alternate-reverse;
+}
+
+.scene-backdrop__word {
+  position: absolute;
+  bottom: 4%;
+  left: 0;
+  display: flex;
+  width: max-content;
+  color: transparent;
+  font-size: clamp(8rem, 24vw, 22rem);
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  line-height: 0.8;
+  text-transform: uppercase;
+  white-space: nowrap;
+  -webkit-text-stroke: 1.5px color-mix(in srgb, var(--showcase-ink) 12%, transparent);
+  user-select: none;
+  animation: scene-marquee 50s linear infinite;
+}
+
+.scene-backdrop__word span {
+  padding-right: 0.35em;
+}
+
+.rising-letter {
+  display: inline-block;
+  animation: scene-letter 620ms cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+}
+
+/* Pill buttons in the scene colours. */
+.page-layout--scene .scene-button,
+.scene-button {
+  display: inline-flex;
+  min-height: 3.25rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 0.6rem 1.6rem;
+  border: 2px solid var(--showcase-ink);
+  border-radius: 999px;
+  color: var(--showcase-bg);
+  background: var(--showcase-ink);
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 0.75rem 2rem color-mix(in srgb, var(--showcase-accent) 30%, transparent);
+  transition:
+    transform 160ms ease,
+    background-color 160ms ease;
+}
+
+.scene-button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  background: color-mix(in srgb, var(--showcase-ink) 85%, var(--showcase-accent));
+}
+
+.scene-button--ghost {
+  color: var(--showcase-ink);
+  background: transparent;
+  box-shadow: none;
+}
+
+.scene-button--ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--showcase-ink) 12%, transparent);
+}
+
+.scene-button:focus-visible {
+  outline: 3px solid var(--showcase-accent);
+  outline-offset: 3px;
+}
+
+.scene-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.scene-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  font-size: var(--font-size-small);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.scene-eyebrow > span {
+  white-space: nowrap;
+}
+
+@media (max-width: 30rem) {
+  .scene-eyebrow__rule,
+  .scene-eyebrow__rule ~ span {
+    display: none;
+  }
+}
+
+.scene-eyebrow__star {
+  color: var(--showcase-accent);
+  font-size: 1.6rem;
+  line-height: 1;
+  animation: scene-spin 12s linear infinite;
+}
+
+.scene-eyebrow__rule {
+  width: 3rem;
+  height: 2px;
+  background: currentColor;
+}
+
+@keyframes scene-letter {
+  from {
+    opacity: 0;
+    transform: translateY(0.6em) rotate(8deg);
+  }
+}
+
+@keyframes scene-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes scene-drift {
+  to {
+    transform: translate(-8vmax, 6vmax) scale(1.15);
+  }
+}
+
+@keyframes scene-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-backdrop__glow,
+  .scene-backdrop__word,
+  .rising-letter,
+  .scene-eyebrow__star {
+    animation: none;
+  }
+}

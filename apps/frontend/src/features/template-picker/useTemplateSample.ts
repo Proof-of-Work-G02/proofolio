@@ -1,7 +1,7 @@
 import type { WebsiteDraft } from "@proofolio/contract-types";
 import { useEffect, useState } from "react";
 import sampleDraft from "../../../../../contracts/examples/website-draft.json";
-import { loadTemplate } from "../website-preview/templates.ts";
+import { latestTemplateVersion, loadTemplate } from "../website-preview/templates.ts";
 
 /**
  * The template's own colours, read from its theme.css (`--pf-bg`, `--pf-ink`, `--pf-accent`), so
@@ -76,4 +76,37 @@ export function useTemplateSample(templateId: string | null, templateVersion: st
 
   if (!key) return { kind: "unavailable" } as const;
   return state?.key === key ? state.sample : ({ kind: "loading" } as const);
+}
+
+const palettes = new Map<string, Promise<TemplatePalette | null>>();
+
+/**
+ * The colours of a template (its newest version in this build), for things that only need its
+ * look, such as the covers on My sites. Null while loading or when the template is unknown.
+ */
+export function useTemplatePalette(templateId: string): TemplatePalette | null {
+  const [state, setState] = useState<{ id: string; palette: TemplatePalette | null } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    let pending = palettes.get(templateId);
+    if (!pending) {
+      const version = latestTemplateVersion(templateId);
+      pending = version
+        ? loadTemplate(templateId, version).then(
+            (template) => (template ? paletteOf(template.css) : null),
+            () => null,
+          )
+        : Promise.resolve(null);
+      palettes.set(templateId, pending);
+    }
+    void pending.then((palette) => {
+      if (!cancelled) setState({ id: templateId, palette });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [templateId]);
+
+  return state?.id === templateId ? state.palette : null;
 }

@@ -1,14 +1,18 @@
 import type { WebsiteStatus } from "@proofolio/contract-types";
+import type { CSSProperties, ReactNode } from "react";
 import { Link } from "react-router";
 import { api } from "../../api/index.ts";
 import { Button } from "../../components/Button.tsx";
 import { ErrorBanner } from "../../components/ErrorBanner.tsx";
+import { useTemplatePalette } from "../template-picker/useTemplateSample.ts";
 import { useMySites, type MySitesClient, type WebsiteSummary } from "./useMySites.ts";
 import "./MySites.css";
 
 export interface MySitesProps {
   /** Only for tests and stories. Defaults to the app's Core Backend client. Pass a stable one. */
   client?: MySitesClient;
+  /** The page heading, shown at the top with the site counts and the create button. */
+  heading?: ReactNode;
 }
 
 /**
@@ -50,7 +54,11 @@ function SiteAction({ site, titleId }: { site: WebsiteSummary; titleId: string }
   switch (site.status) {
     case "GENERATING":
       return (
-        <Link className="button button--secondary" to={jobPath(site)} aria-describedby={titleId}>
+        <Link
+          className="scene-button scene-button--ghost"
+          to={jobPath(site)}
+          aria-describedby={titleId}
+        >
           View progress
         </Link>
       );
@@ -58,7 +66,11 @@ function SiteAction({ site, titleId }: { site: WebsiteSummary; titleId: string }
       return (
         <>
           <p className="my-sites__note">We couldn't build this site.</p>
-          <Link className="button button--secondary" to={jobPath(site)} aria-describedby={titleId}>
+          <Link
+            className="scene-button scene-button--ghost"
+            to={jobPath(site)}
+            aria-describedby={titleId}
+          >
             See what went wrong
           </Link>
         </>
@@ -66,7 +78,7 @@ function SiteAction({ site, titleId }: { site: WebsiteSummary; titleId: string }
     case "PREVIEW_READY":
       return (
         <Link
-          className="button button--primary"
+          className="scene-button"
           to={previewPath(site)}
           state={{ jobId: site.jobId } satisfies PreviewLinkState}
           aria-describedby={titleId}
@@ -86,7 +98,7 @@ function SiteAction({ site, titleId }: { site: WebsiteSummary; titleId: string }
         <>
           <p className="my-sites__note">Publishing didn't finish. Your draft is safe.</p>
           <Link
-            className="button button--primary"
+            className="scene-button"
             to={previewPath(site)}
             state={
               {
@@ -119,12 +131,38 @@ function SiteAction({ site, titleId }: { site: WebsiteSummary; titleId: string }
   }
 }
 
-function SiteCard({ site, templateName }: { site: WebsiteSummary; templateName: string }) {
+function SiteCard({
+  site,
+  templateName,
+  index,
+}: {
+  site: WebsiteSummary;
+  templateName: string;
+  index: number;
+}) {
   const titleId = `site-${site.websiteId}-title`;
   const { label, tone } = STATUS[site.status];
   const updated = new Date(site.updatedAt);
+  const palette = useTemplatePalette(site.templateId);
+  const name = site.slug ?? templateName;
+  const style = {
+    animationDelay: `${index * 70}ms`,
+    ...(palette
+      ? {
+          "--cover-bg": palette.background,
+          "--cover-ink": palette.ink,
+          "--cover-accent": palette.accent,
+        }
+      : {}),
+  } as CSSProperties;
   return (
-    <li className="my-sites__card">
+    <li className={`my-sites__card my-sites__card--${tone}`} style={style}>
+      {/* A cover in the site's template colours, with its initial set huge. */}
+      <div className="my-sites__cover" aria-hidden="true">
+        <span className="my-sites__cover-initial">{name.charAt(0)}</span>
+        {/* Drawn from the attribute, so the template name is not read or matched twice. */}
+        <span className="my-sites__cover-template" data-label={templateName} />
+      </div>
       <article aria-labelledby={titleId}>
         <div className="my-sites__card-header">
           <h2 id={titleId} className="my-sites__card-title">
@@ -162,16 +200,51 @@ function SiteCard({ site, templateName }: { site: WebsiteSummary; templateName: 
  * per site with template, status and last update, and the next step for its status. Out of
  * version 1: delete, unpublish, rename.
  */
-export function MySites({ client = api }: MySitesProps) {
+export function MySites({ client = api, heading }: MySitesProps) {
   const { state, reload } = useMySites(client);
+  const sites = state.kind === "ready" ? state.websites : [];
+  const live = sites.filter((site) => site.status === "PUBLISHED").length;
+
+  const hero = (
+    <header className="my-sites__hero">
+      <div className="my-sites__hero-text">
+        <p className="scene-eyebrow" aria-hidden="true">
+          <span className="scene-eyebrow__star">✱</span>
+          <span>Your portfolio sites</span>
+          <span className="scene-eyebrow__rule" />
+          <span>{String(sites.length).padStart(2, "0")}</span>
+        </p>
+        {heading}
+        {state.kind === "ready" && sites.length > 0 && (
+          <p className="my-sites__summary">
+            <strong>{live}</strong> live <span aria-hidden="true">·</span>{" "}
+            <strong>{sites.length}</strong> {sites.length === 1 ? "site" : "sites"} in total
+          </p>
+        )}
+      </div>
+      {state.kind === "ready" && sites.length > 0 && (
+        <Link className="scene-button" to="/new">
+          Create another site
+        </Link>
+      )}
+    </header>
+  );
 
   if (state.kind === "loading") {
-    return <p role="status">Loading your sites…</p>;
+    return (
+      <>
+        {hero}
+        <p className="my-sites__loading" role="status">
+          Loading your sites…
+        </p>
+      </>
+    );
   }
 
   if (state.kind === "error") {
     return (
       <section className="my-sites">
+        {hero}
         <ErrorBanner
           message={state.message}
           {...(state.requestId ? { requestId: state.requestId } : {})}
@@ -187,13 +260,18 @@ export function MySites({ client = api }: MySitesProps) {
 
   if (state.websites.length === 0) {
     return (
-      <section className="my-sites my-sites__empty" aria-labelledby="my-sites-empty-title">
-        <h2 id="my-sites-empty-title">You don't have a site yet</h2>
-        <p>Upload your CV and we'll build a portfolio site you can preview before it goes live.</p>
-        <div>
-          <Link className="button button--primary" to="/new">
-            Create your site
-          </Link>
+      <section className="my-sites">
+        {hero}
+        <div className="my-sites__empty" aria-labelledby="my-sites-empty-title">
+          <h2 id="my-sites-empty-title">You don't have a site yet</h2>
+          <p>
+            Upload your CV and we'll build a portfolio site you can preview before it goes live.
+          </p>
+          <div>
+            <Link className="scene-button" to="/new">
+              Create your site
+            </Link>
+          </div>
         </div>
       </section>
     );
@@ -201,20 +279,17 @@ export function MySites({ client = api }: MySitesProps) {
 
   return (
     <section className="my-sites">
+      {hero}
       {state.problem !== null && (
         <p className="my-sites__problem" role="status">
           We couldn't refresh your sites. We'll keep trying.
         </p>
       )}
-      <div>
-        <Link className="button button--secondary" to="/new">
-          Create another site
-        </Link>
-      </div>
       <ul className="my-sites__list">
-        {state.websites.map((site) => (
+        {state.websites.map((site, index) => (
           <SiteCard
             key={site.websiteId}
+            index={index}
             site={site}
             templateName={state.templateNames.get(site.templateId) ?? site.templateId}
           />

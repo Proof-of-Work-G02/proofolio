@@ -35,3 +35,21 @@ export async function loadTemplate(
   if (manifest.id !== templateId || manifest.version !== templateVersion) return undefined;
   return { manifest, css };
 }
+
+/** The newest version of a template that this build has, or undefined when it has none. */
+export function latestTemplateVersion(templateId: string): string | undefined {
+  const prefix = `../../../../../packages/templates/${templateId}/`;
+  const versions = Object.keys(manifests)
+    .filter((key) => key.startsWith(prefix))
+    .map((key) => key.slice(prefix.length).split("/")[0] ?? "")
+    .filter((version) => /^\d+\.\d+\.\d+$/.test(version));
+  const parts = (version: string) => version.split(".").map(Number);
+  return versions.sort((a, b) => {
+    const [x, y] = [parts(a), parts(b)];
+    for (let i = 0; i < 3; i += 1) {
+      const diff = (y[i] ?? 0) - (x[i] ?? 0);
+      if (diff !== 0) return diff;
+    }
+    return 0;
+  })[0];
+}
