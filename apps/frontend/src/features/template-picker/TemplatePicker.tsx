@@ -9,7 +9,6 @@ import {
   type CSSProperties,
   type PointerEvent,
   type ReactNode,
-  type SyntheticEvent,
 } from "react";
 import { api, isApiError, type ApiClient } from "../../api/index.ts";
 import { Button } from "../../components/Button.tsx";
@@ -68,12 +67,27 @@ function toErrorState(error: unknown): LoadState {
 const bundledThumbnail = (template: TemplateSummary) =>
   `/templates/${encodeURIComponent(template.id)}/${encodeURIComponent(template.version)}/thumbnail.webp`;
 
-function fallBackToBundledThumbnail(template: TemplateSummary) {
-  return (event: SyntheticEvent<HTMLImageElement>) => {
-    const image = event.currentTarget;
-    const fallback = bundledThumbnail(template);
-    if (!image.src.endsWith(fallback)) image.src = fallback;
-  };
+function TemplateThumbnail({
+  template,
+  className,
+}: {
+  template: TemplateSummary;
+  className: string;
+}) {
+  // In state, so a re-render does not put the broken URL back.
+  const [src, setSrc] = useState(template.thumbnailUrl);
+  return (
+    <img
+      className={className}
+      src={src}
+      alt=""
+      draggable={false}
+      onError={() => {
+        const fallback = bundledThumbnail(template);
+        if (src !== fallback) setSrc(fallback);
+      }}
+    />
+  );
 }
 
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -185,12 +199,7 @@ function SamplePreview({ template }: { template: TemplateSummary }) {
               }}
             />
           ) : sample.kind === "unavailable" ? (
-            <img
-              className="template-showcase__fallback"
-              src={template.thumbnailUrl}
-              alt=""
-              onError={fallBackToBundledThumbnail(template)}
-            />
+            <TemplateThumbnail template={template} className="template-showcase__fallback" />
           ) : (
             <div className="template-showcase__placeholder skeleton" />
           )}
@@ -246,13 +255,7 @@ function TilePreview({ template }: { template: TemplateSummary }) {
           }}
         />
       ) : (
-        <img
-          className="template-card__image"
-          src={template.thumbnailUrl}
-          alt=""
-          draggable={false}
-          onError={fallBackToBundledThumbnail(template)}
-        />
+        <TemplateThumbnail template={template} className="template-card__image" />
       )}
     </span>
   );
