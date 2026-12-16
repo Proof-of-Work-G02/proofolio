@@ -84,6 +84,15 @@ signature should return `401 UNAUTHENTICATED`.
 curl.exe -i 'http://localhost:8001/internal/websites/<websiteId>/preview'
 ```
 
+## Website list (BE-25)
+
+`GET /internal/websites` returns the signed actor's websites, newest first, as
+`InternalWebsiteListResponse` (`websiteId`, `profileId`, `status`, `templateId`,
+`slug` once reserved, `url` only while `PUBLISHED`, `createdAt`, `updatedAt`). The
+user comes only from the signed `X-Actor-User-Id` header; the signature also covers
+the query string, so a request cannot name another user. Core adds the `jobId` and
+serves it as `GET /api/websites`.
+
 ## Publication requests (BE-20)
 
 `POST /internal/websites/{websiteId}/publish` verifies the signed request body,
