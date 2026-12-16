@@ -201,6 +201,24 @@ The PostgreSQL integration suite uses a fake publisher to verify asynchronous
 job status, failure recovery, and retry. The Website Publisher (BE-21) produces
 publication results in deployment, and BE-19 handles `website.failed` in Core.
 
+## My sites (BE-25)
+
+`GET /api/websites` (session required) returns the caller's websites, newest
+first, as `WebsiteListResponse`:
+`{ websites: [{ websiteId, jobId, status, templateId, slug?, url?, createdAt, updatedAt }] }`.
+
+Core asks the Website Service with the signed internal call
+`GET /internal/websites` (the user is the signed `X-Actor-User-Id` header), then
+adds each website's `jobId` from the profile it was generated from. A website whose
+profile does not belong to the caller in Core is dropped, never shown. `slug`
+appears once reserved and `url` only while the site is `PUBLISHED`. A user with no
+websites gets `{ "websites": [] }`. If the Website Service is unreachable or answers
+something outside the contract, the response is `503 SERVICE_UNAVAILABLE`.
+
+```powershell
+curl.exe -s http://localhost:8000/api/websites -H "Cookie: pf_session=<session>"
+```
+
 ## Processing results (BE-14)
 
 A daemon thread long-polls `processing-results` and handles `processing.completed`

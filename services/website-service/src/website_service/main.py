@@ -36,6 +36,7 @@ from website_service.publisher import (
 )
 from website_service.retry import router as retry_router
 from website_service.validation import validator
+from website_service.websites import router as websites_router
 
 logger = logging.getLogger(__name__)
 REQUEST_ID_HEADER = "X-Request-Id"
@@ -171,6 +172,7 @@ def create_app(settings: Settings, generator: Generator = generate_draft) -> Fas
             f"events/{PUBLISH_EVENT}",
             "http/publish-response",
             "http/website-preview",
+            "http/internal-website-list-response",
             "profile/unified-profile",
             "website/website-draft",
         ):
@@ -239,6 +241,7 @@ def create_app(settings: Settings, generator: Generator = generate_draft) -> Fas
     app.include_router(preview_router)
     app.include_router(publish_router)
     app.include_router(retry_router)
+    app.include_router(websites_router)
 
     @app.get("/health")
     async def health() -> dict[str, Literal["ok"]]:

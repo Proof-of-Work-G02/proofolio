@@ -48,6 +48,7 @@ from core_backend.retry import router as retry_router
 from core_backend.templates import load_registry
 from core_backend.templates import router as templates_router
 from core_backend.watchdog import Watchdog
+from core_backend.websites import router as websites_router
 
 logger = logging.getLogger(__name__)
 RESULTS_WAIT_SECONDS = 20  # SQS long poll
@@ -273,6 +274,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(ingestion_router)
     app.include_router(jobs_router)
     app.include_router(retry_router)
+    app.include_router(websites_router)
     app.include_router(preview_router)
     app.include_router(publish_router)
     app.include_router(templates_router)
