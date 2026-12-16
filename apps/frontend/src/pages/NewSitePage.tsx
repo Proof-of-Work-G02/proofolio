@@ -1,25 +1,34 @@
+import { useState } from "react";
 import { useNavigate } from "react-router";
-import { Stepper } from "../components/Stepper.tsx";
-import { SourceForm } from "../features/source-form/SourceForm.tsx";
+import { Stepper, type Step } from "../components/Stepper.tsx";
+import { SourceForm, type SourceFormStep } from "../features/source-form/SourceForm.tsx";
 
-const STEPS = [
-  { label: "Add your sources", status: "active" },
-  { label: "Build", status: "pending" },
-  { label: "Preview", status: "pending" },
-  { label: "Publish", status: "pending" },
-] as const;
+const LABELS = ["Add your sources", "Choose a design", "Build", "Preview", "Publish"] as const;
+
+function stepsFor(current: SourceFormStep): Step[] {
+  const active = current === "sources" ? 0 : 1;
+  return LABELS.map((label, index) => ({
+    label,
+    status: index < active ? "done" : index === active ? "active" : "pending",
+  }));
+}
 
 export function NewSitePage() {
   const navigate = useNavigate();
+  const [step, setStep] = useState<SourceFormStep>("sources");
   return (
     <>
-      <h1>Create your website</h1>
-      <Stepper steps={[...STEPS]} label="Website steps" />
+      <h1>{step === "sources" ? "Create your website" : "Choose your design"}</h1>
+      <Stepper steps={stepsFor(step)} label="Website steps" />
       <p>
-        Upload your CV, and add your GitHub profile and LinkedIn export if you like. We build your
-        site from them; you can preview it before anything is published.
+        {step === "sources"
+          ? "Upload your CV, and add your GitHub profile and LinkedIn export if you like. We build your site from them; you can preview it before anything is published."
+          : "Swipe through the designs, or use the arrows. The one you see is the one we build."}
       </p>
-      <SourceForm onSubmitted={(jobId) => void navigate(`/jobs/${encodeURIComponent(jobId)}`)} />
+      <SourceForm
+        onStepChange={setStep}
+        onSubmitted={(jobId) => void navigate(`/jobs/${encodeURIComponent(jobId)}`)}
+      />
     </>
   );
 }

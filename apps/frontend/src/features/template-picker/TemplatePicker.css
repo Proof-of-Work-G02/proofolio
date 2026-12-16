@@ -1,0 +1,417 @@
+/*
+ * The template step, after the product carousel look: a full-width stage in the shown template's
+ * own colours, its name in huge type on the left, the live sample on the right, and a bar of all
+ * templates below with arrows.
+ */
+.template-showcase {
+  --showcase-bg: #142338;
+  --showcase-ink: #f4f7fb;
+  --showcase-accent: #8db4ff;
+
+  position: relative;
+  display: grid;
+  min-width: 0;
+  gap: var(--space-5);
+  /* Full bleed: break out of the page's content column. */
+  width: 100vw;
+  margin: 0 0 0 calc(50% - 50vw);
+  padding: clamp(1.5rem, 4vw, 3.5rem) clamp(1rem, 6vw, 6rem) var(--space-5);
+  border: 0;
+  color: var(--showcase-ink);
+  background:
+    radial-gradient(
+      ellipse at 75% 35%,
+      color-mix(in srgb, var(--showcase-accent) 22%, transparent),
+      transparent 60%
+    ),
+    var(--showcase-bg);
+  transition:
+    background-color 400ms ease,
+    color 400ms ease;
+}
+
+.template-showcase--loading,
+.template-showcase--message {
+  min-height: 24rem;
+  align-content: start;
+}
+
+.template-showcase__legend {
+  margin: 0;
+  font-weight: 700;
+}
+
+.template-showcase__hero {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: center;
+  gap: clamp(1.5rem, 4vw, 4rem);
+}
+
+.template-showcase__copy {
+  display: grid;
+  gap: var(--space-4);
+  align-content: center;
+  min-width: 0;
+  /* The name is sized to this column, so long names still fit on one line. */
+  container-type: inline-size;
+}
+
+.template-showcase__eyebrow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  font-size: var(--font-size-small);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.template-showcase__star {
+  color: var(--showcase-accent);
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.template-showcase__rule {
+  width: 3rem;
+  height: 2px;
+  background: currentColor;
+}
+
+.template-showcase__name {
+  margin: 0;
+  color: var(--showcase-ink);
+  font-size: clamp(2.75rem, 17cqi, 8.5rem);
+  font-weight: 900;
+  letter-spacing: -0.05em;
+  line-height: 0.85;
+  text-transform: uppercase;
+  overflow-wrap: break-word;
+  animation: showcase-rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.template-showcase__description {
+  max-width: 28rem;
+  margin: 0;
+  font-size: 1.2rem;
+  line-height: 1.45;
+  opacity: 0.92;
+}
+
+.template-showcase__needs {
+  margin: 0;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--showcase-accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.35em;
+}
+
+.template-showcase .template-picker__error {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-medium);
+  color: var(--color-danger);
+  background: var(--color-danger-surface);
+}
+
+/* The stage takes the swipe; pan-y keeps vertical page scrolling on touch screens. */
+.template-showcase__stage {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+}
+
+.template-showcase__stage:active {
+  cursor: grabbing;
+}
+
+.template-showcase__browser {
+  overflow: hidden;
+  border-radius: 0.9rem;
+  background: #fff;
+  box-shadow:
+    0 2rem 4rem rgb(0 0 0 / 35%),
+    0 0 0 1px rgb(255 255 255 / 12%);
+  transform: rotate(-1.5deg);
+  animation: showcase-swing 520ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.template-showcase__browser-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.55rem 0.8rem;
+  color: #526170;
+  background: #eef1f5;
+}
+
+.template-showcase__browser-bar span {
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  background: #c3cbd5;
+}
+
+.template-showcase__browser-bar p {
+  flex: 1;
+  margin: 0 0 0 0.6rem;
+  padding: 0.15rem 0.75rem;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 0.75rem;
+}
+
+.template-showcase__viewport {
+  position: relative;
+  overflow: hidden;
+}
+
+.template-showcase__frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 0;
+  transform-origin: 0 0;
+  /* Purely a picture: the stage around it takes the swipe and clicks. */
+  pointer-events: none;
+}
+
+.template-showcase__placeholder,
+.template-showcase__fallback {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.template-showcase__sample-note {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-small);
+  text-align: right;
+  opacity: 0.75;
+}
+
+.template-showcase__bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.75rem, 3vw, 2.5rem);
+}
+
+.template-showcase__arrow {
+  display: grid;
+  width: 3.5rem;
+  height: 3.5rem;
+  flex: 0 0 3.5rem;
+  place-items: center;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-size: 1.5rem;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.template-showcase__arrow:hover:not(:disabled) {
+  color: var(--showcase-bg);
+  background: var(--showcase-ink);
+}
+
+.template-showcase__arrow:focus-visible {
+  outline: 3px solid var(--showcase-accent);
+  outline-offset: 3px;
+}
+
+.template-showcase__arrow:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.template-showcase__rail {
+  display: flex;
+  align-items: flex-end;
+  gap: clamp(0.75rem, 2vw, 1.75rem);
+  padding: var(--space-5) var(--space-2) var(--space-5);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+}
+
+/* Rail cards: small tilted tiles; the shown one stands up and gets a line beneath. */
+.template-showcase .template-card {
+  position: relative;
+  flex: 0 0 auto;
+  width: clamp(5.5rem, 10vw, 7.5rem);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  scroll-snap-align: center;
+  transform: rotate(-6deg) translateY(0.4rem);
+  transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.template-showcase .template-card:hover:not(.template-card--skeleton) {
+  transform: rotate(-3deg) translateY(-0.2rem);
+}
+
+.template-showcase .template-card--shown,
+.template-showcase .template-card--shown:hover:not(.template-card--skeleton) {
+  transform: rotate(0deg) translateY(-0.6rem) scale(1.08);
+}
+
+.template-showcase .template-card--shown::after {
+  position: absolute;
+  bottom: -1rem;
+  left: 25%;
+  width: 50%;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--showcase-accent);
+  content: "";
+}
+
+.template-showcase .template-card--selected {
+  box-shadow: none;
+}
+
+.template-showcase .template-card:focus-within {
+  outline: none;
+}
+
+.template-showcase .template-card:focus-within .template-card__thumbnail {
+  outline: 3px solid var(--showcase-accent);
+  outline-offset: 3px;
+}
+
+/* The radio stays in the accessibility tree for keyboard use; the tile is its picture. */
+.template-showcase .template-card__radio {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.template-showcase .template-card__label {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: center;
+  cursor: pointer;
+}
+
+.template-showcase .template-card__label::after {
+  display: none;
+}
+
+.template-showcase .template-card__thumbnail {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: 0.55rem;
+  box-shadow: 0 0.6rem 1.2rem rgb(0 0 0 / 30%);
+  object-fit: cover;
+  object-position: left top;
+}
+
+.template-showcase .template-card__name {
+  font-size: var(--font-size-small);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.template-showcase .template-card--skeleton .template-card__thumbnail {
+  opacity: 0.4;
+}
+
+@keyframes showcase-rise {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}
+
+@keyframes showcase-swing {
+  from {
+    opacity: 0;
+    transform: rotate(-4deg) translateX(3rem);
+  }
+}
+
+@media (max-width: 52rem) {
+  .template-showcase__hero {
+    grid-template-columns: 1fr;
+  }
+
+  .template-showcase__sample-note {
+    text-align: left;
+  }
+
+  .template-showcase__arrow {
+    width: 2.75rem;
+    height: 2.75rem;
+    flex-basis: 2.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .template-showcase,
+  .template-showcase .template-card {
+    transition: none;
+  }
+
+  .template-showcase__name,
+  .template-showcase__browser {
+    animation: none;
+  }
+}
+
+.template-showcase__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+/* Pill buttons in the template's colours, like the rest of the showcase. */
+.template-showcase__actions .button {
+  min-height: 3.25rem;
+  padding-inline: 1.6rem;
+  border: 2px solid var(--showcase-ink);
+  border-radius: 999px;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.template-showcase__actions .button--primary {
+  color: var(--showcase-bg);
+  background: var(--showcase-ink);
+}
+
+.template-showcase__actions .button--secondary {
+  color: var(--showcase-ink);
+  background: transparent;
+}
+
+.template-showcase__actions .button--primary:hover:not(:disabled) {
+  color: var(--showcase-bg);
+  background: color-mix(in srgb, var(--showcase-ink) 85%, var(--showcase-accent));
+}
+
+.template-showcase__actions .button--secondary:hover:not(:disabled) {
+  color: var(--showcase-ink);
+  background: color-mix(in srgb, var(--showcase-ink) 12%, transparent);
+}
+
+.template-showcase__actions .button:focus-visible {
+  outline: 3px solid var(--showcase-accent);
+  outline-offset: 3px;
+  box-shadow: none;
+}

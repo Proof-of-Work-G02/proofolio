@@ -104,12 +104,37 @@ describe("TemplatePicker", () => {
     await screen.findAllByRole("radio");
 
     await user.tab();
+    expect(screen.getByRole("button", { name: "Previous template" })).toHaveFocus();
+    await user.tab();
     expect(screen.getByRole("radio", { name: "Classic" })).toHaveFocus();
     await user.keyboard(" ");
     expect(onChange).toHaveBeenLastCalledWith("classic");
     await user.keyboard("{ArrowRight}");
     expect(onChange).toHaveBeenLastCalledWith("minimal");
     expect(screen.getByRole("radio", { name: "Minimal" })).toBeChecked();
+  });
+
+  it("moves through the templates with the arrows, wrapping around", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<ControlledPicker onChange={onChange} />);
+    await screen.findAllByRole("radio");
+
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Classic");
+    await user.click(screen.getByRole("button", { name: "Next template" }));
+    expect(onChange).toHaveBeenLastCalledWith("minimal");
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Minimal");
+    await user.click(screen.getByRole("button", { name: "Next template" }));
+    expect(onChange).toHaveBeenLastCalledWith("classic");
+    await user.click(screen.getByRole("button", { name: "Previous template" }));
+    expect(onChange).toHaveBeenLastCalledWith("minimal");
+  });
+
+  it("picks the first template when asked to and nothing is picked", async () => {
+    const onChange = vi.fn();
+    render(<TemplatePicker value={null} onChange={onChange} selectFirst />);
+    await screen.findAllByRole("radio");
+    expect(onChange).toHaveBeenCalledWith("classic");
   });
 
   it("reflects a selected value from the parent", async () => {

@@ -40,3 +40,9 @@
   display: flex;
   justify-content: flex-start;
 }
+
+/* The design step is full width: the showcase breaks out of the column, the actions follow it. */
+.source-form--design {
+  max-width: none;
+  gap: var(--space-5);
+}

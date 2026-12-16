@@ -96,15 +96,14 @@
   transform: none;
 }
 
-.login-provider__google {
-  color: var(--color-login-google);
-  font-size: 1.2rem;
-  font-weight: 800;
+.login-provider__icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: 0 0 1.25rem;
 }
 
-.login-provider__github {
-  font-size: 0.8rem;
-  font-weight: 800;
+.login-provider:disabled .login-provider__icon {
+  opacity: 0.55;
 }
 
 .login-card__hint {

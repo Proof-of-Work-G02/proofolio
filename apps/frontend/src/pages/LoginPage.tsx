@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider.tsx";
+import { GitHubIcon, GoogleIcon } from "../components/BrandIcons.tsx";
 import { AuthLoading } from "../auth/AuthLoading.tsx";
 import { safeReturnPath, takeReturnPath } from "../auth/returnTo.ts";
 import { config } from "../config.ts";
@@ -9,9 +10,9 @@ import "./LoginPage.css";
 
 type OAuthProvider = "google" | "github";
 
-const PROVIDERS: readonly { id: OAuthProvider; label: string; mark: string }[] = [
-  { id: "google", label: "Google", mark: "G" },
-  { id: "github", label: "GitHub", mark: "GH" },
+const PROVIDERS: readonly { id: OAuthProvider; label: string; Icon: typeof GoogleIcon }[] = [
+  { id: "google", label: "Google", Icon: GoogleIcon },
+  { id: "github", label: "GitHub", Icon: GitHubIcon },
 ];
 
 export interface LoginPageProps {
@@ -110,12 +111,8 @@ export function LoginPage({
               {isSigningIn ? "Signing in..." : "Continue with demo account"}
             </button>
           )}
-          {PROVIDERS.map(({ id, label, mark }) => {
-            const icon = (
-              <span className={`login-provider__${id}`} aria-hidden="true">
-                {mark}
-              </span>
-            );
+          {PROVIDERS.map(({ id, label, Icon }) => {
+            const icon = <Icon className={`login-provider__icon login-provider__${id}`} />;
             if (providers[id]) {
               // A full-page navigation: Core runs the OAuth flow and redirects back with a
               // pf_session cookie (HTTP API Contracts §3, root /auth path, not /api).
