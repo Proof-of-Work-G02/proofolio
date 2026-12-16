@@ -415,3 +415,28 @@
   outline-offset: 3px;
   box-shadow: none;
 }
+
+/* A tile's live preview: a desktop-width frame scaled down to the card. */
+.template-showcase .template-card__preview {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: var(--showcase-ink);
+}
+
+.template-card__frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.template-card__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: left top;
+}

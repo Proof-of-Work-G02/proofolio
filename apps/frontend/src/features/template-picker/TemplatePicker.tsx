@@ -149,6 +149,64 @@ function SamplePreview({ template }: { template: TemplateSummary }) {
 }
 
 /**
+ * A tile shows the top of the sample at a narrow width (the templates are responsive), so the
+ * page reads at card size; cut to a portrait card.
+ */
+const TILE_FRAME_WIDTH = 520;
+const TILE_FRAME_HEIGHT = Math.round((TILE_FRAME_WIDTH * 4) / 3);
+
+/**
+ * A small live preview for a tile in the bar: the same sample site as the big preview, scaled
+ * down. Until it is ready, or if this build cannot render the template, the thumbnail shows.
+ */
+function TilePreview({ template }: { template: TemplateSummary }) {
+  const sample = useTemplateSample(template.id, template.version);
+  const boxRef = useRef<HTMLSpanElement>(null);
+  const [scale, setScale] = useState(0);
+
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    const update = () => setScale(box.clientWidth / TILE_FRAME_WIDTH);
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(update);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <span ref={boxRef} className="template-card__thumbnail template-card__preview">
+      {sample.kind === "ready" && scale > 0 ? (
+        <iframe
+          className="template-card__frame"
+          title={`${template.name} preview`}
+          aria-hidden="true"
+          sandbox=""
+          referrerPolicy="no-referrer"
+          srcDoc={sample.srcDoc}
+          tabIndex={-1}
+          loading="lazy"
+          style={{
+            width: `${TILE_FRAME_WIDTH}px`,
+            height: `${TILE_FRAME_HEIGHT}px`,
+            transform: `scale(${scale})`,
+          }}
+        />
+      ) : (
+        <img
+          className="template-card__image"
+          src={template.thumbnailUrl}
+          alt=""
+          draggable={false}
+          onError={fallBackToBundledThumbnail(template)}
+        />
+      )}
+    </span>
+  );
+}
+
+/**
  * The template step (Template System Spec §7): the templates from GET /api/templates shown one
  * at a time, each as a live sample site, with a bar of all of them below to swipe or click
  * through. The shown template is the picked one; its `id` is what the source submission form
@@ -354,14 +412,7 @@ export function TemplatePicker({
                   aria-describedby={`${inputId}-details`}
                 />
                 <label className="template-card__label" htmlFor={inputId}>
-                  <img
-                    className="template-card__thumbnail"
-                    src={template.thumbnailUrl}
-                    alt=""
-                    loading="lazy"
-                    draggable={false}
-                    onError={fallBackToBundledThumbnail(template)}
-                  />
+                  <TilePreview template={template} />
                   <span className="template-card__name">{template.name}</span>
                 </label>
                 <div className="visually-hidden" id={`${inputId}-details`}>
