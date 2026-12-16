@@ -1,0 +1,94 @@
+import cf from "cloudfront";
+
+const DOMAIN_SUFFIX = "." + ${domain};
+const ORIGIN_ID = ${origin_id};
+const SLUG_PATTERN = new RegExp(${slug_pattern});
+const INDEX = "index.html";
+const MAX_S3_KEY_BYTES = 1024;
+// Keep in sync with website_service/slugs.py. The parity test checks both lists.
+const RESERVED_SLUGS = [
+    "www", "api", "admin", "app", "static", "cdn", "mail", "docs", "status",
+    "login", "auth", "assets",
+];
+
+function hostnameSlug(header) {
+    if (!header || (header.multiValue && header.multiValue.length !== 1)) {
+        return null;
+    }
+    const authority = header.value.split(":");
+    const host = authority[0];
+    const port = authority[1];
+    if (authority.length > 2 || (port !== undefined && (
+        !port || port.length > 5 || /[^0-9]/.test(port) || Number(port) < 1 || Number(port) > 65535
+    ))) {
+        return null;
+    }
+    if (!host.endsWith(DOMAIN_SUFFIX)) {
+        return null;
+    }
+    const slug = host.slice(0, -DOMAIN_SUFFIX.length);
+    const match = SLUG_PATTERN.exec(slug);
+    return match && match[0] === slug && RESERVED_SLUGS.indexOf(slug) === -1 ? slug : null;
+}
+
+function objectPath(uri) {
+    if (!uri.startsWith("/") || /%2f/i.test(uri)) {
+        return null;
+    }
+    let path;
+    try {
+        path = decodeURIComponent(uri);
+    } catch (error) {
+        return null;
+    }
+    if (/[^A-Za-z0-9._/-]/.test(path) || path.indexOf("//") !== -1 || /\/\.{1,2}(\/|$)/.test(path)) {
+        return null;
+    }
+    return path.endsWith("/") ? path + INDEX : path;
+}
+
+function errorResponse(statusCode, statusDescription) {
+    return { statusCode, statusDescription, headers: { "cache-control": { value: "no-store" } } };
+}
+
+async function handler(event) {
+    const request = event.request;
+    if (request.method !== "GET" && request.method !== "HEAD") {
+        const response = errorResponse(405, "Method Not Allowed");
+        response.headers.allow = { value: "GET, HEAD" };
+        return response;
+    }
+
+    const slug = hostnameSlug(request.headers.host);
+    if (slug === null) {
+        return errorResponse(404, "Not Found");
+    }
+    const path = objectPath(request.uri);
+    // Both parts are ASCII, and path includes the slash in the S3 object key.
+    if (path === null || slug.length + path.length > MAX_S3_KEY_BYTES) {
+        return errorResponse(400, "Bad Request");
+    }
+
+    const prefix = "/" + slug;
+    if (path !== "/" + INDEX) {
+        try {
+            // BE-21 puts the root index last. OAC signs this separate origin request.
+            const index = await cf.fetch(prefix + "/" + INDEX, { originId: ORIGIN_ID, method: "HEAD" });
+            if (index.status === 403 || index.status === 404) {
+                // S3 can report a missing key as 403 to a reader without ListBucket.
+                return errorResponse(404, "Not Found");
+            }
+            if (index.status !== 200) {
+                return errorResponse(503, "Service Unavailable");
+            }
+        } catch (error) {
+            return errorResponse(503, "Service Unavailable");
+        }
+    }
+
+    delete request.headers.authorization;
+    request.cookies = {};
+    request.querystring = {};
+    request.uri = prefix + path;
+    return request;
+}
