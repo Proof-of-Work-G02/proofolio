@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { api, type ApiClient } from "../api/index.ts";
 import { HOME_PATH } from "../homePath.ts";
+import { onSitesChanged } from "../sitesChanged.ts";
 
 type Website = WebsiteListResponse["websites"][number];
 type PublishedSite = Website & { url: string };
@@ -23,7 +24,7 @@ function shortUrl(url: string) {
 /**
  * The header button for the user's published sites: a count badge, and a menu with a link to
  * each live site plus one to My sites. Uses GET /api/websites (HTTP API Contracts §3.6), loaded
- * again on every page change so a site published a moment ago shows up. `url` is present only
+ * again on every page change and after a publish, so a site published a moment ago shows up. `url` is present only
  * while a site is PUBLISHED, so only those are listed.
  */
 export function MySitesMenu({ client = api }: MySitesMenuProps) {
@@ -36,6 +37,10 @@ export function MySitesMenu({ client = api }: MySitesMenuProps) {
   const setOpen = (value: boolean) => setOpenOn(value ? pathname : null);
   const [sites, setSites] = useState<PublishedSite[] | null>(null);
 
+  // Bumped when a site changes on this page (a publish in the preview), to load the list again.
+  const [revision, setRevision] = useState(0);
+  useEffect(() => onSitesChanged(() => setRevision((value) => value + 1)), []);
+
   useEffect(() => {
     const controller = new AbortController();
     client.listWebsites({ signal: controller.signal }).then(
@@ -45,7 +50,7 @@ export function MySitesMenu({ client = api }: MySitesMenuProps) {
       },
     );
     return () => controller.abort();
-  }, [client, pathname]);
+  }, [client, pathname, revision]);
 
   useEffect(() => {
     if (!open) return;

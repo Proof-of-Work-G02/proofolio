@@ -9,6 +9,7 @@ import {
   type PublishSuccess,
 } from "../features/publish-dialog/PublishDialog.tsx";
 import { WebsitePreview } from "../features/website-preview/WebsitePreview.tsx";
+import { announceSitesChanged } from "../sitesChanged.ts";
 import "./WebsitePreviewPage.css";
 
 function readJobId(state: unknown): string | undefined {
@@ -136,6 +137,7 @@ function WebsitePreviewWorkspace({
           onClose={() => setDialogOpen(false)}
           onPublished={(result) => {
             setPublished(result);
+            announceSitesChanged();
             setLastSlug(result.slug);
           }}
           onPublishFailed={(failure) => {

@@ -185,6 +185,9 @@ describe("pages", () => {
         screen.getByRole("link", { name: "https://alex-direct.ourdomain.com" }),
       ).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Copy" })).toBeInTheDocument();
+      // The header's My sites count loads the list again, so the new site is counted.
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(websitesCalls - before).toBe(2);
     } finally {
       vi.useRealTimers();
     }
