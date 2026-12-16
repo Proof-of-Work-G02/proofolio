@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { useState } from "react";
@@ -49,6 +49,40 @@ describe("TemplatePicker", () => {
       "A warm, editorial portfolio with generous space and quiet typography. Needs: Hero",
     );
     expect(screen.getByRole("group", { name: "Choose a template" })).toBeInTheDocument();
+  });
+
+  it("falls back to the thumbnail on the app's own origin when the CDN one fails", async () => {
+    server.use(
+      http.get(templatesUrl, () =>
+        HttpResponse.json({
+          templates: [
+            {
+              id: "classic",
+              version: "1.0.1",
+              name: "Classic",
+              description: "A classic template.",
+              thumbnailUrl: "https://static.localhost/templates/classic/1.0.1/thumbnail.webp",
+              sections: { required: ["HERO"], optional: [] },
+            },
+          ],
+        }),
+      ),
+    );
+    render(<TemplatePicker value={null} onChange={() => undefined} />);
+
+    const image = (await screen.findByRole("radio", { name: "Classic" }))
+      .closest(".template-card")
+      ?.querySelector("img");
+    if (!image) throw new Error("The template card has no thumbnail.");
+    expect(image).toHaveAttribute(
+      "src",
+      "https://static.localhost/templates/classic/1.0.1/thumbnail.webp",
+    );
+    fireEvent.error(image);
+    expect(image).toHaveAttribute("src", "/templates/classic/1.0.1/thumbnail.webp");
+    // A second failure does not loop.
+    fireEvent.error(image);
+    expect(image).toHaveAttribute("src", "/templates/classic/1.0.1/thumbnail.webp");
   });
 
   it("calls onChange with the template id and shows the selection", async () => {
