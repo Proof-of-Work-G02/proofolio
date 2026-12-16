@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://proofolio.dev/contracts/schemas/http/internal-website-list-response.schema.json",
+  "title": "InternalWebsiteListResponse",
+  "description": "200 response of GET /internal/websites (Website Service -> Core): the acting user's websites, newest first. Core maps profileId to jobId and answers GET /api/websites with WebsiteListResponse. HTTP API Contracts §4.4, BE-25.",
+  "type": "object",
+  "properties": {
+    "websites": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/internalWebsiteSummary"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "websites"
+  ],
+  "$defs": {
+    "internalWebsiteSummary": {
+      "type": "object",
+      "properties": {
+        "websiteId": {
+          "$ref": "../common/fields.schema.json#/$defs/id"
+        },
+        "profileId": {
+          "$ref": "../common/fields.schema.json#/$defs/id",
+          "description": "The unified profile the website was generated from; Core resolves its jobId."
+        },
+        "status": {
+          "$ref": "../common/website-status.schema.json"
+        },
+        "templateId": {
+          "$ref": "../common/fields.schema.json#/$defs/templateId"
+        },
+        "slug": {
+          "$ref": "../common/fields.schema.json#/$defs/slug",
+          "description": "Present once a slug is reserved."
+        },
+        "url": {
+          "$ref": "../common/fields.schema.json#/$defs/httpsUrl",
+          "description": "Present once published."
+        },
+        "createdAt": {
+          "$ref": "../common/fields.schema.json#/$defs/occurredAt"
+        },
+        "updatedAt": {
+          "$ref": "../common/fields.schema.json#/$defs/occurredAt"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "websiteId",
+        "profileId",
+        "status",
+        "templateId",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  }
+}

@@ -310,6 +310,15 @@ Retrying a skipped optional source (a job in `PREVIEW_READY` with a warning) is 
 
 Lists the signed-in user's websites for the "My sites" page: website identifier, status, slug and public URL when published.
 
+**Processing Behavior**
+
+1. Authenticate the user.
+2. Ask the Website Service for the user's websites (`GET /internal/websites`, §4.4).
+3. Add each website's `jobId` from the profile it was generated from, keeping only profiles that belong to the same user.
+4. Return them newest first.
+
+**Success Response — 200 OK:** `WebsiteListResponse`: `{ websites: [{ websiteId, jobId, status, templateId, slug?, url?, createdAt, updatedAt }] }`. `slug` is present once reserved and `url` once published. A user with no websites gets `{ "websites": [] }`. Every website status can appear; for a site still `GENERATING` the frontend follows the job through `jobId`.
+
 ## 4. Internal API — Core Backend ↔ Website Service
 
 **Base path:** `/internal`
@@ -318,6 +327,7 @@ These endpoints are accessible only to authorized backend components.
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
+| GET | `/internal/websites` | List the acting user's websites |
 | GET | `/internal/websites/{websiteId}/preview` | Retrieve generated website draft |
 | POST | `/internal/websites/{websiteId}/publish` | Publish approved website |
 | POST | `/internal/websites/{websiteId}/retry-generation` | Reset a failed generation so it can be retried |
@@ -390,6 +400,15 @@ A `202` means publication was accepted, not completed. Completion is reported th
 Resets a website in `GENERATION_FAILED` to `GENERATING` with a fresh generation lease before Core re-publishes `profile.ready`. The normal claim path then sees a `GENERATING` row. A stale duplicate `profile.ready` that arrives later for a `GENERATION_FAILED` row is simply deleted.
 
 Returns `200 OK`. Returns `409 Conflict` when the website is not in `GENERATION_FAILED`.
+
+### 4.4 GET /internal/websites
+
+**Producer / Caller:** Core Backend Service  
+**Consumer:** Website Service
+
+Lists the websites of the user Core acts for, newest first. The user is the signed `X-Actor-User-Id` header, as in the other internal calls; there are no query parameters, so one user cannot ask for another user's list.
+
+**Response — 200 OK:** `InternalWebsiteListResponse`: `{ websites: [{ websiteId, profileId, status, templateId, slug?, url?, createdAt, updatedAt }] }`, possibly empty. The Website Service does not own `jobId`; Core resolves it from `profileId` (§3.6).
 
 ## 5. Authentication and Authorization
 

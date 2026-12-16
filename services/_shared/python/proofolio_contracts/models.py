@@ -1279,6 +1279,42 @@ class HeroSectionData(BaseModel):
     links: list[LinkModel] | None = None
 
 
+class InternalWebsiteSummary(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    websiteId: str = Field(
+        ...,
+        description='Opaque identifier. Never parse or derive meaning from it.',
+        max_length=128,
+        min_length=1,
+    )
+    profileId: str = Field(
+        ...,
+        description='The unified profile the website was generated from; Core resolves its jobId.',
+        max_length=128,
+        min_length=1,
+    )
+    status: WebsiteStatus
+    templateId: str = Field(
+        ...,
+        description='Readable template id, for example classic (Template System Spec §4).',
+        pattern='^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$',
+    )
+    slug: str | None = Field(
+        None,
+        description='Present once a slug is reserved.',
+        pattern='^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$',
+    )
+    url: AnyUrl | None = Field(None, description='Present once published.')
+    createdAt: AwareDatetime = Field(
+        ..., description='UTC RFC 3339 timestamp, for example 2026-11-17T14:30:00Z.'
+    )
+    updatedAt: AwareDatetime = Field(
+        ..., description='UTC RFC 3339 timestamp, for example 2026-11-17T14:30:00Z.'
+    )
+
+
 class JobTask(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -1652,6 +1688,13 @@ class GitHubAnalysisResult(BaseModel):
         pattern='^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$',
     )
     repositories: list[Repository]
+
+
+class InternalWebsiteListResponse(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    websites: list[InternalWebsiteSummary]
 
 
 class JobStatusResponse(BaseModel):

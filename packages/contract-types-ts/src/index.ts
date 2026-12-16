@@ -52,6 +52,17 @@ export type FailureStage =
   | "WEBSITE_GENERATION"
   | "WEBSITE_PUBLISHING";
 /**
+ * websites.status, owned by Website Service. Failure Handling Design §6.3 plus UNPUBLISHED (slug takeover, Database Architecture §5.10, Website Service).
+ */
+export type WebsiteStatus =
+  | "GENERATING"
+  | "GENERATION_FAILED"
+  | "PREVIEW_READY"
+  | "PUBLISHING"
+  | "PUBLISH_FAILED"
+  | "PUBLISHED"
+  | "UNPUBLISHED";
+/**
  * jobs.status, owned by Core Backend. Failure Handling Design §6.1.
  */
 export type JobStatus =
@@ -71,17 +82,6 @@ export type JobStatusResponse = JobStatusResponse1;
  * 202 (status PUBLISHING) or 200 once published (status PUBLISHED, with url) for POST .../publish. Failures are reported through the job, not here. 409 SLUG_TAKEN / SLUG_CONFLICT use ErrorResponse. HTTP API Contracts §3.4.
  */
 export type PublishResponse = PublishResponse1;
-/**
- * websites.status, owned by Website Service. Failure Handling Design §6.3 plus UNPUBLISHED (slug takeover, Database Architecture §5.10, Website Service).
- */
-export type WebsiteStatus =
-  | "GENERATING"
-  | "GENERATION_FAILED"
-  | "PREVIEW_READY"
-  | "PUBLISHING"
-  | "PUBLISH_FAILED"
-  | "PUBLISHED"
-  | "UNPUBLISHED";
 /**
  * Website draft section types. Shared Data Contracts §9.4.
  */
@@ -694,6 +694,43 @@ export interface HeroSectionData {
    */
   subtitle?: string;
   links?: Link[];
+}
+/**
+ * 200 response of GET /internal/websites (Website Service -> Core): the acting user's websites, newest first. Core maps profileId to jobId and answers GET /api/websites with WebsiteListResponse. HTTP API Contracts §4.4, BE-25.
+ */
+export interface InternalWebsiteListResponse {
+  websites: InternalWebsiteSummary[];
+}
+export interface InternalWebsiteSummary {
+  /**
+   * Opaque identifier. Never parse or derive meaning from it.
+   */
+  websiteId: string;
+  /**
+   * The unified profile the website was generated from; Core resolves its jobId.
+   */
+  profileId: string;
+  status: WebsiteStatus;
+  /**
+   * Readable template id, for example classic (Template System Spec §4).
+   */
+  templateId: string;
+  /**
+   * Present once a slug is reserved.
+   */
+  slug?: string;
+  /**
+   * Present once published.
+   */
+  url?: string;
+  /**
+   * UTC RFC 3339 timestamp, for example 2026-11-17T14:30:00Z.
+   */
+  createdAt: string;
+  /**
+   * UTC RFC 3339 timestamp, for example 2026-11-17T14:30:00Z.
+   */
+  updatedAt: string;
 }
 /**
  * Failure of a FAILED job, mapped from FailureInfo. Shared Data Contracts §3.3.
