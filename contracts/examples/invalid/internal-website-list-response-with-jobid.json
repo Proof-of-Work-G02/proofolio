@@ -1,0 +1,13 @@
+{
+  "websites": [
+    {
+      "websiteId": "website-456",
+      "profileId": "profile-456",
+      "jobId": "job-456",
+      "status": "PREVIEW_READY",
+      "templateId": "classic",
+      "createdAt": "2026-11-17T14:33:00Z",
+      "updatedAt": "2026-11-17T14:33:00Z"
+    }
+  ]
+}
