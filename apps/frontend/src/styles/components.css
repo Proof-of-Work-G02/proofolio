@@ -303,7 +303,7 @@ input:focus-visible,
 
 .page-layout {
   min-height: 100vh;
-  /* Full-bleed sections (the template step) use 100vw, which includes the scrollbar. */
+  /* Nothing in the app should scroll sideways; wide previews scroll inside their own frame. */
   overflow-x: clip;
 }
 

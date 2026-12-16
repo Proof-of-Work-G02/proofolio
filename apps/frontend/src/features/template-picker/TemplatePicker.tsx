@@ -9,6 +9,7 @@ import {
   type CSSProperties,
   type PointerEvent,
   type ReactNode,
+  type SyntheticEvent,
 } from "react";
 import { api, isApiError, type ApiClient } from "../../api/index.ts";
 import { Button } from "../../components/Button.tsx";
@@ -58,6 +59,21 @@ function toErrorState(error: unknown): LoadState {
   }
   if (error instanceof Error) return { status: "error", message: error.message, requestId: null };
   return { status: "error", message: "We could not load the templates.", requestId: null };
+}
+
+/**
+ * The app ships every released template's thumbnail under public/templates/. When the
+ * `thumbnailUrl` from the API does not load (the local stack has no static host), use that copy.
+ */
+const bundledThumbnail = (template: TemplateSummary) =>
+  `/templates/${encodeURIComponent(template.id)}/${encodeURIComponent(template.version)}/thumbnail.webp`;
+
+function fallBackToBundledThumbnail(template: TemplateSummary) {
+  return (event: SyntheticEvent<HTMLImageElement>) => {
+    const image = event.currentTarget;
+    const fallback = bundledThumbnail(template);
+    if (!image.src.endsWith(fallback)) image.src = fallback;
+  };
 }
 
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -120,7 +136,12 @@ function SamplePreview({ template }: { template: TemplateSummary }) {
         ) : sample.kind === "loading" ? (
           <div className="template-showcase__placeholder skeleton" />
         ) : (
-          <img className="template-showcase__fallback" src={template.thumbnailUrl} alt="" />
+          <img
+            className="template-showcase__fallback"
+            src={template.thumbnailUrl}
+            alt=""
+            onError={fallBackToBundledThumbnail(template)}
+          />
         )}
       </div>
     </div>
@@ -339,6 +360,7 @@ export function TemplatePicker({
                     alt=""
                     loading="lazy"
                     draggable={false}
+                    onError={fallBackToBundledThumbnail(template)}
                   />
                   <span className="template-card__name">{template.name}</span>
                 </label>

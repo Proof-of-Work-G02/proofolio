@@ -41,8 +41,21 @@
   justify-content: flex-start;
 }
 
-/* The design step is full width: the showcase breaks out of the column, the actions follow it. */
+/* The design step is full width: the page column opens up to the whole window for it, while the
+   heading, steps and intro above keep the usual column. No 100vw, which browsers size differently
+   (scrollbars, grid tracks). */
 .source-form--design {
+  grid-template-columns: minmax(0, 1fr);
   max-width: none;
   gap: var(--space-5);
+}
+
+.page-layout__main:has(> .source-form--design) {
+  width: 100%;
+  margin-bottom: 0;
+}
+
+.page-layout__main:has(> .source-form--design) > :not(.source-form) {
+  width: min(calc(100% - var(--space-5) - var(--space-5)), var(--content-width));
+  margin-inline: auto;
 }
