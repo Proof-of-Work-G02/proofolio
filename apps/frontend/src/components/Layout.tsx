@@ -45,12 +45,12 @@ export function Layout() {
 }
 
 /**
- * Sign in and My sites are full-screen scenes (the design step on /new becomes one by itself);
+ * Sign in, My sites and the new site steps are full-screen scenes;
  * the preview page is wide enough for the desktop frame.
  */
 function layoutClass(pathname: string): string | undefined {
   if (pathname === "/login") return "page-layout--login page-layout--scene";
-  if (pathname === HOME_PATH) return "page-layout--scene";
+  if (pathname === HOME_PATH || pathname === "/new") return "page-layout--scene";
   if (/^\/websites\/[^/]+\/preview$/.test(pathname)) return "page-layout--wide";
   return undefined;
 }

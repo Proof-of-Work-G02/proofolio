@@ -56,10 +56,38 @@
 .page-layout:has(.source-form--design) .page-layout__main {
   display: grid;
   flex: 1;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   width: 100%;
   min-height: 0;
   margin: 0;
+}
+
+/* On the design step the page is a column: the step line, then the showcase filling the rest. */
+.new-site.new-site--design {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0;
+  min-height: 0;
+  padding: 0;
+}
+
+.new-site--design .new-site__panel {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  animation: none;
+}
+
+.new-site--design .new-site__panel .source-form {
+  gap: 0;
 }
 
 /* The heading and steps sit in the scene as one quiet line above the showcase. */
@@ -82,12 +110,12 @@
   text-transform: uppercase;
 }
 
-.new-site__head--design .stepper {
+.new-site__head .stepper {
   flex-wrap: nowrap;
   gap: var(--space-2);
 }
 
-.new-site__head--design .stepper__step {
+.new-site__head .stepper__step {
   flex: none;
   gap: 0.4rem;
   padding: 0.3rem 0.75rem 0.3rem 0.3rem;
@@ -98,18 +126,18 @@
   white-space: nowrap;
 }
 
-.new-site__head--design .stepper__step--active {
+.new-site__head .stepper__step--active {
   border-color: var(--showcase-ink);
   color: var(--showcase-bg);
   background: var(--showcase-ink);
   font-weight: 700;
 }
 
-.new-site__head--design .stepper__step--done {
+.new-site__head .stepper__step--done {
   color: var(--showcase-ink);
 }
 
-.new-site__head--design .stepper__marker {
+.new-site__head .stepper__marker {
   width: 1.5rem;
   height: 1.5rem;
   flex-basis: 1.5rem;
@@ -119,15 +147,15 @@
   font-size: 0.75rem;
 }
 
-.new-site__head--design .stepper__step--active .stepper__marker,
-.new-site__head--design .stepper__step--done .stepper__marker {
+.new-site__head .stepper__step--active .stepper__marker,
+.new-site__head .stepper__step--done .stepper__marker {
   border-color: transparent;
   color: var(--showcase-bg);
   background: var(--showcase-accent);
 }
 
 @media (max-width: 64rem) {
-  .new-site__head--design .stepper__step:not(.stepper__step--active) > span:last-child {
+  .new-site__head .stepper__step:not(.stepper__step--active) > span:last-child {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -136,7 +164,7 @@
     white-space: nowrap;
   }
 
-  .new-site__head--design .stepper__step:not(.stepper__step--active) {
+  .new-site__head .stepper__step:not(.stepper__step--active) {
     padding: 0.3rem;
   }
 }
