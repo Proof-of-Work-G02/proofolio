@@ -63,6 +63,8 @@ APP_SERVICES = [
     "website-service",
     "frontend",
 ]
+# Services of `up` that read from the queues.
+QUEUE_CONSUMERS = ["cv-extraction", "core-backend", "website-service"]
 CONTRACT_TOOLING = ROOT / "contracts" / "tooling"
 
 # Migration histories, in the order they must run: websites has foreign keys to Core tables.
@@ -172,7 +174,26 @@ def cmd_migration_test() -> None:
 
 
 def cmd_smoke() -> None:
-    sys.exit(compose("run", "--rm", "--build", "smoke", check=False))
+    # The app's queue consumers would take the smoke test's messages before it can read
+    # them back, so they are stopped while it runs.
+    running = running_services()
+    paused = [name for name in QUEUE_CONSUMERS if name in running]
+    if paused:
+        compose("stop", *paused)
+    try:
+        code = compose("run", "--rm", "--build", "smoke", check=False)
+    finally:
+        if paused:
+            compose("start", *paused)
+    sys.exit(code)
+
+
+def running_services() -> set[str]:
+    path = env_file()
+    cmd = ["docker", "compose", "--env-file", str(path), "-f", str(COMPOSE_FILE),
+           "--profile", "*", "ps", "--services", "--status", "running"]
+    env = {**os.environ, "PROOFOLIO_ENV_FILE": str(path)}
+    return set(subprocess.check_output(cmd, env=env, text=True).split())
 
 
 def cmd_demo_cv() -> None:

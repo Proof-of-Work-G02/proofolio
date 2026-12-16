@@ -1,0 +1,2 @@
+# Shell scripts are mounted into Linux containers, where a CRLF line ending breaks them.
+*.sh text eol=lf
