@@ -26,6 +26,33 @@ type LoadState =
 
 const SKELETON_CARDS = 2;
 
+/**
+ * The template's thumbnail. `thumbnailUrl` points at the platform's static CDN
+ * (Template System Spec §7), which does not exist in the local Compose stack. When it fails to
+ * load, the same path is tried once on the app's own origin, where `public/templates/` holds
+ * a copy of every thumbnail.
+ */
+function TemplateThumbnail({ url }: { url: string }) {
+  const [src, setSrc] = useState(url);
+  return (
+    <img
+      className="template-card__thumbnail"
+      src={src}
+      alt=""
+      loading="lazy"
+      onError={() => {
+        let fallback: string | null = null;
+        try {
+          fallback = new URL(url).pathname;
+        } catch {
+          // A relative thumbnailUrl is already served from the app's own origin.
+        }
+        if (fallback !== null && fallback !== src) setSrc(fallback);
+      }}
+    />
+  );
+}
+
 /** "EXPERIENCE" -> "Experience". Section types are the contract's upper-case enum. */
 function sectionLabel(section: SectionType) {
   return section.charAt(0) + section.slice(1).toLowerCase();
@@ -154,12 +181,7 @@ export function TemplatePicker({
                 aria-describedby={`${inputId}-details`}
               />
               <label className="template-card__label" htmlFor={inputId}>
-                <img
-                  className="template-card__thumbnail"
-                  src={template.thumbnailUrl}
-                  alt=""
-                  loading="lazy"
-                />
+                <TemplateThumbnail url={template.thumbnailUrl} />
                 <span className="template-card__name">{template.name}</span>
               </label>
               <div className="template-card__details" id={`${inputId}-details`}>

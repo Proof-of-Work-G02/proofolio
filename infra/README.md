@@ -15,7 +15,7 @@ infrastructure uses the example credentials.
 
 ```sh
 python scripts/dev.py up      # the whole app: infrastructure, migrations, Core Backend, Website
-                              # Service, CV worker, render worker, site hosting, frontend
+                              # Service, CV and LinkedIn workers, render worker, site hosting, frontend
 python scripts/dev.py up-infra  # only Postgres, ElasticMQ and S3, plus migrations from the host
 python scripts/dev.py smoke   # prove every queue, DLQ and bucket works
 python scripts/dev.py down    # stop (data is kept)
@@ -32,6 +32,11 @@ services `migrate-core` and `migrate-website`. By default the fake LLM is used, 
 gives the same canned profile; for real AI set `LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`
 in the shell before `up`. Published sites open at `http://<slug>.localtest.me`; if port 80 is
 taken (IIS on Windows), set `HOSTING_HTTP_PORT=8088` and `PUBLIC_SITE_DOMAIN=localtest.me:8088`.
+The GitHub worker starts only when `GITHUB_TOKEN` is set (in `.env` or the shell): it refuses
+to run without one. Without a token, leave the GitHub field empty; a job that asks for GitHub
+analysis waits for a worker that is not running until the Core Backend watchdog times it out.
+Template thumbnails come from `STATIC_ASSET_BASE_URL`, which has no server locally; the
+frontend falls back to its own copy in `apps/frontend/public/templates/`.
 The frontend container runs the Vite dev server (the demo login button exists only there).
 To run a service from your machine instead, stop its container
 (`docker compose stop core-backend`) and start it from the host.

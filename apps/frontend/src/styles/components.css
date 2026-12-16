@@ -331,6 +331,11 @@ input:focus-visible,
   background: var(--color-surface);
 }
 
+.page-layout__header .button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .page-layout__start {
   display: flex;
   flex-wrap: wrap;

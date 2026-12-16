@@ -2,7 +2,8 @@
 """Local development helper (KAN-8). Works the same on Windows, macOS and Linux.
 
     python scripts/dev.py up       start the whole app: infrastructure, migrations, Core Backend, Website
-                                   Service, CV worker, render worker, site hosting and the frontend
+                                   Service, CV and LinkedIn workers (plus the GitHub worker when GITHUB_TOKEN is set),
+                                   render worker, site hosting and the frontend
     python scripts/dev.py up-infra start only Postgres, ElasticMQ, S3 (RustFS); create buckets; run migrations
                                    (run the services yourself from the host)
     python scripts/dev.py up --skip-migrations  infrastructure only, no migrations (used by CI)
@@ -57,14 +58,17 @@ APP_PROFILES = ["--profile", "ai", "--profile", "hosting"]
 APP_SERVICES = [
     *INFRA_SERVICES,
     "cv-extraction",
+    "linkedin-extraction",
     "render-worker",
     "hosting",
     "core-backend",
     "website-service",
     "frontend",
 ]
+# The GitHub worker refuses to start without GITHUB_TOKEN, so `up` adds it only when one is set.
+GITHUB_WORKER = "github-analysis"
 # Services of `up` that read from the queues.
-QUEUE_CONSUMERS = ["cv-extraction", "core-backend", "website-service"]
+QUEUE_CONSUMERS = ["cv-extraction", "linkedin-extraction", GITHUB_WORKER, "core-backend", "website-service"]
 CONTRACT_TOOLING = ROOT / "contracts" / "tooling"
 
 # Migration histories, in the order they must run: websites has foreign keys to Core tables.
@@ -122,7 +126,9 @@ def cmd_up() -> None:
     values = {**read_env(env_file()), **os.environ}
     if values.get("LLM_PROVIDER", "fake") == "anthropic" and not values.get("ANTHROPIC_API_KEY"):
         sys.exit("LLM_PROVIDER=anthropic needs ANTHROPIC_API_KEY. Set it, or use LLM_PROVIDER=fake.")
-    compose(*APP_PROFILES, "up", "-d", "--build", "--wait", *APP_SERVICES)
+    github_enabled = bool(values.get("GITHUB_TOKEN"))
+    services = [*APP_SERVICES, GITHUB_WORKER] if github_enabled else APP_SERVICES
+    compose(*APP_PROFILES, "up", "-d", "--build", "--wait", *services)
     http_port = values.get("HOSTING_HTTP_PORT", "80")
     site_suffix = "" if http_port == "80" else f":{http_port}"
     print(
@@ -133,6 +139,12 @@ def cmd_up() -> None:
         f"  Published site http://<slug>.localtest.me{site_suffix}\n"
         f"  LLM provider   {values.get('LLM_PROVIDER', 'fake')}"
         + ("  (every CV gives the same canned profile)" if values.get("LLM_PROVIDER", "fake") == "fake" else "")
+        + (
+            ""
+            if github_enabled
+            else "\n  GitHub         not started: set GITHUB_TOKEN in .env to use the GitHub field."
+            "\n                 Without it, leave that field empty or the job waits for the GitHub worker."
+        )
         + "\nStop: make down   Reset all data: make reset   Infrastructure only: make up-infra"
     )
 
