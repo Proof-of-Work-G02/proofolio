@@ -41,21 +41,152 @@
   justify-content: flex-start;
 }
 
-/* The design step is full width: the page column opens up to the whole window for it, while the
-   heading, steps and intro above keep the usual column. No 100vw, which browsers size differently
-   (scrollbars, grid tracks). */
+/*
+ * The design step is one full-screen scene: the page, its header and the step list all take the
+ * shown template's colours (set on the root by the template picker), and the column opens up to
+ * the whole window. Wide screens fit it in one viewport; narrow ones scroll as usual.
+ */
 .source-form--design {
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   max-width: none;
-  gap: var(--space-5);
+  min-height: 0;
 }
 
-.page-layout__main:has(> .source-form--design) {
+.page-layout:has(.source-form--design) {
+  display: flex;
+  flex-direction: column;
+  overflow: clip;
+  color: var(--showcase-ink);
+  background: var(--showcase-bg);
+  transition:
+    background-color 600ms ease,
+    color 600ms ease;
+}
+
+.page-layout:has(.source-form--design) .page-layout__header {
+  position: relative;
+  z-index: 3;
+  border-bottom-color: color-mix(in srgb, var(--showcase-ink) 14%, transparent);
+  background: transparent;
+}
+
+.page-layout:has(.source-form--design) .page-layout__logo,
+.page-layout:has(.source-form--design) .page-layout__brand {
+  color: var(--showcase-ink);
+}
+
+.page-layout:has(.source-form--design) .page-layout__logout-actions .button {
+  border-color: color-mix(in srgb, var(--showcase-ink) 40%, transparent);
+  border-radius: 999px;
+  color: var(--showcase-ink);
+  background: transparent;
+}
+
+.page-layout:has(.source-form--design) .my-sites-menu__button {
+  color: var(--showcase-bg);
+  background: var(--showcase-ink);
+}
+
+.page-layout:has(.source-form--design) .my-sites-menu__count {
+  color: var(--showcase-ink);
+  background: var(--showcase-bg);
+}
+
+.page-layout:has(.source-form--design) .page-layout__main {
+  display: grid;
+  flex: 1;
+  grid-template-rows: auto minmax(0, 1fr);
   width: 100%;
-  margin-bottom: 0;
+  min-height: 0;
+  margin: 0;
 }
 
-.page-layout__main:has(> .source-form--design) > :not(.source-form) {
-  width: min(calc(100% - var(--space-5) - var(--space-5)), var(--content-width));
-  margin-inline: auto;
+/* The heading and steps sit in the scene as one quiet line above the showcase. */
+.new-site__head--design {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+  padding: var(--space-4) clamp(1rem, 6vw, 6rem) 0;
+}
+
+.new-site__head--design h1 {
+  margin: 0;
+  font-size: var(--font-size-small);
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.new-site__head--design .stepper {
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+}
+
+.new-site__head--design .stepper__step {
+  flex: none;
+  gap: 0.4rem;
+  padding: 0.3rem 0.75rem 0.3rem 0.3rem;
+  border: 1px solid color-mix(in srgb, var(--showcase-ink) 22%, transparent);
+  border-radius: 999px;
+  color: color-mix(in srgb, var(--showcase-ink) 65%, transparent);
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+}
+
+.new-site__head--design .stepper__step--active {
+  border-color: var(--showcase-ink);
+  color: var(--showcase-bg);
+  background: var(--showcase-ink);
+  font-weight: 700;
+}
+
+.new-site__head--design .stepper__step--done {
+  color: var(--showcase-ink);
+}
+
+.new-site__head--design .stepper__marker {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex-basis: 1.5rem;
+  border-color: currentColor;
+  color: inherit;
+  background: transparent;
+  font-size: 0.75rem;
+}
+
+.new-site__head--design .stepper__step--active .stepper__marker,
+.new-site__head--design .stepper__step--done .stepper__marker {
+  border-color: transparent;
+  color: var(--showcase-bg);
+  background: var(--showcase-accent);
+}
+
+@media (max-width: 64rem) {
+  .new-site__head--design .stepper__step:not(.stepper__step--active) > span:last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .new-site__head--design .stepper__step:not(.stepper__step--active) {
+    padding: 0.3rem;
+  }
+}
+
+/* Wide screens: the scene is exactly one screen high, so nothing needs a scroll. */
+@media (min-width: 52rem) and (min-height: 36rem) {
+  .page-layout:has(.source-form--design) {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
 }

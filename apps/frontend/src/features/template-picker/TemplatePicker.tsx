@@ -78,71 +78,123 @@ function fallBackToBundledThumbnail(template: TemplateSummary) {
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
-function paletteStyle(palette: TemplatePalette | null): CSSProperties | undefined {
-  if (!palette) return undefined;
-  return {
-    "--showcase-bg": palette.background,
-    "--showcase-ink": palette.ink,
-    "--showcase-accent": palette.accent,
-  } as CSSProperties;
+/**
+ * Puts the shown template's colours on the document root while the showcase is on screen, so the
+ * whole page (header included) takes them on, not only the showcase.
+ */
+function usePagePalette(palette: TemplatePalette | null) {
+  useEffect(() => {
+    if (!palette) return;
+    const root = document.documentElement.style;
+    root.setProperty("--showcase-bg", palette.background);
+    root.setProperty("--showcase-ink", palette.ink);
+    root.setProperty("--showcase-accent", palette.accent);
+  }, [palette]);
+
+  useEffect(
+    () => () => {
+      const root = document.documentElement.style;
+      root.removeProperty("--showcase-bg");
+      root.removeProperty("--showcase-ink");
+      root.removeProperty("--showcase-accent");
+    },
+    [],
+  );
 }
 
-/** The sample site, rendered at desktop width and scaled to the width of its frame. */
+/** Height of the fake browser's address bar, in CSS pixels. */
+const BROWSER_BAR = 34;
+
+/**
+ * The sample site, rendered at desktop width and scaled to fit the space it is given, in width
+ * and in height, so the whole step fits on one screen. Tilts a little toward the pointer.
+ */
 function SamplePreview({ template }: { template: TemplateSummary }) {
   const sample = useTemplateSample(template.id, template.version);
-  const boxRef = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(0.5);
+  const slotRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0);
+  const [tilt, setTilt] = useState({ x: 0, y: 0 });
 
   useLayoutEffect(() => {
-    const box = boxRef.current;
-    if (!box) return;
-    const update = () => setScale(box.clientWidth / FRAME_WIDTH || 0.5);
+    const slot = slotRef.current;
+    if (!slot) return;
+    const update = () => {
+      const byWidth = slot.clientWidth / FRAME_WIDTH;
+      // A slot with no height of its own (narrow screens, normal flow) sizes by width alone.
+      const byHeight =
+        slot.clientHeight > 0 ? (slot.clientHeight - BROWSER_BAR) / FRAME_HEIGHT : byWidth;
+      setScale(Math.max(0.15, Math.min(byWidth, byHeight)));
+    };
     update();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(update);
-    observer.observe(box);
+    observer.observe(slot);
     return () => observer.disconnect();
   }, []);
 
+  const width = FRAME_WIDTH * scale;
+
   return (
-    <div className="template-showcase__browser">
-      <div className="template-showcase__browser-bar" aria-hidden="true">
-        <span />
-        <span />
-        <span />
-        <p>your-name.proofolio.site</p>
-      </div>
+    <div
+      ref={slotRef}
+      className="template-showcase__slot"
+      onPointerMove={(event) => {
+        if (event.pointerType !== "mouse") return;
+        const box = event.currentTarget.getBoundingClientRect();
+        setTilt({
+          x: ((event.clientX - box.left) / box.width - 0.5) * 2,
+          y: ((event.clientY - box.top) / box.height - 0.5) * 2,
+        });
+      }}
+      onPointerLeave={() => setTilt({ x: 0, y: 0 })}
+    >
       <div
-        ref={boxRef}
-        className="template-showcase__viewport"
-        style={{ height: `${FRAME_HEIGHT * scale}px` }}
+        className="template-showcase__browser"
+        style={
+          {
+            width: `${width}px`,
+            "--tilt-x": tilt.x.toFixed(3),
+            "--tilt-y": tilt.y.toFixed(3),
+          } as CSSProperties
+        }
       >
-        {sample.kind === "ready" ? (
-          <iframe
-            key={`${template.id}@${template.version}`}
-            className="template-showcase__frame"
-            title={`${template.name} template with sample content`}
-            // Same lock-down as the website preview: the sample is rendered like a real draft.
-            sandbox=""
-            referrerPolicy="no-referrer"
-            srcDoc={sample.srcDoc}
-            tabIndex={-1}
-            style={{
-              width: `${FRAME_WIDTH}px`,
-              height: `${FRAME_HEIGHT}px`,
-              transform: `scale(${scale})`,
-            }}
-          />
-        ) : sample.kind === "loading" ? (
-          <div className="template-showcase__placeholder skeleton" />
-        ) : (
-          <img
-            className="template-showcase__fallback"
-            src={template.thumbnailUrl}
-            alt=""
-            onError={fallBackToBundledThumbnail(template)}
-          />
-        )}
+        <div className="template-showcase__browser-bar" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+          <p>your-name.proofolio.site</p>
+        </div>
+        <div
+          className="template-showcase__viewport"
+          style={{ height: `${FRAME_HEIGHT * scale}px` }}
+        >
+          {sample.kind === "ready" && scale > 0 ? (
+            <iframe
+              key={`${template.id}@${template.version}`}
+              className="template-showcase__frame"
+              title={`${template.name} template with sample content`}
+              // Same lock-down as the website preview: the sample is rendered like a real draft.
+              sandbox=""
+              referrerPolicy="no-referrer"
+              srcDoc={sample.srcDoc}
+              tabIndex={-1}
+              style={{
+                width: `${FRAME_WIDTH}px`,
+                height: `${FRAME_HEIGHT}px`,
+                transform: `scale(${scale})`,
+              }}
+            />
+          ) : sample.kind === "unavailable" ? (
+            <img
+              className="template-showcase__fallback"
+              src={template.thumbnailUrl}
+              alt=""
+              onError={fallBackToBundledThumbnail(template)}
+            />
+          ) : (
+            <div className="template-showcase__placeholder skeleton" />
+          )}
+        </div>
       </div>
     </div>
   );
@@ -256,6 +308,8 @@ export function TemplatePicker({
   const shownIndex = selectedIndex === -1 ? 0 : selectedIndex;
   const shown = templates[shownIndex];
   const shownSample = useTemplateSample(shown?.id ?? null, shown?.version ?? null);
+  const palette = shownSample.kind === "ready" ? shownSample.palette : null;
+  usePagePalette(palette);
 
   if (state.status === "loading") {
     return (
@@ -320,17 +374,21 @@ export function TemplatePicker({
     if (Math.abs(distance) >= SWIPE_THRESHOLD) step(distance < 0 ? 1 : -1);
   }
 
-  const palette = shownSample.kind === "ready" ? shownSample.palette : null;
   const titleId = `${groupName}-title`;
 
   return (
     <fieldset
       className="template-showcase"
-      style={paletteStyle(palette)}
       aria-invalid={error ? true : undefined}
       aria-describedby={error ? errorId : undefined}
     >
       <legend className="visually-hidden">{label}</legend>
+
+      {/* The name again, huge and outlined, drifting behind everything. */}
+      <div key={`ghost-${shown.id}`} className="template-showcase__ghost" aria-hidden="true">
+        <span>{shown.name}</span>
+        <span>{shown.name}</span>
+      </div>
 
       <div className="template-showcase__hero">
         <div className="template-showcase__copy">
@@ -342,8 +400,22 @@ export function TemplatePicker({
               {pad(shownIndex + 1)} / {pad(count)}
             </span>
           </p>
-          <h2 key={shown.id} className="template-showcase__name" id={titleId} aria-live="polite">
-            {shown.name}
+          <h2
+            key={shown.id}
+            className="template-showcase__name"
+            id={titleId}
+            aria-live="polite"
+            aria-label={shown.name}
+          >
+            {Array.from(shown.name).map((letter, index) => (
+              <span
+                key={index}
+                className="template-showcase__letter"
+                style={{ animationDelay: `${index * 35}ms` }}
+              >
+                {letter === " " ? "\u00a0" : letter}
+              </span>
+            ))}
           </h2>
           <p className="template-showcase__description">{shown.description}</p>
           {shown.sections.required.length > 0 && (

@@ -18,13 +18,16 @@ export function NewSitePage() {
   const [step, setStep] = useState<SourceFormStep>("sources");
   return (
     <>
-      <h1>{step === "sources" ? "Create your website" : "Choose your design"}</h1>
-      <Stepper steps={stepsFor(step)} label="Website steps" />
-      <p>
-        {step === "sources"
-          ? "Upload your CV, and add your GitHub profile and LinkedIn export if you like. We build your site from them; you can preview it before anything is published."
-          : "Swipe through the designs, or use the arrows. The one you see is the one we build."}
-      </p>
+      <div className={`new-site__head new-site__head--${step}`}>
+        <h1>{step === "sources" ? "Create your website" : "Choose your design"}</h1>
+        <Stepper steps={stepsFor(step)} label="Website steps" />
+        {step === "sources" && (
+          <p>
+            Upload your CV, and add your GitHub profile and LinkedIn export if you like. We build
+            your site from them; you can preview it before anything is published.
+          </p>
+        )}
+      </div>
       <SourceForm
         onStepChange={setStep}
         onSubmitted={(jobId) => void navigate(`/jobs/${encodeURIComponent(jobId)}`)}
