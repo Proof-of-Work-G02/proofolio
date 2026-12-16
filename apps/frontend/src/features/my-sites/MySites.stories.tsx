@@ -19,7 +19,14 @@ const meta = {
   decorators: [
     (Story) => (
       <MemoryRouter>
-        <Story />
+        {/* My sites lives on the dark full-screen scene in the app; show it the same way. */}
+        <div className="page-layout page-layout--scene">
+          <main className="page-layout__main">
+            <div className="sites-page">
+              <Story />
+            </div>
+          </main>
+        </div>
       </MemoryRouter>
     ),
   ],
