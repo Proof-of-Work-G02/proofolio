@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Local development helper (KAN-8). Works the same on Windows, macOS and Linux.
 
-    python scripts/dev.py up       start Postgres, ElasticMQ, S3 (RustFS); create buckets; run migrations
-    python scripts/dev.py up --skip-migrations  start infrastructure only
+    python scripts/dev.py up       start the whole app: infrastructure, migrations, Core Backend, Website
+                                   Service, CV worker, render worker, site hosting and the frontend
+    python scripts/dev.py up-infra start only Postgres, ElasticMQ, S3 (RustFS); create buckets; run migrations
+                                   (run the services yourself from the host)
+    python scripts/dev.py up --skip-migrations  infrastructure only, no migrations (used by CI)
     python scripts/dev.py smoke    prove every queue, DLQ and bucket works
     python scripts/dev.py demo-cv  run the containerized CV worker on a sample PDF and print its result
     python scripts/dev.py down     stop the stack (data is kept)
@@ -48,6 +51,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 COMPOSE_FILE = ROOT / "infra" / "compose" / "docker-compose.yml"
 INFRA_SERVICES = ["postgres", "elasticmq", "s3"]
+# `up` starts these. The profiles are named explicitly because Compose does not enable the
+# profile of a dependency (hosting-init, hosting-origin) by itself.
+APP_PROFILES = ["--profile", "ai", "--profile", "hosting"]
+APP_SERVICES = [
+    *INFRA_SERVICES,
+    "cv-extraction",
+    "render-worker",
+    "hosting",
+    "core-backend",
+    "website-service",
+    "frontend",
+]
 CONTRACT_TOOLING = ROOT / "contracts" / "tooling"
 
 # Migration histories, in the order they must run: websites has foreign keys to Core tables.
@@ -99,7 +114,28 @@ def require_docker() -> None:
         )
 
 
-def cmd_up(*, migrate_database: bool = True) -> None:
+def cmd_up() -> None:
+    """The whole app in Compose. Migrations run as one-shot services (migrate-core, migrate-website)."""
+    print(f"Using {env_file().name}")
+    values = {**read_env(env_file()), **os.environ}
+    if values.get("LLM_PROVIDER", "fake") == "anthropic" and not values.get("ANTHROPIC_API_KEY"):
+        sys.exit("LLM_PROVIDER=anthropic needs ANTHROPIC_API_KEY. Set it, or use LLM_PROVIDER=fake.")
+    compose(*APP_PROFILES, "up", "-d", "--build", "--wait", *APP_SERVICES)
+    http_port = values.get("HOSTING_HTTP_PORT", "80")
+    site_suffix = "" if http_port == "80" else f":{http_port}"
+    print(
+        "\nThe app is up.\n"
+        "  App            http://localhost:5173   (press \"Continue with demo account\")\n"
+        "  Core Backend   http://localhost:8000/health\n"
+        "  Website Svc    http://localhost:8001/health\n"
+        f"  Published site http://<slug>.localtest.me{site_suffix}\n"
+        f"  LLM provider   {values.get('LLM_PROVIDER', 'fake')}"
+        + ("  (every CV gives the same canned profile)" if values.get("LLM_PROVIDER", "fake") == "fake" else "")
+        + "\nStop: make down   Reset all data: make reset   Infrastructure only: make up-infra"
+    )
+
+
+def cmd_up_infra(*, migrate_database: bool = True) -> None:
     print(f"Using {env_file().name}")
     compose("up", "-d", "--build", "--wait", *INFRA_SERVICES)
     compose("run", "--rm", "--build", "init")
@@ -291,6 +327,7 @@ def cmd_render_worker_test() -> None:
 
 COMMANDS = {
     "up": cmd_up,
+    "up-infra": cmd_up_infra,
     "down": cmd_down,
     "smoke": cmd_smoke,
     "demo-cv": cmd_demo_cv,
@@ -317,7 +354,7 @@ COMMANDS = {
     "frontend-test": cmd_frontend_test,
     "render-worker-test": cmd_render_worker_test,
 }
-DOCKER_COMMANDS = {"up", "down", "smoke", "reset", "ps", "logs", "demo-cv"}
+DOCKER_COMMANDS = {"up", "up-infra", "down", "smoke", "reset", "ps", "logs", "demo-cv"}
 
 
 def main() -> None:
@@ -327,7 +364,7 @@ def main() -> None:
     if sys.argv[1] in DOCKER_COMMANDS:
         require_docker()
     if sys.argv[1:] == ["up", "--skip-migrations"]:
-        cmd_up(migrate_database=False)
+        cmd_up_infra(migrate_database=False)
         return
     COMMANDS[sys.argv[1]]()
 

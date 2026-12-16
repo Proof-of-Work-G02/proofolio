@@ -1,6 +1,8 @@
 # Proofolio local development stack (KAN-8).
 #
-# Use `make up` for infrastructure and migrations, or start individual AI workers
+# `make up` starts the whole app: infrastructure, migrations, Core Backend, Website
+# Service, CV worker, render worker, site hosting and the frontend. `make up-infra`
+# starts only Postgres, ElasticMQ and S3. Individual services can still be started
 # from the repository root with `docker compose up <service>`.
 #
 # Project name is "proofolio-dev" on purpose, so `down`/`reset` never touch other
@@ -48,6 +50,25 @@ x-worker-environment: &worker-environment
   LLM_SCHEMA_MAX_OPTIONAL:
   LLM_SCHEMA_MAX_UNION:
   LLM_FAKE_FIXTURES_DIR:
+
+# Inside the Compose network the services reach each other by service name, so every queue
+# URL from .env.example (which says localhost) is replaced here.
+x-queue-environment: &queue-environment
+  SQS_QUEUE_URL_CV_EXTRACTION: http://elasticmq:9324/000000000000/cv-extraction
+  SQS_QUEUE_URL_GITHUB_ANALYSIS: http://elasticmq:9324/000000000000/github-analysis
+  SQS_QUEUE_URL_LINKEDIN_EXTRACTION: http://elasticmq:9324/000000000000/linkedin-extraction
+  SQS_QUEUE_URL_WEBSITE_GENERATION: http://elasticmq:9324/000000000000/website-generation
+  SQS_QUEUE_URL_WEBSITE_PUBLISHING: http://elasticmq:9324/000000000000/website-publishing
+  SQS_QUEUE_URL_PROCESSING_RESULTS: http://elasticmq:9324/000000000000/processing-results
+  SQS_DLQ_URL_CV_EXTRACTION: http://elasticmq:9324/000000000000/cv-extraction-dlq
+  SQS_DLQ_URL_GITHUB_ANALYSIS: http://elasticmq:9324/000000000000/github-analysis-dlq
+  SQS_DLQ_URL_LINKEDIN_EXTRACTION: http://elasticmq:9324/000000000000/linkedin-extraction-dlq
+  SQS_DLQ_URL_WEBSITE_GENERATION: http://elasticmq:9324/000000000000/website-generation-dlq
+  SQS_DLQ_URL_WEBSITE_PUBLISHING: http://elasticmq:9324/000000000000/website-publishing-dlq
+  SQS_DLQ_URL_PROCESSING_RESULTS: http://elasticmq:9324/000000000000/processing-results-dlq
+
+x-database-environment: &database-environment
+  DATABASE_URL: postgresql://${POSTGRES_USER:-proofolio}:${POSTGRES_PASSWORD:-proofolio}@postgres:5432/${POSTGRES_DB:-proofolio}
 
 x-worker: &worker
   profiles: ["ai"]
@@ -151,8 +172,8 @@ services:
       S3_BUCKET_UPLOADS: ${S3_BUCKET_UPLOADS:-portfolio-uploads}
       S3_BUCKET_EXTRACTION_RESULTS: ${S3_BUCKET_EXTRACTION_RESULTS:-extraction-results}
       S3_BUCKET_PUBLISHED_WEBSITES: ${S3_BUCKET_PUBLISHED_WEBSITES:-published-websites}
-      HOSTING_S3_ACCESS_KEY_ID: ${HOSTING_S3_ACCESS_KEY_ID:-}
-      HOSTING_S3_SECRET_ACCESS_KEY: ${HOSTING_S3_SECRET_ACCESS_KEY:-}
+      HOSTING_S3_ACCESS_KEY_ID: ${HOSTING_S3_ACCESS_KEY_ID:-proofolio-reader}
+      HOSTING_S3_SECRET_ACCESS_KEY: ${HOSTING_S3_SECRET_ACCESS_KEY:-proofolio-reader-secret}
     volumes:
       - ./hosting/provision.sh:/hosting/provision.sh:ro
     tmpfs: ["/tmp"]
@@ -171,8 +192,8 @@ services:
       AWS_REGION: ${AWS_REGION:-eu-central-1}
       AWS_ENDPOINT_URL_S3: http://s3:9000
       S3_BUCKET_PUBLISHED_WEBSITES: ${S3_BUCKET_PUBLISHED_WEBSITES:-published-websites}
-      HOSTING_S3_ACCESS_KEY_ID: ${HOSTING_S3_ACCESS_KEY_ID:-}
-      HOSTING_S3_SECRET_ACCESS_KEY: ${HOSTING_S3_SECRET_ACCESS_KEY:-}
+      HOSTING_S3_ACCESS_KEY_ID: ${HOSTING_S3_ACCESS_KEY_ID:-proofolio-reader}
+      HOSTING_S3_SECRET_ACCESS_KEY: ${HOSTING_S3_SECRET_ACCESS_KEY:-proofolio-reader-secret}
     depends_on:
       hosting-init:
         condition: service_completed_successfully
@@ -203,8 +224,8 @@ services:
     environment:
       <<: *storage-environment
       S3_BUCKET_PUBLISHED_WEBSITES: ${S3_BUCKET_PUBLISHED_WEBSITES:-published-websites}
-      HOSTING_S3_ACCESS_KEY_ID: ${HOSTING_S3_ACCESS_KEY_ID:-}
-      HOSTING_S3_SECRET_ACCESS_KEY: ${HOSTING_S3_SECRET_ACCESS_KEY:-}
+      HOSTING_S3_ACCESS_KEY_ID: ${HOSTING_S3_ACCESS_KEY_ID:-proofolio-reader}
+      HOSTING_S3_SECRET_ACCESS_KEY: ${HOSTING_S3_SECRET_ACCESS_KEY:-proofolio-reader-secret}
     volumes:
       - ./tools:/tools:ro
     depends_on:
@@ -212,28 +233,99 @@ services:
         condition: service_healthy
 
   # ---------------------------------------------------------------------------
-  # Application services. Each team uncomments its service once it has a
-  # Dockerfile. Inside the network use the service names below
+  # Application services. Inside the network use the service names below
   # (postgres:5432, elasticmq:9324, s3:9000), not localhost.
   # ---------------------------------------------------------------------------
-  # core-backend:
-  #   build: ../../services/core-backend
-  #   env_file: [${PROOFOLIO_ENV_FILE:-../../.env.example}]
-  #   environment:
-  #     DATABASE_URL: postgresql://proofolio:proofolio@postgres:5432/proofolio
-  #     AWS_ENDPOINT_URL_SQS: http://elasticmq:9324
-  #     AWS_ENDPOINT_URL_S3: http://s3:9000
-  #   ports: ["8000:8000"]
-  #   depends_on:
-  #     init: { condition: service_completed_successfully }
-  #     postgres: { condition: service_healthy }
-  #
-  # website-service:
-  #   build: ../../services/website-service
-  #   ports: ["8001:8000"]
-  #
+
+  # Database migrations, one-shot. Core first: the Website Service history has
+  # foreign keys to Core tables. Safe to run any number of times.
+  migrate-core:
+    build:
+      context: ../..
+      dockerfile: services/core-backend/Dockerfile
+    command: ["alembic", "-c", "/app/alembic/alembic.ini", "upgrade", "head"]
+    environment:
+      <<: *database-environment
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  migrate-website:
+    build:
+      context: ../..
+      dockerfile: services/website-service/Dockerfile
+    command: ["alembic", "-c", "/app/alembic/alembic.ini", "upgrade", "head"]
+    environment:
+      <<: *database-environment
+    depends_on:
+      migrate-core:
+        condition: service_completed_successfully
+    restart: "no"
+
+  core-backend:
+    build:
+      context: ../..
+      dockerfile: services/core-backend/Dockerfile
+    env_file:
+      - ${PROOFOLIO_ENV_FILE:-../../.env.example}
+    environment:
+      <<: [*storage-environment, *queue-environment, *database-environment]
+      WEBSITE_SERVICE_URL: http://website-service:8001
+    ports: ["8000:8000"]
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      migrate-website:
+        condition: service_completed_successfully
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=2).close()"]
+
+  website-service:
+    build:
+      context: ../..
+      dockerfile: services/website-service/Dockerfile
+    env_file:
+      - ${PROOFOLIO_ENV_FILE:-../../.env.example}
+    environment:
+      <<: [*worker-environment, *queue-environment, *database-environment]
+      WEBSITE_SERVICE_PORT: "8001"
+      PUBLIC_SITE_DOMAIN: ${PUBLIC_SITE_DOMAIN:-localtest.me}
+      RENDER_WORKER_URL: http://render-worker:8080
+      S3_BUCKET_PUBLISHED_WEBSITES: ${S3_BUCKET_PUBLISHED_WEBSITES:-published-websites}
+    ports: ["8001:8001"]
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      migrate-website:
+        condition: service_completed_successfully
+      render-worker:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8001/health', timeout=2).close()"]
+
+  # Vite dev server on purpose: the "Continue with demo account" button exists only in
+  # dev builds. VITE_API_BASE_URL is the address the browser uses, so it says localhost.
+  frontend:
+    build:
+      context: ../..
+      dockerfile: apps/frontend/Dockerfile
+    environment:
+      VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000}
+      VITE_AUTH_GITHUB_ENABLED: ${VITE_AUTH_GITHUB_ENABLED:-false}
+      VITE_AUTH_GOOGLE_ENABLED: ${VITE_AUTH_GOOGLE_ENABLED:-false}
+    ports: ["5173:5173"]
+    depends_on:
+      core-backend:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+
   # Render worker (FE-33): HTTP service locally, Lambda container image on AWS.
-  # Start it with `docker compose up render-worker`; RENDER_WORKER_URL points at it.
+  # `make up` starts it; the Website Service reaches it at http://render-worker:8080.
   render-worker:
     build:
       context: ../..
@@ -299,10 +391,6 @@ services:
       - ../monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
     extra_hosts: ["host.docker.internal:host-gateway"]
     ports: ["9090:9090"]
-
-  # frontend:
-  #   build: ../../apps/frontend
-  #   ports: ["5173:5173"]
 
 volumes:
   postgres-data:

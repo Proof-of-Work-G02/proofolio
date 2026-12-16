@@ -20,6 +20,8 @@ COPY packages/templates/ ./packages/templates/
 COPY services/website-service/pyproject.toml ./website/pyproject.toml
 COPY services/website-service/src/ ./website/src/
 COPY services/website-service/website_generator/ ./website/website_generator/
+COPY services/website-service/alembic.ini ./alembic/alembic.ini
+COPY services/website-service/migrations/ ./alembic/migrations/
 RUN pip install --no-cache-dir ./shared ./website
 RUN python -c "from proofolio_templates import load_registry; load_registry()"
 
