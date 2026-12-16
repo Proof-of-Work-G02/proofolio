@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, useParams } from "react-router";
 import { Button } from "../components/Button.tsx";
 import { ErrorBanner } from "../components/ErrorBanner.tsx";
+import { RisingLetters, SceneBackdrop } from "../components/SceneBackdrop.tsx";
 import {
   PublishDialog,
   type PublishFailure,
@@ -77,8 +78,24 @@ function WebsitePreviewWorkspace({
   }
 
   return (
-    <>
-      <h1>Preview your website</h1>
+    <div className="scene-page website-preview-page">
+      <SceneBackdrop word="Preview" />
+      <div className="website-preview-page__head">
+        <p className="scene-eyebrow" aria-hidden="true">
+          <span className="scene-eyebrow__star">✱</span>
+          <span>Step 4</span>
+          <span className="scene-eyebrow__rule" />
+          <span>Preview</span>
+        </p>
+        <h1 className="scene-title scene-title--one-line" aria-label="Preview your website">
+          <span>
+            <RisingLetters text="Preview your" />
+          </span>{" "}
+          <span className="scene-title__outline">
+            <RisingLetters text="website" step={45} />
+          </span>
+        </h1>
+      </div>
 
       {publishFailure !== null && !dialogOpen && (
         <div className="website-preview-page__notice">
@@ -128,7 +145,7 @@ function WebsitePreviewWorkspace({
           }}
         />
       )}
-    </>
+    </div>
   );
 }
 

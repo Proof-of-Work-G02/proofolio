@@ -50,7 +50,9 @@ export function Layout() {
  */
 function layoutClass(pathname: string): string | undefined {
   if (pathname === "/login") return "page-layout--login page-layout--scene";
-  if (pathname === HOME_PATH || pathname === "/new") return "page-layout--scene";
-  if (/^\/websites\/[^/]+\/preview$/.test(pathname)) return "page-layout--wide";
+  if (pathname === HOME_PATH || pathname === "/new" || pathname.startsWith("/jobs/")) {
+    return "page-layout--scene";
+  }
+  if (/^\/websites\/[^/]+\/preview$/.test(pathname)) return "page-layout--wide page-layout--scene";
   return undefined;
 }
