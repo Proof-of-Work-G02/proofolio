@@ -37,6 +37,10 @@ describe("pages", () => {
       await screen.findByLabelText("Your CV"),
       new File(["%PDF-1.7"], "cv.pdf", { type: "application/pdf" }),
     );
+    await user.click(screen.getByRole("button", { name: "Next: choose a design" }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Choose your design" }),
+    ).toBeInTheDocument();
     await user.click(await screen.findByRole("radio", { name: "Classic" }));
     await user.click(screen.getByRole("button", { name: "Build my site" }));
 
@@ -100,17 +104,26 @@ describe("pages", () => {
     expect(router.state.location.pathname).toBe("/sites");
   });
 
-  it("renders My sites at /sites with the header link marked as the current page", async () => {
+  it("renders My sites at /sites with the published sites in the header menu", async () => {
     renderRoute("/sites");
     expect(await screen.findByRole("heading", { level: 1, name: "My sites" })).toBeInTheDocument();
     // The default mock answers the contract example, one PUBLISHED site.
     expect(
       await screen.findByRole("link", { name: /https:\/\/alex-popescu\.ourdomain\.com/ }),
     ).toBeInTheDocument();
-    const nav = screen.getByRole("navigation", { name: "Main" });
-    expect(within(nav).getByRole("link", { name: "My sites" })).toHaveAttribute(
-      "aria-current",
-      "page",
+    const menuButton = screen.getByRole("button", { name: /My sites/ });
+    await screen.findByText(
+      (_, node) => node?.className === "my-sites-menu__count" && node.textContent === "1 published",
+    );
+    fireEvent.click(menuButton);
+    expect(menuButton).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("link", { name: /^alex-popescu\.ourdomain\.com/ })).toHaveAttribute(
+      "href",
+      "https://alex-popescu.ourdomain.com",
+    );
+    expect(screen.getByRole("link", { name: "Manage all sites" })).toHaveAttribute(
+      "href",
+      "/sites",
     );
   });
 
@@ -147,6 +160,8 @@ describe("pages", () => {
 
     renderRoute("/websites/website-456/preview");
     await screen.findByTitle("Website preview");
+    // The header's My sites menu loads the list once per page; count only what publish adds.
+    const before = websitesCalls;
 
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     try {
@@ -159,7 +174,7 @@ describe("pages", () => {
       );
 
       await act(() => vi.advanceTimersByTimeAsync(0));
-      expect(websitesCalls).toBe(1);
+      expect(websitesCalls - before).toBe(1);
       expect(screen.getByRole("status")).toHaveTextContent("Publishing...");
 
       await act(() => vi.advanceTimersByTimeAsync(3_000));
@@ -170,6 +185,9 @@ describe("pages", () => {
         screen.getByRole("link", { name: "https://alex-direct.ourdomain.com" }),
       ).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Copy" })).toBeInTheDocument();
+      // The header's My sites count loads the list again, so the new site is counted.
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(websitesCalls - before).toBe(2);
     } finally {
       vi.useRealTimers();
     }
@@ -192,6 +210,7 @@ describe("pages", () => {
     renderRoute("/jobs/job-456");
     await user.click(await screen.findByRole("link", { name: "Open preview" }));
     await screen.findByTitle("Website preview");
+    const before = websitesCalls;
 
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     try {
@@ -204,7 +223,7 @@ describe("pages", () => {
       );
 
       await act(() => vi.advanceTimersByTimeAsync(0));
-      expect(websitesCalls).toBe(0);
+      expect(websitesCalls - before).toBe(0);
 
       // Polling goes straight to GET /api/jobs/job-456 -> PUBLISHING -> PUBLISHED.
       await act(() => vi.advanceTimersByTimeAsync(3_000));

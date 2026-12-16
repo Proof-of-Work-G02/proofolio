@@ -23,7 +23,14 @@ function renderForm() {
 
 async function fillRequired(user: ReturnType<typeof userEvent.setup>) {
   await user.upload(screen.getByLabelText("Your CV"), pdf());
-  await user.click(await screen.findByRole("radio", { name: "Classic" }));
+}
+
+const next = () => screen.getByRole("button", { name: "Next: choose a design" });
+
+/** Goes to the design step; the first template is picked as soon as the list loads. */
+async function toDesign(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(next());
+  await waitFor(() => expect(screen.getByRole("radio", { name: "Classic" })).toBeChecked());
 }
 
 /** Records the multipart body of every POST /api/jobs, then answers like the default handler. */
@@ -49,6 +56,7 @@ describe("SourceForm", () => {
     await user.type(screen.getByLabelText("GitHub (optional)"), "https://github.com/octocat/");
     await user.upload(screen.getByLabelText("LinkedIn profile PDF (optional)"), pdf("in.pdf"));
     await user.click(screen.getByRole("checkbox", { name: /processes this LinkedIn PDF/ }));
+    await toDesign(user);
     await user.click(submit());
 
     await waitFor(() => expect(onSubmitted).toHaveBeenCalledWith("job-456"));
@@ -66,6 +74,7 @@ describe("SourceForm", () => {
     const { user, onSubmitted } = renderForm();
 
     await fillRequired(user);
+    await toDesign(user);
     await user.click(submit());
 
     await waitFor(() => expect(onSubmitted).toHaveBeenCalled());
@@ -75,10 +84,9 @@ describe("SourceForm", () => {
   it("shows field errors without sending, and focuses the first one", async () => {
     const bodies = captureJobs();
     const { user, onSubmitted } = renderForm();
-    await screen.findAllByRole("radio");
 
     await user.type(screen.getByLabelText("GitHub (optional)"), "not a user");
-    await user.click(submit());
+    await user.click(next());
 
     const cv = screen.getByLabelText("Your CV");
     expect(cv).toHaveAccessibleDescription(expect.stringContaining("Add your CV."));
@@ -86,7 +94,8 @@ describe("SourceForm", () => {
     expect(screen.getByLabelText("GitHub (optional)")).toHaveAccessibleDescription(
       expect.stringContaining("Enter a GitHub username"),
     );
-    expect(screen.getByText("Pick a template.")).toBeInTheDocument();
+    // Still on the sources step: the design step opens only once the sources are fine.
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
     expect(bodies).toHaveLength(0);
     expect(onSubmitted).not.toHaveBeenCalled();
   });
@@ -94,7 +103,7 @@ describe("SourceForm", () => {
   it("rejects a CV that is not a PDF or DOCX", async () => {
     const { user } = renderForm();
     await user.upload(screen.getByLabelText("Your CV"), new File(["x"], "cv.txt"));
-    await user.click(submit());
+    await user.click(next());
     expect(screen.getByLabelText("Your CV")).toHaveAccessibleDescription(
       expect.stringContaining("Upload a PDF or DOCX file."),
     );
@@ -109,7 +118,7 @@ describe("SourceForm", () => {
     await user.upload(screen.getByLabelText("LinkedIn profile PDF (optional)"), pdf("in.pdf"));
     const consent = screen.getByRole("checkbox", { name: /processes this LinkedIn PDF/ });
     expect(consent).not.toBeChecked();
-    await user.click(submit());
+    await user.click(next());
 
     expect(consent).toHaveFocus();
     expect(consent).toHaveAccessibleDescription(
@@ -133,6 +142,7 @@ describe("SourceForm", () => {
     );
     const { user, onSubmitted } = renderForm();
     await fillRequired(user);
+    await toDesign(user);
 
     await user.click(submit());
     const button = await screen.findByRole("button", { name: /Build my site/, busy: true });
@@ -149,6 +159,7 @@ describe("SourceForm", () => {
     server.use(...scenarioHandlers["file-too-large"]);
     const { user } = renderForm();
     await fillRequired(user);
+    await toDesign(user);
     await user.click(submit());
 
     const cv = screen.getByLabelText("Your CV");
@@ -165,6 +176,7 @@ describe("SourceForm", () => {
     server.use(...scenarioHandlers["unsupported-file-type"]);
     const { user } = renderForm();
     await fillRequired(user);
+    await toDesign(user);
     await user.click(submit());
 
     await waitFor(() =>
@@ -178,6 +190,7 @@ describe("SourceForm", () => {
     server.use(...scenarioHandlers["validation-error"]);
     const { user } = renderForm();
     await fillRequired(user);
+    await toDesign(user);
     await user.click(submit());
 
     const github = screen.getByLabelText("GitHub (optional)");
@@ -195,6 +208,7 @@ describe("SourceForm", () => {
     );
     const { user } = renderForm();
     await fillRequired(user);
+    await toDesign(user);
     await user.click(submit());
 
     const alert = await screen.findByRole("alert");
@@ -209,7 +223,6 @@ describe("SourceForm", () => {
   it("can be filled in and sent with the keyboard only", async () => {
     const bodies = captureJobs();
     const { user, onSubmitted } = renderForm();
-    await screen.findAllByRole("radio");
 
     // The file inputs are reachable by Tab; the browser's file picker is outside the test.
     await user.tab();
@@ -222,13 +235,43 @@ describe("SourceForm", () => {
     await user.tab();
     expect(screen.getByLabelText("LinkedIn profile PDF (optional)")).toHaveFocus();
     await user.tab();
-    expect(screen.getByRole("radio", { name: "Classic" })).toHaveFocus();
-    await user.keyboard(" ");
+    expect(next()).toHaveFocus();
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Classic" })).toBeChecked());
     await user.tab();
+    expect(screen.getByRole("button", { name: "Back to your sources" })).toHaveFocus();
+    await user.tab();
+    expect(submit()).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Previous template" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("radio", { name: "Classic" })).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("radio", { name: "Minimal" })).toBeChecked();
+    await user.tab({ shift: true });
+    await user.tab({ shift: true });
     expect(submit()).toHaveFocus();
     await user.keyboard("{Enter}");
 
     await waitFor(() => expect(onSubmitted).toHaveBeenCalledWith("job-456"));
     expect(bodies[0]?.get("githubUsername")).toBe("octocat");
+    expect(bodies[0]?.get("templateId")).toBe("minimal");
+  });
+
+  it("keeps what was entered when going back from the design step", async () => {
+    const { user } = renderForm();
+    await fillRequired(user);
+    await user.type(screen.getByLabelText("GitHub (optional)"), "octocat");
+    await toDesign(user);
+    await user.click(screen.getByRole("button", { name: "Next template" }));
+    expect(screen.getByRole("radio", { name: "Minimal" })).toBeChecked();
+
+    await user.click(screen.getByRole("button", { name: "Back to your sources" }));
+    expect(screen.getByLabelText("GitHub (optional)")).toHaveValue("octocat");
+    expect(screen.getByText("cv.pdf")).toBeInTheDocument();
+
+    await user.click(next());
+    expect(await screen.findByRole("radio", { name: "Minimal" })).toBeChecked();
   });
 });

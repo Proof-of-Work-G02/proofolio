@@ -43,12 +43,24 @@ const meta = {
   title: "Features/SourceForm",
   component: SourceForm,
   args: { onSubmitted: () => undefined, client: accepted },
+  // The form lives on the dark full-screen scene in the app; show it the same way.
+  decorators: [
+    (Story) => (
+      <div className="page-layout page-layout--scene">
+        <main className="page-layout__main">
+          <div className="new-site__panel">
+            <Story />
+          </div>
+        </main>
+      </div>
+    ),
+  ],
 } satisfies Meta<typeof SourceForm>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Fills in a CV, a GitHub link and a template, then submits. */
+/** Fills in a CV and a GitHub link, goes on to the design step, picks Classic and submits. */
 async function fillAndSubmit(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await userEvent.upload(
@@ -56,6 +68,7 @@ async function fillAndSubmit(canvasElement: HTMLElement) {
     new File(["%PDF-1.7"], "cv.pdf", { type: "application/pdf" }),
   );
   await userEvent.type(canvas.getByLabelText("GitHub (optional)"), "https://github.com/octocat");
+  await userEvent.click(canvas.getByRole("button", { name: "Next: choose a design" }));
   await userEvent.click(await canvas.findByRole("radio", { name: "Classic" }));
   await userEvent.click(canvas.getByRole("button", { name: /^Build my site/ }));
   return canvas;
@@ -66,9 +79,8 @@ export const Empty: Story = {};
 export const ClientValidationErrors: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findAllByRole("radio");
     await userEvent.type(canvas.getByLabelText("GitHub (optional)"), "not a user");
-    await userEvent.click(canvas.getByRole("button", { name: /^Build my site/ }));
+    await userEvent.click(canvas.getByRole("button", { name: "Next: choose a design" }));
     await expect(canvas.getByText("Add your CV.")).toBeInTheDocument();
   },
 };

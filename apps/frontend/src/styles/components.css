@@ -303,6 +303,8 @@ input:focus-visible,
 
 .page-layout {
   min-height: 100vh;
+  /* Nothing in the app should scroll sideways; wide previews scroll inside their own frame. */
+  overflow-x: clip;
 }
 
 .page-layout--login {
@@ -557,5 +559,588 @@ input:focus-visible,
 @keyframes skeleton-pulse {
   to {
     opacity: 0.5;
+  }
+}
+
+/* The header's My sites button and menu (published sites). */
+.my-sites-menu {
+  position: relative;
+}
+
+.my-sites-menu__button {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0.35rem 0.4rem 0.35rem 1rem;
+  border: 0;
+  border-radius: 999px;
+  color: var(--color-primary-contrast);
+  background: var(--color-primary);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.my-sites-menu__button:hover {
+  background: var(--color-primary-hover);
+}
+
+.my-sites-menu__button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.my-sites-menu__count {
+  display: inline-grid;
+  min-width: 2rem;
+  height: 2rem;
+  place-items: center;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  color: var(--color-primary);
+  background: var(--color-primary-contrast);
+  font-size: var(--font-size-small);
+}
+
+.my-sites-menu__panel {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  display: grid;
+  width: min(20rem, calc(100vw - 2rem));
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface);
+  box-shadow: 0 1rem 2.5rem rgb(23 33 43 / 16%);
+}
+
+.my-sites-menu__title {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.my-sites-menu__empty {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.my-sites-menu__list {
+  display: grid;
+  gap: var(--space-1);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.my-sites-menu__list a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-small);
+  color: var(--color-text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.my-sites-menu__list a:hover {
+  background: var(--color-surface-subtle);
+}
+
+.my-sites-menu__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: 0 0 0.5rem;
+  border-radius: 50%;
+  background: var(--color-success);
+}
+
+.my-sites-menu__footer {
+  display: flex;
+  justify-content: space-between;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+  font-weight: 600;
+}
+
+.my-sites-menu__footer a {
+  color: var(--color-primary);
+}
+
+/* Narrow screens: the button keeps its icon and count; the label stays for screen readers. */
+@media (max-width: 30rem) {
+  .page-layout__header {
+    padding-inline: var(--space-4);
+  }
+
+  .my-sites-menu__button {
+    padding-left: 0.75rem;
+  }
+
+  .my-sites-menu__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+}
+
+.page-layout__logout-actions .button {
+  white-space: nowrap;
+}
+
+/*
+ * Full-screen scene pages (sign in, My sites, the design step): the page and its header take the
+ * scene colours. The design step sets them from the shown template; the others use the defaults.
+ */
+:root {
+  --showcase-bg: #142338;
+  --showcase-ink: #f4f7fb;
+  --showcase-accent: #8db4ff;
+}
+
+.page-layout--scene,
+.page-layout:has(.source-form--design) {
+  display: flex;
+  flex-direction: column;
+  overflow: clip;
+  color: var(--showcase-ink);
+  background: var(--showcase-bg);
+  transition:
+    background-color 600ms ease,
+    color 600ms ease;
+}
+
+.page-layout--scene .page-layout__header,
+.page-layout:has(.source-form--design) .page-layout__header {
+  position: relative;
+  z-index: 3;
+  border-bottom-color: color-mix(in srgb, var(--showcase-ink) 14%, transparent);
+  background: transparent;
+}
+
+.page-layout--scene .page-layout__logo,
+.page-layout:has(.source-form--design) .page-layout__logo,
+.page-layout--scene .page-layout__brand,
+.page-layout:has(.source-form--design) .page-layout__brand {
+  color: var(--showcase-ink);
+}
+
+.page-layout--scene .page-layout__logout-actions .button,
+.page-layout:has(.source-form--design) .page-layout__logout-actions .button {
+  border-color: color-mix(in srgb, var(--showcase-ink) 40%, transparent);
+  border-radius: 999px;
+  color: var(--showcase-ink);
+  background: transparent;
+}
+
+.page-layout--scene .my-sites-menu__button,
+.page-layout:has(.source-form--design) .my-sites-menu__button {
+  color: var(--showcase-bg);
+  background: var(--showcase-ink);
+}
+
+.page-layout--scene .my-sites-menu__count,
+.page-layout:has(.source-form--design) .my-sites-menu__count {
+  color: var(--showcase-ink);
+  background: var(--showcase-bg);
+}
+
+.page-layout--scene .page-layout__main {
+  position: relative;
+  z-index: 1;
+}
+
+.scene-backdrop {
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.scene-backdrop__glow {
+  position: absolute;
+  width: 55vmax;
+  height: 55vmax;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--showcase-accent) 30%, transparent),
+    transparent 62%
+  );
+}
+
+.scene-backdrop__glow--a {
+  top: -22vmax;
+  right: -14vmax;
+  animation: scene-drift 18s ease-in-out infinite alternate;
+}
+
+.scene-backdrop__glow--b {
+  bottom: -30vmax;
+  left: -18vmax;
+  opacity: 0.6;
+  animation: scene-drift 24s ease-in-out infinite alternate-reverse;
+}
+
+.scene-backdrop__word {
+  position: absolute;
+  bottom: 4%;
+  left: 0;
+  display: flex;
+  width: max-content;
+  color: transparent;
+  font-size: clamp(8rem, 24vw, 22rem);
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  line-height: 0.8;
+  text-transform: uppercase;
+  white-space: nowrap;
+  -webkit-text-stroke: 1.5px color-mix(in srgb, var(--showcase-ink) 12%, transparent);
+  user-select: none;
+  animation: scene-marquee 50s linear infinite;
+}
+
+.scene-backdrop__word span {
+  padding-right: 0.35em;
+}
+
+.rising-letter {
+  display: inline-block;
+  animation: scene-letter 620ms cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+}
+
+/* Pill buttons in the scene colours. */
+.page-layout--scene .scene-button,
+.scene-button {
+  display: inline-flex;
+  min-height: 3.25rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 0.6rem 1.6rem;
+  border: 2px solid var(--showcase-ink);
+  border-radius: 999px;
+  color: var(--showcase-bg);
+  background: var(--showcase-ink);
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 0.75rem 2rem color-mix(in srgb, var(--showcase-accent) 30%, transparent);
+  transition:
+    transform 160ms ease,
+    background-color 160ms ease;
+}
+
+.scene-button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  background: color-mix(in srgb, var(--showcase-ink) 85%, var(--showcase-accent));
+}
+
+.scene-button--ghost {
+  color: var(--showcase-ink);
+  background: transparent;
+  box-shadow: none;
+}
+
+.scene-button--ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--showcase-ink) 12%, transparent);
+}
+
+.scene-button:focus-visible {
+  outline: 3px solid var(--showcase-accent);
+  outline-offset: 3px;
+}
+
+.scene-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.scene-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  font-size: var(--font-size-small);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.scene-eyebrow > span {
+  white-space: nowrap;
+}
+
+@media (max-width: 30rem) {
+  .scene-eyebrow__rule,
+  .scene-eyebrow__rule ~ span {
+    display: none;
+  }
+}
+
+.scene-eyebrow__star {
+  color: var(--showcase-accent);
+  font-size: 1.6rem;
+  line-height: 1;
+  animation: scene-spin 12s linear infinite;
+}
+
+.scene-eyebrow__rule {
+  width: 3rem;
+  height: 2px;
+  background: currentColor;
+}
+
+@keyframes scene-letter {
+  from {
+    opacity: 0;
+    transform: translateY(0.6em) rotate(8deg);
+  }
+}
+
+@keyframes scene-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes scene-drift {
+  to {
+    transform: translate(-8vmax, 6vmax) scale(1.15);
+  }
+}
+
+@keyframes scene-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-backdrop__glow,
+  .scene-backdrop__word,
+  .rising-letter,
+  .scene-eyebrow__star {
+    animation: none;
+  }
+}
+
+/* Scene pages: the shared page frame, title and frosted panel. */
+.page-layout--scene .page-layout__main:has(> .scene-page) {
+  width: 100%;
+  margin: 0;
+}
+
+.scene-page {
+  display: grid;
+  align-content: start;
+  gap: clamp(1.25rem, 3.5vh, 2.25rem);
+  padding: clamp(1.5rem, 5vh, 3rem) clamp(1rem, 6vw, 6rem) var(--space-7);
+  color: var(--showcase-ink);
+}
+
+.scene-title {
+  display: grid;
+  margin: 0;
+  font-size: clamp(2.75rem, min(5.2vw, 12vh), 8rem);
+  font-weight: 900;
+  letter-spacing: -0.05em;
+  line-height: 0.86;
+  text-transform: uppercase;
+}
+
+.scene-title > span {
+  white-space: nowrap;
+}
+
+.scene-title--one-line {
+  display: block;
+  font-size: clamp(2.25rem, min(5vw, 9vh), 5.5rem);
+  white-space: normal;
+}
+
+.scene-title__outline {
+  color: transparent;
+  -webkit-text-stroke: 2px var(--showcase-ink);
+}
+
+.scene-panel {
+  padding: clamp(1.5rem, 3vw, 2.5rem);
+  border: 1px solid color-mix(in srgb, var(--showcase-ink) 16%, transparent);
+  border-radius: 1.5rem;
+  background: color-mix(in srgb, var(--showcase-ink) 7%, transparent);
+  box-shadow:
+    0 2.5rem 5rem rgb(0 0 0 / 35%),
+    0 0 6rem color-mix(in srgb, var(--showcase-accent) 18%, transparent);
+  backdrop-filter: blur(18px) saturate(1.3);
+  animation: scene-panel-in 800ms 150ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes scene-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(2rem);
+  }
+}
+
+/* Form controls on the dark scene. */
+.page-layout--scene .form-field__label {
+  font-weight: 800;
+}
+
+.page-layout--scene .form-field__hint,
+.page-layout--scene .file-dropzone__hint {
+  color: color-mix(in srgb, var(--showcase-ink) 65%, transparent);
+}
+
+.page-layout--scene .form-field__error,
+.page-layout--scene .file-dropzone__error {
+  color: #ff9b9b;
+  font-weight: 700;
+}
+
+.page-layout--scene .text-input {
+  min-height: 3rem;
+  padding-inline: 1rem;
+  border: 1px solid color-mix(in srgb, var(--showcase-ink) 25%, transparent);
+  border-radius: 0.85rem;
+  color: var(--showcase-ink);
+  background: color-mix(in srgb, var(--showcase-ink) 8%, transparent);
+  font: inherit;
+}
+
+.page-layout--scene .text-input::placeholder {
+  color: color-mix(in srgb, var(--showcase-ink) 45%, transparent);
+}
+
+.page-layout--scene .text-input:focus-visible {
+  border-color: var(--showcase-accent);
+  outline: 3px solid color-mix(in srgb, var(--showcase-accent) 45%, transparent);
+  outline-offset: 1px;
+}
+
+.page-layout--scene .text-input[aria-invalid="true"] {
+  border-color: #ff9b9b;
+}
+
+.page-layout--scene .file-dropzone {
+  border: 2px dashed color-mix(in srgb, var(--showcase-ink) 30%, transparent);
+  border-radius: 1.1rem;
+  color: var(--showcase-ink);
+  background: color-mix(in srgb, var(--showcase-ink) 5%, transparent);
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    transform 160ms ease;
+}
+
+.page-layout--scene .file-dropzone:hover {
+  border-color: color-mix(in srgb, var(--showcase-accent) 70%, transparent);
+}
+
+.page-layout--scene .file-dropzone--dragging {
+  border-color: var(--showcase-accent);
+  background: color-mix(in srgb, var(--showcase-accent) 14%, transparent);
+  transform: scale(1.01);
+}
+
+.page-layout--scene .file-dropzone:focus-within {
+  outline: 3px solid color-mix(in srgb, var(--showcase-accent) 55%, transparent);
+  outline-offset: 2px;
+}
+
+.page-layout--scene .file-dropzone__label {
+  color: var(--showcase-ink);
+  font-size: 1.1rem;
+  font-weight: 800;
+  text-decoration-color: var(--showcase-accent);
+  text-decoration-thickness: 2px;
+}
+
+.page-layout--scene .file-dropzone__file {
+  border-radius: 0.85rem;
+  background: color-mix(in srgb, var(--showcase-ink) 10%, transparent);
+}
+
+.page-layout--scene .source-form__consent input {
+  accent-color: var(--showcase-accent);
+}
+
+/* Buttons on scene pages are pills in the scene colours. */
+.page-layout--scene .page-layout__main .button {
+  min-height: 3rem;
+  padding: 0.55rem 1.4rem;
+  border: 2px solid var(--showcase-ink);
+  border-radius: 999px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.page-layout--scene .page-layout__main .button--primary {
+  color: var(--showcase-bg);
+  background: var(--showcase-ink);
+  box-shadow: 0 0.75rem 2rem color-mix(in srgb, var(--showcase-accent) 30%, transparent);
+}
+
+.page-layout--scene .page-layout__main .button--primary:hover:not(:disabled) {
+  color: var(--showcase-bg);
+  background: color-mix(in srgb, var(--showcase-ink) 85%, var(--showcase-accent));
+}
+
+.page-layout--scene .page-layout__main .button--secondary {
+  color: var(--showcase-ink);
+  background: transparent;
+}
+
+.page-layout--scene .page-layout__main .button--secondary:hover:not(:disabled) {
+  color: var(--showcase-ink);
+  background: color-mix(in srgb, var(--showcase-ink) 12%, transparent);
+}
+
+.page-layout--scene .page-layout__main .button:focus-visible {
+  outline: 3px solid var(--showcase-accent);
+  outline-offset: 3px;
+  box-shadow: none;
+}
+
+/* Alerts on the dark scene: a red edge and light text instead of a pale red box. */
+.page-layout--scene .error-banner {
+  border: 1px solid #ff9b9b;
+  border-radius: 1rem;
+  color: var(--showcase-ink);
+  background: color-mix(in srgb, #ff6b6b 16%, transparent);
+}
+
+.page-layout--scene .error-banner__message {
+  font-weight: 700;
+}
+
+.page-layout--scene code {
+  padding: 0.1em 0.4em;
+  border-radius: 0.35rem;
+  color: inherit;
+  background: color-mix(in srgb, var(--showcase-ink) 12%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-panel {
+    animation: none;
   }
 }

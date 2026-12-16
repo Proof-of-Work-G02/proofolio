@@ -40,7 +40,6 @@
   --color-login-disabled-border: var(--color-border);
   --color-login-disabled-text: var(--color-text-muted);
   --color-login-disabled-surface: var(--color-surface-subtle);
-  --color-login-google: #4285f4;
   --color-login-hint: var(--color-text-muted);
   --color-login-error-border: var(--color-danger);
   --color-login-error-text: var(--color-danger);

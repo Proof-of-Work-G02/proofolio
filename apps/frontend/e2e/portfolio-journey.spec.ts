@@ -26,6 +26,8 @@ test.describe("Proofolio end-to-end journey", () => {
 
     await page.getByLabel("Your CV").setInputFiles(SAMPLE_CV_PATH);
     await page.getByLabel("GitHub (optional)").fill("alex-popescu-dev");
+    await page.getByRole("button", { name: "Next: choose a design" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Choose your design" })).toBeVisible();
     await page.locator("label", { hasText: "Classic" }).click();
     await expect(page.getByRole("radio", { name: "Classic" })).toBeChecked();
     await page.getByRole("button", { name: "Build my site" }).click();
@@ -55,7 +57,7 @@ test.describe("Proofolio end-to-end journey", () => {
     await expect(frame).toBeVisible();
     await expect(frame).toHaveAttribute("sandbox", "");
 
-    await page.getByRole("button", { name: "Publish" }).click();
+    await page.getByRole("button", { name: "Publish", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
 
@@ -85,7 +87,7 @@ test.describe("Proofolio end-to-end journey", () => {
     await expect(page).toHaveURL(/\/websites\/website-456\/preview/);
     await expect(page.locator('iframe[title="Website preview"]')).toBeVisible();
 
-    await page.getByRole("button", { name: "Publish" }).click();
+    await page.getByRole("button", { name: "Publish", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
 
@@ -115,6 +117,7 @@ test.describe("Proofolio end-to-end journey", () => {
     await page.getByRole("link", { name: "Create another site" }).click();
     await expect(page).toHaveURL(/\/new$/);
     await page.getByLabel("Your CV").setInputFiles(SAMPLE_CV_PATH);
+    await page.getByRole("button", { name: "Next: choose a design" }).click();
     await page.locator("label", { hasText: "Minimal" }).click();
     await expect(page.getByRole("radio", { name: "Minimal" })).toBeChecked();
     await page.getByRole("button", { name: "Build my site" }).click();

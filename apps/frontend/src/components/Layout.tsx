@@ -1,6 +1,7 @@
-import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { Link, Outlet, useLocation } from "react-router";
 import { HOME_PATH } from "../homePath.ts";
 import { useAuth } from "../auth/AuthProvider.tsx";
+import { MySitesMenu } from "./MySitesMenu.tsx";
 import { PageLayout } from "./PageLayout.tsx";
 
 export function Layout() {
@@ -10,6 +11,7 @@ export function Layout() {
   const logoutAction =
     status === "authenticated" ? (
       <div className="page-layout__logout-actions">
+        <MySitesMenu />
         {logoutError && (
           <p className="page-layout__logout-error" role="alert">
             {logoutError}
@@ -26,13 +28,6 @@ export function Layout() {
       </div>
     ) : undefined;
 
-  const nav =
-    status === "authenticated" ? (
-      <NavLink className="page-layout__nav-link" to={HOME_PATH} end>
-        My sites
-      </NavLink>
-    ) : undefined;
-
   return (
     <PageLayout
       logo={
@@ -41,7 +36,6 @@ export function Layout() {
           <span>Proofolio</span>
         </Link>
       }
-      nav={nav}
       logoutAction={logoutAction}
       {...(className ? { className } : {})}
     >
@@ -50,9 +44,15 @@ export function Layout() {
   );
 }
 
-/** The login page has its own look; the preview page is wide enough for the desktop frame. */
+/**
+ * Sign in, My sites and the new site steps are full-screen scenes;
+ * the preview page is wide enough for the desktop frame.
+ */
 function layoutClass(pathname: string): string | undefined {
-  if (pathname === "/login") return "page-layout--login";
-  if (/^\/websites\/[^/]+\/preview$/.test(pathname)) return "page-layout--wide";
+  if (pathname === "/login") return "page-layout--login page-layout--scene";
+  if (pathname === HOME_PATH || pathname === "/new" || pathname.startsWith("/jobs/")) {
+    return "page-layout--scene";
+  }
+  if (/^\/websites\/[^/]+\/preview$/.test(pathname)) return "page-layout--wide page-layout--scene";
   return undefined;
 }

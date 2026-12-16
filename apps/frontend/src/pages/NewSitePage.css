@@ -1,0 +1,117 @@
+/*
+ * The sources step of a new site, as a full-screen scene: a huge two-line title and the steps on
+ * the left, the form in a frosted panel on the right. (The design step has its own layout.)
+ */
+.page-layout--scene .page-layout__main:has(> .new-site) {
+  width: 100%;
+  margin: 0;
+}
+
+.new-site {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
+  align-items: start;
+  gap: clamp(2rem, 5vw, 5rem);
+  min-height: calc(100vh - 4.5rem);
+  min-height: calc(100dvh - 4.5rem);
+  padding: clamp(1.5rem, 5vh, 3rem) clamp(1rem, 6vw, 6rem) var(--space-7);
+  color: var(--showcase-ink);
+}
+
+.new-site__head--sources {
+  position: sticky;
+  top: clamp(1.5rem, 5vh, 3rem);
+  display: grid;
+  gap: clamp(1rem, 2.5vh, 1.75rem);
+  min-width: 0;
+}
+
+.new-site__head--sources .stepper {
+  flex-wrap: wrap;
+}
+
+.new-site__title {
+  display: grid;
+  margin: 0;
+  font-size: clamp(2.75rem, min(5.2vw, 12vh), 8rem);
+  font-weight: 900;
+  letter-spacing: -0.05em;
+  line-height: 0.86;
+  text-transform: uppercase;
+}
+
+.new-site__title > span {
+  white-space: nowrap;
+}
+
+.new-site__title-outline {
+  color: transparent;
+  -webkit-text-stroke: 2px var(--showcase-ink);
+}
+
+.new-site__lead {
+  max-width: 34rem;
+  margin: 0;
+  font-size: clamp(1rem, 2vh, 1.15rem);
+  line-height: 1.5;
+  opacity: 0.85;
+}
+
+.new-site__how {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  font-weight: 700;
+}
+
+.new-site__how strong {
+  display: inline-block;
+  width: 2.5rem;
+  color: var(--showcase-accent);
+}
+
+.new-site__panel {
+  padding: clamp(1.5rem, 3vw, 2.5rem);
+  border: 1px solid color-mix(in srgb, var(--showcase-ink) 16%, transparent);
+  border-radius: 1.5rem;
+  background: color-mix(in srgb, var(--showcase-ink) 7%, transparent);
+  box-shadow:
+    0 2.5rem 5rem rgb(0 0 0 / 35%),
+    0 0 6rem color-mix(in srgb, var(--showcase-accent) 18%, transparent);
+  backdrop-filter: blur(18px) saturate(1.3);
+  animation: new-site-panel-in 800ms 150ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.new-site__panel .source-form {
+  max-width: none;
+  gap: var(--space-5);
+}
+
+@keyframes new-site-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(2rem) rotate(1.5deg);
+  }
+}
+
+@media (max-width: 60rem) {
+  .new-site {
+    grid-template-columns: 1fr;
+  }
+
+  .new-site__head--sources {
+    position: static;
+  }
+
+  .new-site__title {
+    font-size: clamp(2.75rem, 13vw, 5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .new-site__panel {
+    animation: none;
+  }
+}

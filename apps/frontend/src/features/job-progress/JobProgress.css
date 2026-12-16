@@ -73,3 +73,132 @@
 .job-progress__actions a.button {
   text-decoration: none;
 }
+
+/* On the scene (the job page): the status large, each source as its own row with a live dot. */
+.job-page {
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  align-items: center;
+  min-height: calc(100dvh - 4.5rem);
+}
+
+.job-page__head {
+  display: grid;
+  gap: clamp(1rem, 2.5vh, 1.75rem);
+  min-width: 0;
+}
+
+.job-page__lead {
+  max-width: 32rem;
+  margin: 0;
+  font-size: 1.1rem;
+  line-height: 1.5;
+  opacity: 0.85;
+}
+
+.job-page .job-progress {
+  max-width: none;
+}
+
+.job-page .job-progress__status {
+  gap: var(--space-3);
+  font-size: clamp(1.35rem, 2.4vw, 1.9rem);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+.job-page .job-progress__spinner {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-width: 3px;
+  border-color: var(--showcase-accent);
+  border-right-color: transparent;
+}
+
+.job-page .stepper {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.job-page .stepper__step {
+  gap: var(--space-3);
+  padding: 0.75rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--showcase-ink) 16%, transparent);
+  border-radius: 1rem;
+  color: color-mix(in srgb, var(--showcase-ink) 60%, transparent);
+  background: color-mix(in srgb, var(--showcase-ink) 5%, transparent);
+  font-weight: 700;
+}
+
+.job-page .stepper__marker {
+  border-color: color-mix(in srgb, var(--showcase-ink) 35%, transparent);
+}
+
+.job-page .stepper__step--active {
+  border-color: color-mix(in srgb, var(--showcase-accent) 70%, transparent);
+  color: var(--showcase-ink);
+  background: color-mix(in srgb, var(--showcase-accent) 14%, transparent);
+}
+
+.job-page .stepper__step--active .stepper__marker {
+  border-color: var(--showcase-accent);
+  color: var(--showcase-bg);
+  background: var(--showcase-accent);
+  box-shadow: 0 0 0 0 var(--showcase-accent);
+  animation: job-page-ping 1.6s ease-out infinite;
+}
+
+.job-page .stepper__step--done {
+  color: var(--showcase-ink);
+}
+
+.job-page .stepper__step--done .stepper__marker {
+  border-color: #3ddc84;
+  color: #0b2a17;
+  background: #3ddc84;
+}
+
+.job-page .stepper__step--failed {
+  border-color: #ff9b9b;
+  color: var(--showcase-ink);
+}
+
+.job-page .stepper__step--failed .stepper__marker {
+  border-color: #ff6b6b;
+  color: #2a0b0b;
+  background: #ff6b6b;
+}
+
+.job-page .job-progress__warning {
+  border-color: color-mix(in srgb, var(--showcase-accent) 55%, transparent);
+  border-radius: 1rem;
+  color: var(--showcase-ink);
+  background: color-mix(in srgb, var(--showcase-accent) 10%, transparent);
+}
+
+.job-page .job-progress__reference {
+  color: color-mix(in srgb, var(--showcase-ink) 65%, transparent);
+}
+
+@keyframes job-page-ping {
+  70% {
+    box-shadow: 0 0 0 0.7rem transparent;
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+@media (max-width: 60rem) {
+  .job-page {
+    grid-template-columns: 1fr;
+    align-items: start;
+    min-height: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .job-page .stepper__step--active .stepper__marker {
+    animation: none;
+  }
+}
