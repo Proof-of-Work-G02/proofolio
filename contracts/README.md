@@ -123,9 +123,10 @@ System Spec §6–§7).
 | `GET /api/jobs/{jobId}` | | `200 JobStatusResponse` | 401, 404 |
 | `POST /api/jobs/{jobId}/retry` | no body | `202 JobStatusResponse` | 409 `JOB_NOT_RETRYABLE` |
 | `GET /api/templates` | | `200 TemplateListResponse` | 401 |
-| `GET /api/websites` | | `200 WebsiteListResponse` | 401 |
+| `GET /api/websites` | | `200 WebsiteListResponse` | 401, 503 |
 | `GET /api/websites/{id}/preview` | | `200 WebsitePreview` | 404, 409 `NOT_READY` |
 | `POST /api/websites/{id}/publish` | `PublishRequest` | `202 PublishResponse` (`PUBLISHING`), `200` once `PUBLISHED` | 409 `SLUG_TAKEN` / `SLUG_CONFLICT`, 422 |
+| `GET /internal/websites` | signed, user in `X-Actor-User-Id` | `200 InternalWebsiteListResponse` | 401 |
 | `GET /internal/websites/{id}/preview` | signed | `200 WebsitePreview` | |
 | `POST /internal/websites/{id}/publish` | signed, `PublishRequest` | `202`/`200 PublishResponse` | 409 |
 | `POST /internal/websites/{id}/retry-generation` | signed | `200`, no body | 409 `JOB_NOT_RETRYABLE` |

@@ -13,6 +13,23 @@ servers:
 security:
   - serviceSignature: []
 paths:
+  /internal/websites:
+    get:
+      operationId: listInternalWebsites
+      description: >-
+        The acting user's websites, newest first (HTTP API Contracts §4.4). Backs
+        GET /api/websites; Core adds the jobId of each profileId. The user is the signed
+        X-Actor-User-Id header, like the other internal calls; no query parameters.
+      parameters:
+        - $ref: "#/components/parameters/ActorUserId"
+        - $ref: "#/components/parameters/ServiceTimestamp"
+      responses:
+        "200":
+          description: Possibly empty list.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/http/internal-website-list-response.schema.json" }
+        "401": { $ref: "#/components/responses/Error" }
   /internal/websites/{websiteId}/preview:
     get:
       operationId: getInternalWebsitePreview

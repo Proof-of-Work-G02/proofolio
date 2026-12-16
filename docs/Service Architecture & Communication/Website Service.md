@@ -425,6 +425,7 @@ The following endpoints are used for communication between the Core Backend Serv
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
+| `GET` | `/internal/websites` | List the acting user's websites, newest first (HTTP API Contracts §4.4) |
 | `GET` | `/internal/websites/{websiteId}/preview` | Retrieve the generated website draft for preview |
 | `POST` | `/internal/websites/{websiteId}/publish` | Accept publication of the approved website under the selected unique subdomain (returns `202`) |
 | `POST` | `/internal/websites/{websiteId}/retry-generation` | Reset a failed generation so it can be retried |

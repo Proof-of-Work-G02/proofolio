@@ -122,6 +122,7 @@ paths:
             application/json:
               schema: { $ref: "../schemas/http/website-list-response.schema.json" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
   /api/websites/{websiteId}/preview:
     get:
       tags: [websites]
@@ -223,6 +224,11 @@ components:
           schema: { $ref: "../schemas/http/error-response.schema.json" }
     FileTooLarge:
       description: FILE_TOO_LARGE.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/http/error-response.schema.json" }
+    ServiceUnavailable:
+      description: SERVICE_UNAVAILABLE (the Website Service is unreachable or answered outside its contract).
       content:
         application/json:
           schema: { $ref: "../schemas/http/error-response.schema.json" }
