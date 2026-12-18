@@ -77,8 +77,11 @@ try {
 | `listWebsites`      | `GET /api/websites`                      |
 | `getWebsitePreview` | `GET /api/websites/{websiteId}/preview`  |
 | `publishWebsite`    | `POST /api/websites/{websiteId}/publish` |
+| `updateWebsiteSection` | `PUT /api/websites/{websiteId}/sections/{sectionId}` |
+| `unpublishWebsite`  | `POST /api/websites/{websiteId}/unpublish` |
+| `deleteWebsite`     | `DELETE /api/websites/{websiteId}` |
 
-- Every call sends the session cookie. POST calls also send `X-CSRF-Token`.
+- Every call sends the session cookie. POST, PUT and DELETE calls also send `X-CSRF-Token`.
 - A non-2xx answer throws `ApiError` with `status`, `code` (from the error-code enum), `message` (safe to show), `requestId`, `details` (422) and `retryAfterSeconds` (429). Branch on `code`, never on `message`. No answer at all throws `NetworkError`. An aborted call rejects with the signal's reason.
 - Nothing is retried automatically. `POST /api/jobs` must never be (Communication Standards §6.5).
 - **CSRF token:** the shared in-memory `AuthClient` implements `CsrfTokenSource`; its `getToken()` reuses the `csrfToken` from `GET /auth/me`. The standalone `createAuthMeCsrfSource` remains available for focused API-client tests.

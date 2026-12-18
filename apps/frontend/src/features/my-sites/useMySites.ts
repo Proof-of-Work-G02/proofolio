@@ -25,7 +25,10 @@ export type MySitesState =
       problem: string | null;
     };
 
-export type MySitesClient = Pick<ApiClient, "listWebsites" | "listTemplates">;
+export type MySitesClient = Pick<
+  ApiClient,
+  "listWebsites" | "listTemplates" | "unpublishWebsite" | "deleteWebsite"
+>;
 
 function errorMessage(error: unknown): { message: string; requestId: string | null } {
   if (isApiError(error)) return { message: error.message, requestId: error.requestId };
@@ -111,5 +114,8 @@ export function useMySites(client: MySitesClient) {
     setRun((value) => value + 1);
   }, []);
 
-  return { state, reload };
+  /** Fetch again after a change, keeping the current list on screen. */
+  const refresh = useCallback(() => setRun((value) => value + 1), []);
+
+  return { state, reload, refresh };
 }

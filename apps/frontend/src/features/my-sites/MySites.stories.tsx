@@ -11,6 +11,9 @@ const answering = (websites: WebsiteListResponse | ApiError): MySitesClient => (
   listWebsites: () =>
     websites instanceof ApiError ? Promise.reject(websites) : Promise.resolve(websites),
   listTemplates: () => Promise.resolve(fixtures.templateListResponse),
+  unpublishWebsite: (websiteId) =>
+    Promise.resolve({ websiteId, slug: "alex-popescu", status: "PREVIEW_READY" }),
+  deleteWebsite: () => Promise.resolve(),
 });
 
 const meta = {

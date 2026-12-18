@@ -7,6 +7,7 @@ import type {
   TemplateListResponse,
   WebsiteListResponse,
   WebsitePreview,
+  WebsiteUnpublishResponse,
 } from "@proofolio/contract-types";
 import type { CsrfTokenSource } from "./csrf.ts";
 import { ApiError, NetworkError, toApiError } from "./errors.ts";
@@ -57,6 +58,13 @@ export interface ApiClient {
     body: SectionUpdateRequest,
     options?: RequestOptions,
   ): Promise<WebsitePreview>;
+  /**
+   * POST /api/websites/{websiteId}/unpublish (unpublishWebsite). Takes a published site
+   * offline; it becomes a draft again and keeps its slug. 409 NOT_READY when not published.
+   */
+  unpublishWebsite(websiteId: string, options?: RequestOptions): Promise<WebsiteUnpublishResponse>;
+  /** DELETE /api/websites/{websiteId} (deleteWebsite). 409 NOT_READY while it is being built. */
+  deleteWebsite(websiteId: string, options?: RequestOptions): Promise<void>;
 }
 
 /** Multipart fields of POST /api/jobs. */
@@ -89,7 +97,7 @@ export interface ApiClientOptions {
   onUnauthenticated?: (error: ApiError) => void;
 }
 
-type Method = "GET" | "POST" | "PUT";
+type Method = "GET" | "POST" | "PUT" | "DELETE";
 
 interface SendOptions extends RequestOptions {
   body?: FormData | object;
@@ -135,6 +143,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       if (response.status === 401) options.onUnauthenticated?.(error);
       throw error;
     }
+    if (response.status === 204) return undefined as T;
     try {
       return (await response.json()) as T;
     } catch {
@@ -186,6 +195,12 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         ...opts,
         body,
       });
+    },
+    unpublishWebsite(websiteId, opts) {
+      return send("POST", `/websites/${id(websiteId)}/unpublish`, opts);
+    },
+    deleteWebsite(websiteId, opts) {
+      return send("DELETE", `/websites/${id(websiteId)}`, opts);
     },
   };
 }

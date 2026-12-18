@@ -21,6 +21,12 @@ function readJobId(state: unknown): string | undefined {
   return undefined;
 }
 
+/** An unpublished site's address, handed over by My sites. */
+function readSlug(state: unknown): string {
+  if (typeof state !== "object" || state === null || !("slug" in state)) return "";
+  return typeof state.slug === "string" ? state.slug : "";
+}
+
 /** Message shown when My sites (FE-34) sends a PUBLISH_FAILED site here to retry. */
 const EARLIER_PUBLISH_FAILED = "Your last publish didn't finish. Your draft is safe.";
 
@@ -36,15 +42,17 @@ interface WorkspaceProps {
   websiteId: string;
   initialJobId?: string;
   earlierFailure?: PublishFailure | null;
+  reservedSlug?: string;
 }
 
 function WebsitePreviewWorkspace({
   websiteId,
   initialJobId,
   earlierFailure = null,
+  reservedSlug = "",
 }: WorkspaceProps) {
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [lastSlug, setLastSlug] = useState(earlierFailure?.slug ?? "");
+  const [lastSlug, setLastSlug] = useState(earlierFailure?.slug ?? reservedSlug);
   const [publishFailure, setPublishFailure] = useState<PublishFailure | null>(earlierFailure);
   const [published, setPublished] = useState<PublishSuccess | null>(null);
   const [copied, setCopied] = useState(false);
@@ -171,6 +179,7 @@ export function WebsitePreviewPage() {
       websiteId={websiteId}
       {...(initialJobId ? { initialJobId } : {})}
       earlierFailure={earlierFailure}
+      reservedSlug={readSlug(location.state)}
     />
   );
 }

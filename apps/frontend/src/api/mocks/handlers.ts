@@ -277,6 +277,20 @@ export const handlers = [
     HttpResponse.json(previewWithEdits(String(params.websiteId))),
   ),
 
+  http.post(`${api}/websites/:websiteId/unpublish`, ({ request, params }) => {
+    const rejected = csrfRejected(request);
+    if (rejected) return rejected;
+    return HttpResponse.json({
+      websiteId: String(params.websiteId),
+      slug: "alex-popescu",
+      status: "PREVIEW_READY",
+    });
+  }),
+
+  http.delete(`${api}/websites/:websiteId`, ({ request }) => {
+    return csrfRejected(request) ?? new HttpResponse(null, { status: 204 });
+  }),
+
   http.put(`${api}/websites/:websiteId/sections/:sectionId`, async ({ request, params }) => {
     const rejected = csrfRejected(request);
     if (rejected) return rejected;
