@@ -64,6 +64,7 @@ export function SectionEditor({ preview, onSaved, onClose, client = api }: Secti
   const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const focusNewItem = useRef(false);
   const titleId = useId();
 
   const section = sections.find((s: Section) => s.id === selectedId);
@@ -79,6 +80,14 @@ export function SectionEditor({ preview, onSaved, onClose, client = api }: Secti
     dialogRef.current?.focus();
     return () => previous?.focus();
   }, []);
+
+  // A new entry is added below the fold: move to it so the user can type right away.
+  useEffect(() => {
+    if (!focusNewItem.current) return;
+    focusNewItem.current = false;
+    const items = dialogRef.current?.querySelectorAll(".section-editor__item");
+    items?.[items.length - 1]?.querySelector<HTMLElement>("input, textarea")?.focus();
+  });
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -264,7 +273,10 @@ export function SectionEditor({ preview, onSaved, onClose, client = api }: Secti
                   ))}
                   <Button
                     variant="secondary"
-                    onClick={() => update({ ...state, items: [...state.items, emptyItem(def)] })}
+                    onClick={() => {
+                      update({ ...state, items: [...state.items, emptyItem(def)] });
+                      focusNewItem.current = true;
+                    }}
                   >
                     Add a {def.items.noun}
                   </Button>

@@ -117,6 +117,8 @@ describe("SectionEditor", () => {
     const before = screen.getAllByRole("group").length;
     await user.click(screen.getByRole("button", { name: "Add a project" }));
     expect(screen.getAllByRole("group")).toHaveLength(before + 1);
+    const added = screen.getAllByRole("group")[before] as HTMLElement;
+    expect(within(added).getAllByRole("textbox")[0]).toHaveFocus();
     await user.click(screen.getByRole("button", { name: `Remove project ${before + 1}` }));
     expect(screen.getAllByRole("group")).toHaveLength(before);
   });
