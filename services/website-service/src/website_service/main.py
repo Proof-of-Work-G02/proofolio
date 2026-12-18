@@ -22,6 +22,7 @@ from website_service import metrics
 from website_service.config import Settings
 from website_service.consumer import Generator, ProfileReadyConsumer
 from website_service.db_models import WebsiteOutbox
+from website_service.edit import router as edit_router
 from website_service.generation import RESULTS_QUEUE, GenerationStore
 from website_service.metrics import HTTP_REQUESTS, SERVICE
 from website_service.preview import router as preview_router
@@ -239,6 +240,7 @@ def create_app(settings: Settings, generator: Generator = generate_draft) -> Fas
     app.state.settings = settings
     app.add_middleware(RequestContextMiddleware)
     app.include_router(preview_router)
+    app.include_router(edit_router)
     app.include_router(publish_router)
     app.include_router(retry_router)
     app.include_router(websites_router)
