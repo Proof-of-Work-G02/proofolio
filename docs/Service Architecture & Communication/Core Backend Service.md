@@ -468,6 +468,8 @@ The following endpoints describe the Core Backend API responsibilities. Routes, 
 | `POST` | `/api/websites/{websiteId}/publish` | Authenticate and forward a signed publish request (returns `202` on acceptance) |
 | `POST` | `/api/jobs/{jobId}/retry` | Retry a failed job (valid only for a `FAILED` job with `retryable = true`) |
 | `GET` | `/api/websites` | List the signed-in user's websites ("My sites") |
+| `POST` | `/api/websites/{websiteId}/unpublish` | Take a published website offline, back to draft |
+| `DELETE` | `/api/websites/{websiteId}` | Delete a website |
 | `DELETE` | `/api/me` | Delete the user's data: sessions, OAuth accounts, jobs, tasks, results, profiles, websites, and the S3 objects under the user's keys |
 
 **POST — Create Processing Job**
@@ -505,6 +507,10 @@ If the requested slug is already taken, the Website Service returns `409 Conflic
 **GET — My sites**
 
 Returns the signed-in user's websites (status, slug, public URL) from the Website Service.
+
+**POST — Unpublish and DELETE — Website**
+
+Core validates the session, CSRF token and ownership, then forwards the signed request to the Website Service (HTTP API Contracts §3.7 and §3.8).
 
 **DELETE — My data**
 

@@ -1600,3 +1600,17 @@ export interface WebsitePublishRequested {
    */
   slug: string;
 }
+/**
+ * 200 for POST .../unpublish: the website is offline and a draft again; the slug stays reserved for it. HTTP API Contracts §3.7.
+ */
+export interface WebsiteUnpublishResponse {
+  /**
+   * Opaque identifier. Never parse or derive meaning from it.
+   */
+  websiteId: string;
+  /**
+   * Subdomain slug: lowercase letters, digits and hyphens, a valid DNS label of at most 63 characters. Website Service doc.
+   */
+  slug: string;
+  status: "PREVIEW_READY";
+}

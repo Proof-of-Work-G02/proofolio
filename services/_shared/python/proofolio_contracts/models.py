@@ -1163,6 +1163,24 @@ class WebsiteSummary(BaseModel):
     )
 
 
+class WebsiteUnpublishResponse(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    websiteId: str = Field(
+        ...,
+        description='Opaque identifier. Never parse or derive meaning from it.',
+        max_length=128,
+        min_length=1,
+    )
+    slug: str = Field(
+        ...,
+        description='Subdomain slug: lowercase letters, digits and hyphens, a valid DNS label of at most 63 characters. Website Service doc.',
+        pattern='^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$',
+    )
+    status: Literal['PREVIEW_READY']
+
+
 class WorkExperience(BaseModel):
     model_config = ConfigDict(
         extra='forbid',

@@ -73,8 +73,10 @@ cross-origin frontend calls must send credentials; Core's CORS allowlist uses
 | POST | `/api/websites/{websiteId}/publish` | Publish an approved website (asynchronous) |
 | POST | `/api/jobs/{jobId}/retry` | Retry a failed job |
 | GET | `/api/websites` | List the signed-in user's websites ("My sites") |
+| POST | `/api/websites/{websiteId}/unpublish` | Take a published website offline and back to draft |
+| DELETE | `/api/websites/{websiteId}` | Delete a website |
 
-All six endpoints require an authenticated user.
+All of these endpoints require an authenticated user.
 
 ### 3.1 POST /api/jobs
 
@@ -304,7 +306,7 @@ A repeat for the same website and slug returns `202` while `PUBLISHING`, and `20
 
 **Conflict Response — 409 Conflict**
 
-Returned (`SLUG_TAKEN`) when the requested subdomain is already assigned to another website or user. Returned (`SLUG_CONFLICT`) when the website is already published under a different slug (no renaming in version 1).
+Returned (`SLUG_TAKEN`) when the requested subdomain is already assigned to another website or user. Returned (`SLUG_CONFLICT`) when the website is already published, or was published before being unpublished (§3.7), under a different slug (no renaming in version 1).
 
 Subdomain uniqueness must be enforced through a PostgreSQL `UNIQUE` constraint.
 
@@ -350,6 +352,48 @@ Lists the signed-in user's websites for the "My sites" page: website identifier,
 
 **Error Response — 503 Service Unavailable:** `SERVICE_UNAVAILABLE` when the Website Service is unreachable or answers outside its contract.
 
+### 3.7 POST /api/websites/{websiteId}/unpublish
+
+**Purpose**
+
+Takes a published website offline and turns it back into a draft the owner can edit and publish again.
+
+**Request:** no body. Session and CSRF token required.
+
+**Processing Behavior**
+
+1. Authenticate the user and verify website ownership.
+2. Forward the request to the Website Service (`POST /internal/websites/{websiteId}/unpublish`, §4.5).
+
+**Success Response — 200 OK:** `WebsiteUnpublishResponse`: `{ websiteId, slug, status: "PREVIEW_READY" }`. The public address stops serving the site. The slug stays reserved for this website, so publishing again must use the same slug (`409 SLUG_CONFLICT` otherwise, §3.4). The owner's newer website may still take the slug over.
+
+**Error Responses**
+
+- `404 NOT_FOUND`: unknown website.
+- `409 NOT_READY`: the website is not `PUBLISHED`, or its job has not reached `PUBLISHED` yet.
+- `503 SERVICE_UNAVAILABLE`: the published files could not be removed or the Website Service is unreachable. The site keeps its status; repeating the request is safe.
+
+### 3.8 DELETE /api/websites/{websiteId}
+
+**Purpose**
+
+Permanently deletes one website: its draft and, if it has published files, the public site.
+
+**Request:** no body. Session and CSRF token required.
+
+**Processing Behavior**
+
+1. Authenticate the user and verify website ownership.
+2. Forward the request to the Website Service (`DELETE /internal/websites/{websiteId}`, §4.6).
+
+**Success Response — 204 No Content.** The website no longer appears in `GET /api/websites` and its slug is free. The job, the unified profile and the uploaded sources are kept (they are removed by account deletion). There is no undo, so the frontend asks for confirmation first.
+
+**Error Responses**
+
+- `404 NOT_FOUND`: unknown website (also when it was already deleted).
+- `409 NOT_READY`: the website is `GENERATING` or `PUBLISHING`.
+- `503 SERVICE_UNAVAILABLE`: as in §3.7; nothing is deleted.
+
 ## 4. Internal API — Core Backend ↔ Website Service
 
 **Base path:** `/internal`
@@ -363,6 +407,8 @@ These endpoints are accessible only to authorized backend components.
 | PUT | `/internal/websites/{websiteId}/sections/{sectionId}` | Replace one section of the draft |
 | POST | `/internal/websites/{websiteId}/publish` | Publish approved website |
 | POST | `/internal/websites/{websiteId}/retry-generation` | Reset a failed generation so it can be retried |
+| POST | `/internal/websites/{websiteId}/unpublish` | Take a published website offline |
+| DELETE | `/internal/websites/{websiteId}` | Delete a website |
 
 ### 4.1 GET /internal/websites/{websiteId}/preview
 
@@ -448,6 +494,20 @@ Returns `200 OK`. Returns `409 Conflict` when the website is not in `GENERATION_
 Lists the websites of the user Core acts for, newest first. The user is the signed `X-Actor-User-Id` header, as in the other internal calls; there are no query parameters, so one user cannot ask for another user's list.
 
 **Response — 200 OK:** `InternalWebsiteListResponse`: `{ websites: [{ websiteId, profileId, status, templateId, slug?, url?, createdAt, updatedAt }] }`, possibly empty. `slug` is present once reserved; `url` is present only while `status` is `PUBLISHED`. The Website Service does not own `jobId`; Core resolves it from `profileId` (§3.6).
+
+### 4.5 POST /internal/websites/{websiteId}/unpublish
+
+**Producer / Caller:** Core Backend Service  
+**Consumer:** Website Service
+
+Checks the signed actor and ownership, locks the website row and requires status `PUBLISHED`. In one PostgreSQL transaction it invokes the Core-owned `core.unpublish_website` routine (job `PUBLISHED → PREVIEW_READY`), removes the published files under `{slug}/` (`index.html` first) and sets the website to `PREVIEW_READY` with `s3_path` cleared. `published_url` is kept to record that the slug was published and cannot be renamed. If removing the files fails, the transaction rolls back and the response is `503`. Returns `200` with `WebsiteUnpublishResponse`. No SQS event is sent.
+
+### 4.6 DELETE /internal/websites/{websiteId}
+
+**Producer / Caller:** Core Backend Service  
+**Consumer:** Website Service
+
+Checks the signed actor and ownership, locks the website row and rejects `GENERATING` and `PUBLISHING` with `409 NOT_READY`. It removes the published files under `{slug}/` when the row still holds a slug, then deletes the row. An `UNPUBLISHED` website holds no slug, so files that now belong to another website are never touched. Returns `204`. No SQS event is sent.
 
 ## 5. Authentication and Authorization
 

@@ -245,7 +245,7 @@ The Website Publisher Module then:
 4. Updates the website status, S3 location and public URL in PostgreSQL.
 5. Sends `website.published` to the Amazon SQS `processing-results` queue. On failure it sends `website.failed` with `stage = WEBSITE_PUBLISHING`; the website becomes `PUBLISH_FAILED` and the job returns to `PREVIEW_READY` so the user can try again.
 
-The Core Backend Service consumes the result event and makes the published website URL available to the Frontend, which learns it by polling the job status. Published sites are also listed under "My sites" (`GET /api/websites`).
+The Core Backend Service consumes the result event and makes the published website URL available to the Frontend, which learns it by polling the job status. Published sites are also listed under "My sites" (`GET /api/websites`). From "My sites" the owner can unpublish a live site, which turns it back into an editable draft with the same address, or delete a website after confirming. The preview page has a "Back to my sites" link; leaving it keeps the draft unchanged.
 
 **Subdomain Uniqueness**
 

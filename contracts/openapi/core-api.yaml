@@ -207,6 +207,49 @@ paths:
               schema: { $ref: "../schemas/http/error-response.schema.json" }
         "422": { $ref: "#/components/responses/ValidationError" }
         "429": { $ref: "#/components/responses/RateLimited" }
+  /api/websites/{websiteId}/unpublish:
+    post:
+      tags: [websites]
+      operationId: unpublishWebsite
+      summary: Take a published website offline and back to draft
+      parameters:
+        - $ref: "#/components/parameters/WebsiteId"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200":
+          description: Offline; the website is PREVIEW_READY and keeps its slug.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/http/website-unpublish-response.schema.json" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: NOT_READY (the website is not published).
+          content:
+            application/json:
+              schema: { $ref: "../schemas/http/error-response.schema.json" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/websites/{websiteId}:
+    delete:
+      tags: [websites]
+      operationId: deleteWebsite
+      summary: Permanently delete a website and its published files
+      parameters:
+        - $ref: "#/components/parameters/WebsiteId"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "204":
+          description: Deleted.
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: NOT_READY (the website is being generated or published).
+          content:
+            application/json:
+              schema: { $ref: "../schemas/http/error-response.schema.json" }
+        "429": { $ref: "#/components/responses/RateLimited" }
 components:
   securitySchemes:
     session:

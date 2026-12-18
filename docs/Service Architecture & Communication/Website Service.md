@@ -97,6 +97,7 @@ Responsible for publishing approved websites under unique user subdomains.
 - Subdomain uniqueness is enforced at the database level.
 - The slug is selected and reserved during website publishing, not during user registration.
 - A user may transfer the slug of an older website they own to a newer website. The older website becomes `UNPUBLISHED`. A website in `PUBLISHING` keeps its reservation. Renaming a published slug is unsupported in version 1.
+- The owner may unpublish a `PUBLISHED` website (back to `PREVIEW_READY`, files removed, slug kept) or delete a website (files and row removed). See HTTP API Contracts §4.5 and §4.6. The service needs `s3:DeleteObject` and `s3:ListBucket` on the published bucket for this.
 
 **Example:**
 

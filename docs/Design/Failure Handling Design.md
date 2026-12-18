@@ -271,7 +271,7 @@ Owner: Website Service. Generation, publication completion, and failure are sync
 | `PREVIEW_READY` | Draft stored and valid | No |
 | `PUBLISHING` | Slug reserved, assets being uploaded | No |
 | `PUBLISH_FAILED` | Publishing failed after slug reservation | No (can be retried) |
-| `PUBLISHED` | Static files uploaded, URL live | Yes |
+| `PUBLISHED` | Static files uploaded, URL live | No (the owner may unpublish) |
 | `UNPUBLISHED` | The site released its slug in a takeover | Yes |
 
 Additional columns: `generation_lease_expires_at`, `error_code`, `error_message`.
@@ -303,7 +303,9 @@ Notes:
 - `FAILED` is reachable from any non-terminal state. From `PROCESSING` it happens only for a CV failure, a timeout, or when no required task can complete. An optional-source failure does not move the job to `FAILED` (§6.2).
 - Under the BE-20 proposal in §6.3, the Website Service invokes the Core-owned routine to compare-and-set the authorized job from `PREVIEW_READY` to `PUBLISHING` in the same transaction as the slug reservation, website updates, and outbox insert. If the compare-and-set rejects the new attempt or another step fails, the transaction rolls back.
 - A failure during publishing returns the job to `PREVIEW_READY` and the website to `PUBLISH_FAILED`. The draft is still fine, so the user does not lose it. The job is **not** `FAILED` in this case. (Confirmed.)
-- `PUBLISHED` and `FAILED` accept no further transitions, except the user-initiated retry in §8.
+- `PUBLISHED` and `FAILED` accept no further transitions, except the user-initiated retry in §8 and the user-initiated unpublish below.
+- Unpublish (HTTP API Contracts §3.7) moves the website `PUBLISHED → PREVIEW_READY` and the job `PUBLISHED → PREVIEW_READY` in one transaction. A redelivered `website.published` for that job is ignored, because the job is no longer `PUBLISHING`.
+- Delete (§3.8) removes the website row from any status except `GENERATING` and `PUBLISHING`. The job keeps its status.
 
 **Watchdog.** A scheduled job in Core checks `status_changed_at` and fails jobs that stay in a non-terminal state too long.
 
