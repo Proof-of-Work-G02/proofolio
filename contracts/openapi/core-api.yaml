@@ -230,6 +230,11 @@ paths:
             application/json:
               schema: { $ref: "../schemas/http/error-response.schema.json" }
         "429": { $ref: "#/components/responses/RateLimited" }
+        "503":
+          description: SERVICE_UNAVAILABLE (nothing was changed; safe to repeat).
+          content:
+            application/json:
+              schema: { $ref: "../schemas/http/error-response.schema.json" }
   /api/websites/{websiteId}:
     delete:
       tags: [websites]
@@ -250,6 +255,11 @@ paths:
             application/json:
               schema: { $ref: "../schemas/http/error-response.schema.json" }
         "429": { $ref: "#/components/responses/RateLimited" }
+        "503":
+          description: SERVICE_UNAVAILABLE (nothing was changed; safe to repeat).
+          content:
+            application/json:
+              schema: { $ref: "../schemas/http/error-response.schema.json" }
 components:
   securitySchemes:
     session:

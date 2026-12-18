@@ -319,9 +319,10 @@ HTTP APIs follow consistent REST conventions.
 | --- | --- |
 | GET | Retrieve resources without modifying their state |
 | POST | Create jobs or initiate business operations |
-| DELETE | Remove the caller's own account and data (`DELETE /api/me`) |
+| PUT | Replace one section of a website draft |
+| DELETE | Remove the caller's own account and data (`DELETE /api/me`) or one of their websites |
 
-The MVP does not use PUT or PATCH.
+The MVP does not use PATCH.
 
 ### 6.3 HTTP Status Codes
 

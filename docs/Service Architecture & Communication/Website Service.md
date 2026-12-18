@@ -428,8 +428,11 @@ The following endpoints are used for communication between the Core Backend Serv
 | --- | --- | --- |
 | `GET` | `/internal/websites` | List the acting user's websites, newest first (HTTP API Contracts §4.4) |
 | `GET` | `/internal/websites/{websiteId}/preview` | Retrieve the generated website draft for preview |
+| `PUT` | `/internal/websites/{websiteId}/sections/{sectionId}` | Replace one section of the draft |
 | `POST` | `/internal/websites/{websiteId}/publish` | Accept publication of the approved website under the selected unique subdomain (returns `202`) |
 | `POST` | `/internal/websites/{websiteId}/retry-generation` | Reset a failed generation so it can be retried |
+| `POST` | `/internal/websites/{websiteId}/unpublish` | Take a published website offline, back to draft |
+| `DELETE` | `/internal/websites/{websiteId}` | Delete the website and its published files |
 
 #### GET — Website Preview
 
@@ -477,7 +480,7 @@ The Core Backend Service sends an authorized publishing request containing the u
 }
 ```
 
-Publishing is idempotent for the same website and slug. A repeated request returns `202` while publishing and `200` with the public URL once published. For otherwise valid requests, publishing an `UNPUBLISHED` website or changing the slug of a `PUBLISHED` website returns `409 SLUG_CONFLICT`. Requesting a different slug while the website is `PUBLISHING` returns `409 NOT_READY`.
+Publishing is idempotent for the same website and slug. A repeated request returns `202` while publishing and `200` with the public URL once published. For otherwise valid requests, publishing an `UNPUBLISHED` website, or changing the slug of a website that is `PUBLISHED` or was published before being unpublished, returns `409 SLUG_CONFLICT`. Requesting a different slug while the website is `PUBLISHING` returns `409 NOT_READY`.
 
 When publication completes, the website becomes accessible at `https://stefan-dobrincu.ourdomain.com` and the result reaches the Core Backend Service through `website.published`.
 

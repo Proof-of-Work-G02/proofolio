@@ -234,7 +234,7 @@ The Website Service, on the publish request:
 1. Verifies the signature and timestamp and uses the signed actor identity.
 2. Validates the slug format and checks reserved subdomain names.
 3. Checks website ownership, the stored draft, and publication eligibility.
-4. Rejects the request with `409 SLUG_TAKEN` if another user holds the slug. An eligible takeover transfers the slug from an older website owned by the same user and marks that website `UNPUBLISHED`. A website in `PUBLISHING` keeps its reservation. Slugs cannot be renamed after the first publish.
+4. Rejects the request with `409 SLUG_TAKEN` if another user holds the slug. An eligible takeover transfers the slug from an older website owned by the same user and marks that website `UNPUBLISHED`. A website in `PUBLISHING` keeps its reservation. If the older website is an unpublished draft, it only loses the address and stays editable. Slugs cannot be renamed after the first publish.
 5. Under the [BE-20 proposal](Database%20Architecture/Database%20Architecture.md#42-website-service-ownership), invokes the Core-owned routine to move the authorized job from `PREVIEW_READY` to `PUBLISHING` in the same PostgreSQL transaction as slug reservation, website updates, and the `website.publish.requested` outbox insert. Any failure rolls back the transaction. The API returns `202 Accepted` after commit, and the outbox relay publishes the event.
 
 The Website Publisher Module then:

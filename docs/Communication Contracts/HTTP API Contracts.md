@@ -259,6 +259,7 @@ Lets the owner edit one section of the generated draft (for example `about`, or 
 - `404 NOT_FOUND`: unknown website or unknown `sectionId`.
 - `409 NOT_READY`: the website has no draft yet, or its status is not `PREVIEW_READY` or `PUBLISH_FAILED` (it is generating, publishing or already published).
 - `422 VALIDATION_ERROR`: `data` is not valid for the section's type, or the edited draft no longer matches the `WebsiteDraft` schema. The error `details` name the failing fields.
+- `503 SERVICE_UNAVAILABLE`: the Website Service is unreachable or answers outside its contract.
 
 Editing is allowed only while the draft is `PREVIEW_READY` or `PUBLISH_FAILED`. It does not change the website status. Repeating the same request is safe (the section is replaced with the same value). Concurrent edits to different sections do not overwrite each other; for the same section the last write wins.
 
@@ -386,7 +387,7 @@ Permanently deletes one website: its draft and, if it has published files, the p
 1. Authenticate the user and verify website ownership.
 2. Forward the request to the Website Service (`DELETE /internal/websites/{websiteId}`, §4.6).
 
-**Success Response — 204 No Content.** The website no longer appears in `GET /api/websites` and its slug is free. The job, the unified profile and the uploaded sources are kept (they are removed by account deletion). There is no undo, so the frontend asks for confirmation first.
+**Success Response — 204 No Content.** The website no longer appears in `GET /api/websites` and its slug is free. The job, the unified profile and the uploaded sources are kept (they are removed by account deletion). The job may still report the old `websiteId`, whose website endpoints then answer `404`, and a deleted website whose generation had failed can no longer be retried. A duplicate `profile.ready` delivered after the deletion would generate a new draft for the same profile. There is no undo, so the frontend asks for confirmation first.
 
 **Error Responses**
 
@@ -436,7 +437,7 @@ The Website Service reads the draft from PostgreSQL and returns the content need
 **Producer / Caller:** Core Backend Service  
 **Consumer:** Website Service
 
-Replaces `data` of one section in `websites.draft_content`. The Website Service checks the signed actor and ownership, locks the website row, requires status `PREVIEW_READY` or `PUBLISH_FAILED`, validates the whole edited draft against the `WebsiteDraft` schema, stores it and returns `WebsitePreview`. Errors: `404 NOT_FOUND` (website or section), `409 NOT_READY`, `422 VALIDATION_ERROR`. No SQS event is sent.
+Replaces `data` of one section in `websites.draft_content`. The Website Service checks the signed actor and ownership, locks the website row, requires status `PREVIEW_READY` or `PUBLISH_FAILED`, validates the whole edited draft against the `WebsiteDraft` schema, stores it and returns `WebsitePreview`. Errors: `404 NOT_FOUND` (website or section), `409 NOT_READY`, `422 VALIDATION_ERROR`. No SQS event is sent. Core answers `503 SERVICE_UNAVAILABLE` if this service is unreachable.
 
 ### 4.2 POST /internal/websites/{websiteId}/publish
 
