@@ -28,6 +28,7 @@ from core_backend.ingestion import InvalidFields, handle_invalid_fields
 from core_backend.ingestion import router as ingestion_router
 from core_backend.jobs import router as jobs_router
 from core_backend.logging import log_context, message_ids
+from core_backend.manage import router as manage_router
 from core_backend.middleware import (
     REQUEST_ID_HEADER,
     CoreCORSMiddleware,
@@ -279,6 +280,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(preview_router)
     app.include_router(publish_router)
     app.include_router(sections_router)
+    app.include_router(manage_router)
     app.include_router(templates_router)
 
     @app.get("/health")

@@ -13,6 +13,7 @@ from uuid import UUID, uuid4
 
 import httpx
 import pytest
+from botocore.exceptions import ClientError
 from fastapi.testclient import TestClient
 from proofolio_http_auth import sign_request
 from proofolio_outbox import OutboxRelay
@@ -498,3 +499,100 @@ def test_public_publish_relay_failure_retry_and_job_status(
         "url": url,
     }
     assert len(events(factory, site)) == 2
+
+
+class RecordingStorage:
+    def __init__(self, fail: bool = False) -> None:
+        self.deleted: list[str] = []
+        self.fail = fail
+
+    def delete(self, slug: str) -> None:
+        if self.fail:
+            raise ClientError({"Error": {"Code": "500"}}, "DeleteObject")
+        self.deleted.append(slug)
+
+
+def manage(
+    internal: TestClient, site: Site, method: str, suffix: str = ""
+) -> Any:
+    path = f"/internal/websites/{site.id}{suffix}"
+    timestamp = str(int(time.time()))
+    actor = str(site.actor.id)
+    return internal.request(
+        method,
+        path,
+        headers={
+            "X-Service-Timestamp": timestamp,
+            "X-Actor-User-Id": actor,
+            "X-Service-Signature": sign_request(
+                SECRET, method, path, timestamp, b"", actor
+            ),
+        },
+    )
+
+
+def make_published(factory: sessionmaker[Session], site: Site, slug: str) -> None:
+    with factory.begin() as db:
+        db.execute(
+            text(
+                "UPDATE website.websites SET status = 'PUBLISHED', slug = :slug, "
+                "published_url = :url, s3_path = :path WHERE id = :id"
+            ),
+            {
+                "slug": slug,
+                "url": f"https://{slug}.localtest.me",
+                "path": f"{slug}/",
+                "id": site.id,
+            },
+        )
+        db.execute(
+            text("UPDATE core.jobs SET status = 'PUBLISHED' WHERE id = :id"),
+            {"id": site.job_id},
+        )
+
+
+def test_unpublish_returns_to_draft_and_only_the_same_slug_can_be_republished(
+    internal: TestClient, factory: sessionmaker[Session]
+) -> None:
+    site = new_site(factory)
+    slug = f"off-{uuid4().hex}"
+    make_published(factory, site, slug)
+    storage = RecordingStorage(fail=True)
+    internal.app.state.site_storage = storage  # type: ignore[attr-defined]
+
+    assert manage(internal, site, "POST", "/unpublish").status_code == 503
+    assert state(factory, site) == ("PUBLISHED", "PUBLISHED", slug)
+
+    storage.fail = False
+    response = manage(internal, site, "POST", "/unpublish")
+    assert response.status_code == 200
+    assert response.json() == {
+        "websiteId": str(site.id),
+        "slug": slug,
+        "status": "PREVIEW_READY",
+    }
+    assert storage.deleted == [slug]
+    assert state(factory, site) == ("PREVIEW_READY", "PREVIEW_READY", slug)
+    assert manage(internal, site, "POST", "/unpublish").status_code == 409
+
+    status, body = request_publish(internal, site, f"new-{uuid4().hex}")
+    assert (status, body["error"]["code"]) == (409, "SLUG_CONFLICT")
+    assert request_publish(internal, site, slug)[0] == 202
+
+
+def test_delete_removes_the_row_and_files_but_not_while_busy(
+    internal: TestClient, factory: sessionmaker[Session]
+) -> None:
+    site = new_site(factory)
+    slug = f"gone-{uuid4().hex}"
+    storage = RecordingStorage()
+    internal.app.state.site_storage = storage  # type: ignore[attr-defined]
+    assert request_publish(internal, site, slug)[0] == 202
+    assert manage(internal, site, "DELETE").status_code == 409
+
+    make_published(factory, site, slug)
+    other = Site(site.id, site.job_id, new_actor(factory))
+    assert manage(internal, other, "DELETE").status_code == 404
+    assert manage(internal, site, "DELETE").status_code == 204
+    assert storage.deleted == [slug]
+    assert manage(internal, site, "DELETE").status_code == 404
