@@ -1163,7 +1163,7 @@ Confluence provides human-readable documentation, while the version-controlled J
 
 The following are deliberately not part of the v1 contracts:
 
-- Editing the unified profile or the website draft before publishing (preview is read-only).
+- Editing the unified profile before publishing. (The website draft can be edited one section at a time before publishing: HTTP API Contracts §3.3a. Adding, removing or reordering sections cannot.)
 - Profile photos and other user-uploaded media in the website draft.
 - Third-party or user-supplied templates; templates are versioned packages in the repository.
 - Slug renaming after the first publish.

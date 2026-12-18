@@ -134,7 +134,7 @@ Rules (all unless noted):
 
 1. **Omit empty sections.** If the profile has no education, the generator leaves out the `EDUCATION` section instead of emitting an empty one. This follows the docs' "never invent missing information" rule.
 2. **A template renders only the types it lists** in `sections.required` plus `sections.optional`. Unknown types in a draft are skipped with a warning in preview, not a crash.
-3. **Section order** in the draft is respected if it appears in the template's `order`; otherwise the template's `order` wins. No editing, reordering or hiding of sections in preview in v1.
+3. **Section order** in the draft is respected if it appears in the template's `order`; otherwise the template's `order` wins. No reordering or hiding of sections in preview in v1. Section content can be edited one section at a time (HTTP API Contracts §3.3a).
 4. **Dates** keep the profile's precision (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`); the renderer formats them.
 5. **Text is plain text**, not HTML or Markdown. The renderer escapes everything. This is the main protection against AI-generated markup, and it resolves the open "validation of AI-generated HTML" item for v1.
 6. **URLs** must be `https:` (or `mailto:` for email). Anything else is dropped at validation.
@@ -225,7 +225,7 @@ All accepted by Dobi on 2026-11-26.
 1. Templates are versioned code packages in the repo, not a database registry.
 2. Publishing renders through a small Node render worker, since the backend is Python.
 3. Template ids are readable (`classic`).
-4. Out of v1: editing in preview, profile photo, third-party templates.
+4. Out of v1: reordering or hiding sections in preview, profile photo, third-party templates.
 
 5. Render worker deploys as a Lambda container image.
 6. `GET /api/templates` returns the shape in section 7.
