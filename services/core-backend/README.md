@@ -173,6 +173,10 @@ return `422 VALIDATION_ERROR` with a `slug` detail. A held slug returns
 If the website or job cannot start publishing yet, the response is
 `409 NOT_READY`.
 
+`POST /api/websites/{websiteId}/unpublish` and `DELETE /api/websites/{websiteId}`
+use the same session, CSRF and ownership checks and forward a signed request
+(HTTP API Contracts §3.7, §3.8). Apply migration `core_0004` first.
+
 ### Verify publishing on Windows
 
 Apply the migrations, start both services, and choose a website in

@@ -512,9 +512,7 @@ class RecordingStorage:
         self.deleted.append(slug)
 
 
-def manage(
-    internal: TestClient, site: Site, method: str, suffix: str = ""
-) -> Any:
+def manage(internal: TestClient, site: Site, method: str, suffix: str = "") -> Any:
     path = f"/internal/websites/{site.id}{suffix}"
     timestamp = str(int(time.time()))
     actor = str(site.actor.id)
@@ -596,3 +594,22 @@ def test_delete_removes_the_row_and_files_but_not_while_busy(
     assert manage(internal, site, "DELETE").status_code == 204
     assert storage.deleted == [slug]
     assert manage(internal, site, "DELETE").status_code == 404
+
+
+@pytest.mark.parametrize("holder_status", ["PREVIEW_READY", "PUBLISH_FAILED"])
+def test_takeover_leaves_an_unpublished_draft_editable(
+    internal: TestClient, factory: sessionmaker[Session], holder_status: str
+) -> None:
+    actor = new_actor(factory)
+    slug = f"moved-{uuid4().hex}"
+    older = new_site(factory, actor, age_days=1)
+    make_published(factory, older, slug)
+    with factory.begin() as db:
+        db.execute(
+            update(Website).where(Website.id == older.id).values(status=holder_status)
+        )
+    newer = new_site(factory, actor)
+    assert request_publish(internal, newer, slug)[0] == 202
+    with factory() as db:
+        row = db.get_one(Website, older.id)
+        assert (row.status, row.slug, row.published_url) == (holder_status, None, None)

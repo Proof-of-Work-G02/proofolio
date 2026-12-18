@@ -105,7 +105,7 @@ def _publish(
         now = datetime.now(UTC)
         if holder is not None:
             holder.slug = None
-            if holder.status == WebsiteStatus.PREVIEW_READY:
+            if holder.status != WebsiteStatus.PUBLISHED and holder.published_url is not None:
                 holder.published_url = None  # an unpublished draft stays editable
             else:
                 holder.status = WebsiteStatus.UNPUBLISHED
