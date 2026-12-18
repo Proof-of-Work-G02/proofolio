@@ -533,11 +533,11 @@ export function WebsitePreview({ websiteId, client = api, onPublish }: WebsitePr
         </section>
       ) : (
         <>
-          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
           <div
             className="website-preview__stage"
             role="region"
             aria-label="Preview frame"
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
             tabIndex={0}
           >
             <iframe
