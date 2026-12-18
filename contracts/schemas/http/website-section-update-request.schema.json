@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://proofolio.dev/contracts/schemas/http/website-section-update-request.schema.json",
+  "title": "WebsiteSectionUpdateRequest",
+  "description": "Request body for updating one present, supported section in a website draft.",
+  "type": "object",
+  "properties": {
+    "data": {
+      "oneOf": [
+        { "$ref": "../website/sections/hero.schema.json" },
+        { "$ref": "../website/sections/about.schema.json" },
+        { "$ref": "../website/sections/experience.schema.json" },
+        { "$ref": "../website/sections/education.schema.json" },
+        { "$ref": "../website/sections/skills.schema.json" },
+        { "$ref": "../website/sections/projects.schema.json" },
+        { "$ref": "../website/sections/contact.schema.json" }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "required": ["data"]
+}

@@ -143,6 +143,39 @@ paths:
           content:
             application/json:
               schema: { $ref: "../schemas/http/error-response.schema.json" }
+  /api/websites/{websiteId}/sections/{sectionId}:
+    patch:
+      tags: [websites]
+      operationId: updateWebsiteSection
+      summary: Update one present, supported section in a generated draft
+      parameters:
+        - $ref: "#/components/parameters/WebsiteId"
+        - name: sectionId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^[a-z0-9][a-z0-9-]{0,63}$"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "../schemas/http/website-section-update-request.schema.json" }
+      responses:
+        "200":
+          description: Updated WebsitePreview.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/http/website-preview.schema.json" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: NOT_READY or WEBSITE_EDITING_CONFLICT.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/http/error-response.schema.json" }
+        "422": { $ref: "#/components/responses/ValidationError" }
   /api/websites/{websiteId}/publish:
     post:
       tags: [websites]

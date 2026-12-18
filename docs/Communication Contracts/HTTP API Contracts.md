@@ -231,7 +231,46 @@ The representation contains:
 
 The website remains unpublished, and no public subdomain is required during preview.
 
-### 3.4 POST /api/websites/{websiteId}/publish
+### 3.4 PATCH /api/websites/{websiteId}/sections/{sectionId}
+
+**Purpose**
+
+Updates one present, supported fixed section in an editable website draft.
+
+**Path Parameters**
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| websiteId | String | Generated website identifier |
+| sectionId | String | Unique section identifier within the draft |
+
+**Request Body**
+
+```json
+{
+  "data": {}
+}
+```
+
+`data` must match the schema for the existing section type and the selected template's limits. The section type and identifier must exist in the draft; the request cannot add, remove, reorder, or hide sections.
+
+**Processing Behavior**
+
+1. Authenticate the user.
+2. Verify website ownership.
+3. Forward the authorized request to the Website Service.
+4. Verify the website is editable and the section is present and supported.
+5. Validate `data` against the section schema and template limits.
+6. Persist the section in the stored draft and return the updated `WebsitePreview`.
+
+**Responses**
+
+- `200 OK`: updated `WebsitePreview`.
+- `404 Not Found`: website or section is unavailable to the authenticated user.
+- `409 Conflict`: the website is not in an editable state or a draft edit conflicts.
+- `422 Unprocessable Entity`: section data or template limits are invalid.
+
+### 3.5 POST /api/websites/{websiteId}/publish
 
 **Purpose**
 

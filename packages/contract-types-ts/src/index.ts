@@ -1594,3 +1594,16 @@ export interface WebsitePublishRequested {
    */
   slug: string;
 }
+/**
+ * Request body for updating one present, supported section in a website draft.
+ */
+export interface WebsiteSectionUpdateRequest {
+  data:
+    | HeroSectionData
+    | AboutSectionData
+    | ExperienceSectionData
+    | EducationSectionData
+    | SkillsSectionData
+    | ProjectsSectionData
+    | ContactSectionData;
+}

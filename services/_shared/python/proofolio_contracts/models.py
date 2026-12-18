@@ -1653,6 +1653,21 @@ class WebsitePreview(BaseModel):
     content: WebsiteContent
 
 
+class WebsiteSectionUpdateRequest(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    data: (
+        HeroSectionData
+        | AboutSectionData
+        | ExperienceSectionData
+        | EducationSectionData
+        | SkillsSectionData
+        | ProjectsSectionData
+        | ContactSectionData
+    )
+
+
 class CreateJobResponse(BaseModel):
     model_config = ConfigDict(
         extra='forbid',

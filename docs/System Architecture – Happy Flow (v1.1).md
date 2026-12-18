@@ -879,7 +879,7 @@ The following decisions are not required to finalize the logical Happy Flow, but
 
 - **Hosting:** Final sizing of the ECS Fargate services.
 - **Authentication:** Custom Google and GitHub OAuth with an httpOnly host-only session cookie is the chosen approach.
-- **Preview:** The preview is read-only in v1; editing, profile photos and third-party templates are out of scope.
+- **Preview:** In v1, present supported fixed sections may be edited in preview and persisted to the draft. Adding, removing, reordering or hiding sections, profile photos and third-party templates are out of scope.
 - **Service Contracts:** API schemas, event payloads and normalized extraction formats.
 - **Security:** Access control, private source storage, safe generated content and isolation of published websites.
 

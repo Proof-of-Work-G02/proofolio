@@ -928,6 +928,16 @@ The Website Generator must:
 7. Store the draft in PostgreSQL.
 8. Publish `website.generated`.
 
+### 9.6 Draft Editing Rules
+
+After generation and while the website is in an editable preview state, the authenticated owner may update one present, supported fixed section in the stored draft.
+
+Supported section types are `HERO`, `ABOUT`, `EXPERIENCE`, `EDUCATION`, `SKILLS`, `PROJECTS`, and `CONTACT`. The section must be present in the draft and allowed by the selected template. Editing may change section data only; it does not add, remove, reorder, or hide sections.
+
+Each section update is validated against the section type's shared JSON Schema and the selected template's limits. The Website Service persists the updated section and the subsequent preview and publishing flows use the stored draft.
+
+Editing is not available after the draft enters an incompatible publishing state. Concurrent updates should use the normal conflict policy defined for draft edits.
+
 Generated descriptions may improve presentation and readability, but must not invent unsupported professional experience, qualifications, or achievements.
 
 ### 9.6 Preview Rules
@@ -1163,7 +1173,8 @@ Confluence provides human-readable documentation, while the version-controlled J
 
 The following are deliberately not part of the v1 contracts:
 
-- Editing the unified profile or the website draft before publishing (preview is read-only).
+- Editing the unified profile.
+- Adding, removing, reordering, or hiding website sections.
 - Profile photos and other user-uploaded media in the website draft.
 - Third-party or user-supplied templates; templates are versioned packages in the repository.
 - Slug renaming after the first publish.
