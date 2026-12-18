@@ -43,6 +43,12 @@ export interface ApiClient {
     body: WebsiteSectionUpdateRequest,
     options?: RequestOptions,
   ): Promise<WebsitePreview>;
+  /** DELETE /api/websites/{websiteId}/sections/{sectionId}. */
+  deleteWebsiteSection(
+    websiteId: string,
+    sectionId: string,
+    options?: RequestOptions,
+  ): Promise<void>;
   /**
    * POST /api/websites/{websiteId}/publish (publishWebsite). Resolves with status PUBLISHING
    * (202) or PUBLISHED (200, repeat after success). Poll getJob for the outcome.
@@ -84,7 +90,7 @@ export interface ApiClientOptions {
   onUnauthenticated?: (error: ApiError) => void;
 }
 
-type Method = "GET" | "POST" | "PATCH";
+type Method = "GET" | "POST" | "PATCH" | "DELETE";
 
 interface SendOptions extends RequestOptions {
   body?: FormData | object;
@@ -104,7 +110,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       headers.set("Content-Type", "application/json");
       body = JSON.stringify(opts.body);
     }
-    if (method === "POST" || method === "PATCH") {
+    if (method === "POST" || method === "PATCH" || method === "DELETE") {
       headers.set("X-CSRF-Token", await csrf.getToken());
     }
     opts.signal?.throwIfAborted();
@@ -130,6 +136,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       if (response.status === 401) options.onUnauthenticated?.(error);
       throw error;
     }
+      if (response.status === 204) return undefined as T;
     try {
       return (await response.json()) as T;
     } catch {
@@ -179,6 +186,9 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         `/websites/${id(websiteId)}/sections/${id(sectionId)}`,
         { ...opts, body },
       );
+    },
+    deleteWebsiteSection(websiteId, sectionId, opts) {
+      return send("DELETE", `/websites/${id(websiteId)}/sections/${id(sectionId)}`, opts);
     },
     publishWebsite(websiteId, body, opts) {
       return send("POST", `/websites/${id(websiteId)}/publish`, { ...opts, body });

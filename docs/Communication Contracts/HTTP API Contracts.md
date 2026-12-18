@@ -252,14 +252,14 @@ Updates one present, supported fixed section in an editable website draft.
 }
 ```
 
-`data` must match the schema for the existing section type and the selected template's limits. The section type and identifier must exist in the draft; the request cannot add, remove, reorder, or hide sections.
+`data` must match the section type and the selected template's limits. Supported optional repeatable sections may be created by PATCH if they are absent. The request cannot add/remove non-repeatable sections or reorder/hide sections.
 
 **Processing Behavior**
 
 1. Authenticate the user.
 2. Verify website ownership.
 3. Forward the authorized request to the Website Service.
-4. Verify the website is editable and the section is present and supported.
+4. Verify the website is editable and the section is supported.
 5. Validate `data` against the section schema and template limits.
 6. Persist the section in the stored draft and return the updated `WebsitePreview`.
 
@@ -270,7 +270,11 @@ Updates one present, supported fixed section in an editable website draft.
 - `409 Conflict`: the website is not in an editable state or a draft edit conflicts.
 - `422 Unprocessable Entity`: section data or template limits are invalid.
 
-### 3.5 POST /api/websites/{websiteId}/publish
+### 3.5 DELETE /api/websites/{websiteId}/sections/{sectionId}
+
+Removes one repeatable section from an editable draft. Required/non-repeatable sections cannot be removed. A successful response is `204 No Content`. The section remains available as an empty editor placeholder for optional repeatable sections.
+
+### 3.6 POST /api/websites/{websiteId}/publish
 
 **Purpose**
 

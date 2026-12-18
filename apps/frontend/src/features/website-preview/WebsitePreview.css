@@ -37,78 +37,114 @@
   gap: var(--space-3);
 }
 
-.website-preview__sections {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.website-preview__section-edit {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-medium);
-  padding: var(--space-2) var(--space-3);
-  color: var(--color-text);
-  background: var(--color-surface);
-  font: inherit;
-  cursor: pointer;
-}
-
-.website-preview__section-edit:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-
-.website-preview__editor {
+.website-preview__site-editor {
   display: grid;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-medium);
-  background: var(--color-surface);
+  gap: var(--space-4);
+  width: min(64rem, 100%);
+  margin: 0 auto;
 }
 
-.website-preview__editor h2 {
+.website-preview__site-editor-header p,
+.website-preview__site-editor-header h2 {
   margin: 0;
-  font-size: var(--font-size-heading-small);
 }
 
-.website-preview__editor label,
-.website-preview__editor-label {
+.website-preview__site-editor-header p {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.website-preview__site-editor-sections {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.website-preview__site-section {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: 1px solid color-mix(in srgb, var(--showcase-ink, var(--color-border)) 18%, transparent);
+  border-radius: var(--radius-large);
+  background: color-mix(in srgb, var(--showcase-bg, var(--color-surface-subtle)) 88%, transparent);
+  box-shadow: 0 1.25rem 3rem rgb(0 0 0 / 18%);
+}
+
+.website-preview__site-section-heading {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid color-mix(in srgb, var(--showcase-ink, var(--color-border)) 16%, transparent);
+}
+
+.website-preview__site-section-heading h3 {
+  margin: 0;
+  color: var(--showcase-ink, var(--color-text));
+}
+
+.website-preview__site-section-kicker {
+  display: block;
+  margin-bottom: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.website-preview__site-field,
+.website-preview__repeatable,
+.website-preview__repeatable-row,
+.website-preview__item-editor,
+.website-preview__check-field {
   display: grid;
   gap: var(--space-2);
-  font-weight: 600;
 }
 
-.website-preview__editor input,
-.website-preview__editor textarea {
+.website-preview__site-field {
+  font-weight: 700;
+}
+
+.website-preview__site-field input,
+.website-preview__site-field textarea,
+.website-preview__repeatable-row input {
   width: 100%;
   box-sizing: border-box;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-small);
-  padding: var(--space-2) var(--space-3);
-  color: var(--color-text);
-  background: var(--color-surface);
+  border-radius: var(--radius-medium);
+  padding: var(--space-3);
   font: inherit;
+  background: var(--color-surface);
+  color: var(--color-text);
 }
 
-.website-preview__editor textarea {
-  min-height: 7rem;
+.website-preview__site-field textarea {
+  min-height: 8rem;
   resize: vertical;
 }
 
-.website-preview__skill-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-2);
-  margin-bottom: var(--space-2);
+.website-preview__repeatable-title {
+  font-weight: 700;
 }
 
-.website-preview__editor-actions {
-  display: flex;
-  gap: var(--space-3);
+.website-preview__repeatable-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.website-preview__item-editor {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: color-mix(in srgb, var(--color-surface) 72%, transparent);
+}
+
+.website-preview__check-field {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  width: fit-content;
 }
 
 .website-preview__viewports {

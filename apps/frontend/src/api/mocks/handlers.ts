@@ -13,6 +13,7 @@ import { config } from "../../config.ts";
 import { fixtures, MOCK_CSRF_TOKEN } from "./fixtures.ts";
 
 const api = config.apiBaseUrl;
+let mockWebsitePreview = structuredClone(fixtures.websitePreview);
 
 let requestCounter = 0;
 type MockAuthState = "default" | "authenticated" | "unauthenticated";
@@ -252,7 +253,7 @@ export const handlers = [
   http.get(`${api}/websites`, () => HttpResponse.json(fixtures.websiteListResponse)),
 
   http.get(`${api}/websites/:websiteId/preview`, ({ params }) =>
-    HttpResponse.json({ ...fixtures.websitePreview, websiteId: String(params.websiteId) }),
+    HttpResponse.json({ ...mockWebsitePreview, websiteId: String(params.websiteId) }),
   ),
 
   http.patch(`${api}/websites/:websiteId/sections/:sectionId`, async ({ request, params }) => {
@@ -260,10 +261,36 @@ export const handlers = [
     if (rejected) return rejected;
     const body = (await request.json()) as { data?: unknown };
     if (!body.data) return errorResponse(422, "VALIDATION_ERROR", "Section data is required.");
-    return HttpResponse.json({
-      ...fixtures.websitePreview,
+    const sectionId = String(params.sectionId);
+    const sections = [...mockWebsitePreview.content.sections];
+    const type = sectionId.toUpperCase();
+    const index = sections.findIndex((section) => section.id === sectionId);
+    const section = { id: sectionId, type, data: body.data } as typeof sections[number];
+    if (index >= 0) sections[index] = section;
+    else sections.push(section);
+    mockWebsitePreview = {
+      ...mockWebsitePreview,
       websiteId: String(params.websiteId),
-    });
+      content: { ...mockWebsitePreview.content, sections },
+    } as unknown as typeof mockWebsitePreview;
+    return HttpResponse.json({ ...mockWebsitePreview, websiteId: String(params.websiteId) });
+  }),
+
+  http.delete(`${api}/websites/:websiteId/sections/:sectionId`, ({ request, params }) => {
+    const rejected = csrfRejected(request);
+    if (rejected) return rejected;
+    const sectionId = String(params.sectionId);
+    mockWebsitePreview = {
+      ...mockWebsitePreview,
+      websiteId: String(params.websiteId),
+      content: {
+        ...mockWebsitePreview.content,
+        sections: mockWebsitePreview.content.sections.filter(
+          (section) => section.id !== sectionId,
+        ),
+      },
+    } as unknown as typeof mockWebsitePreview;
+    return new HttpResponse(null, { status: 204 });
   }),
 
   http.post(`${api}/websites/:websiteId/publish`, async ({ request, params }) => {

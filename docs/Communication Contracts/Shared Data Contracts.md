@@ -930,9 +930,9 @@ The Website Generator must:
 
 ### 9.6 Draft Editing Rules
 
-After generation and while the website is in an editable preview state, the authenticated owner may update one present, supported fixed section in the stored draft.
+After generation and while the website is in an editable preview state, the authenticated owner may update or, for supported optional repeatable sections, create or remove one fixed section in the stored draft.
 
-Supported section types are `HERO`, `ABOUT`, `EXPERIENCE`, `EDUCATION`, `SKILLS`, `PROJECTS`, and `CONTACT`. The section must be present in the draft and allowed by the selected template. Editing may change section data only; it does not add, remove, reorder, or hide sections.
+Supported section types are `HERO`, `ABOUT`, `EXPERIENCE`, `EDUCATION`, `SKILLS`, `PROJECTS`, and `CONTACT`. Optional repeatable sections may be absent and remain available as editor placeholders. Removing all repeatable items removes that section from the saved draft; adding an item recreates it if it is template-supported.
 
 Each section update is validated against the section type's shared JSON Schema and the selected template's limits. The Website Service persists the updated section and the subsequent preview and publishing flows use the stored draft.
 

@@ -11,7 +11,7 @@ export interface WebsitePreviewProps {
   websiteId: string;
   /** Only for tests and stories. Defaults to the app's Core Backend client. */
   client?: Pick<ApiClient, "getWebsitePreview"> &
-    Partial<Pick<ApiClient, "updateWebsiteSection">>;
+    Partial<Pick<ApiClient, "updateWebsiteSection" | "deleteWebsiteSection">>;
   /**
    * Opens the publish dialog (FE-31). Until that exists the page passes nothing and the
    * Publish button stays disabled.
@@ -49,8 +49,8 @@ const PUBLISHABLE: ReadonlySet<WebsiteStatus> = new Set([
 export function WebsitePreview({ websiteId, client = api, onPublish }: WebsitePreviewProps) {
   const { state, reload } = useWebsitePreview(websiteId, client);
   const [viewport, setViewport] = useState<Viewport>("desktop");
-  const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
-  const [draftData, setDraftData] = useState<Record<string, unknown> | null>(null);
+  const [editMode, setEditMode] = useState(false);
+  const [draftSections, setDraftSections] = useState<Record<string, unknown>[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -120,56 +120,105 @@ export function WebsitePreview({ websiteId, client = api, onPublish }: WebsitePr
   const { width } = VIEWPORTS[viewport];
   const publishing = preview.status === "PUBLISHING";
   const canPublish = onPublish !== undefined && PUBLISHABLE.has(preview.status);
-  const sections = preview.content.sections.filter((section) =>
+  const fixedSections = preview.content.sections.filter((section) =>
     ["HERO", "ABOUT", "EXPERIENCE", "EDUCATION", "SKILLS", "PROJECTS", "CONTACT"].includes(
       section.type,
     ),
   );
-  const editingSection = sections.find((section) => section.id === editingSectionId);
+  const repeatableTypes = ["EXPERIENCE", "EDUCATION", "SKILLS", "PROJECTS"] as const;
+  const editBaseline = [
+    ...fixedSections,
+    ...repeatableTypes
+      .filter((type) => !fixedSections.some((section) => section.type === type))
+      .map((type) => ({
+        id: type.toLowerCase(),
+        type,
+        data: { items: [] },
+      })),
+  ];
   const isDirty =
-    editingSection !== undefined &&
-    draftData !== null &&
-    JSON.stringify(draftData) !== JSON.stringify(editingSection.data);
+    draftSections !== null &&
+    JSON.stringify(draftSections) !== JSON.stringify(editBaseline);
 
-  function beginEdit(sectionId: string) {
-    const section = sections.find((candidate) => candidate.id === sectionId);
-    if (!section) return;
-    setEditingSectionId(sectionId);
-    setDraftData(structuredClone(section.data) as unknown as Record<string, unknown>);
+  function beginEdit() {
+    const initial = structuredClone(editBaseline) as unknown as Record<string, unknown>[];
+    setDraftSections(initial);
+    setEditMode(true);
     setSaveError(null);
   }
 
   function discardEdit() {
-    setEditingSectionId(null);
-    setDraftData(null);
+    setEditMode(false);
+    setDraftSections(null);
     setSaveError(null);
   }
 
   async function saveEdit() {
-    if (!editingSection || !draftData || !client.updateWebsiteSection) return;
+    if (!draftSections || !client.updateWebsiteSection) return;
     setSaving(true);
     setSaveError(null);
     try {
-      await client.updateWebsiteSection(
-        websiteId,
-        editingSection.id,
-        { data: draftData as never },
-      );
+      for (const section of draftSections) {
+        const data = (section.data ?? {}) as Record<string, unknown>;
+        const original = fixedSections.find((candidate) => candidate.id === section.id);
+        const isRepeatable = repeatableTypes.includes(section.type as typeof repeatableTypes[number]);
+        const isEmpty = isRepeatable && Array.isArray(data.items) && data.items.length === 0;
+        if (isEmpty) {
+          if (original && client.deleteWebsiteSection) {
+            await client.deleteWebsiteSection(websiteId, String(section.id));
+          }
+          continue;
+        }
+        if (!original || JSON.stringify(original) !== JSON.stringify(section)) {
+        await client.updateWebsiteSection(websiteId, String(section.id), {
+          data: section.data as never,
+        });
+        }
+      }
       discardEdit();
       reload();
     } catch {
-      setSaveError("We couldn't save this section. Please try again.");
+      setSaveError("We couldn't save the website. Please try again.");
     } finally {
       setSaving(false);
     }
   }
 
-  function setDraftField(field: string, value: unknown) {
-    setDraftData((current) => (current === null ? null : { ...current, [field]: value }));
+  function setSectionData(sectionId: string, data: Record<string, unknown>) {
+    setDraftSections((current) =>
+      current?.map((section) =>
+        section.id === sectionId ? { ...section, data } : section,
+      ) ?? null,
+    );
   }
 
-  const editingType = editingSection?.type;
-  const draftJson = draftData === null ? "" : JSON.stringify(draftData, null, 2);
+  function updateSectionData(
+    section: Record<string, unknown>,
+    field: string,
+    value: unknown,
+  ) {
+    const data = (section.data ?? {}) as Record<string, unknown>;
+    setSectionData(String(section.id), { ...data, [field]: value });
+  }
+
+  function updateItem(
+    section: Record<string, unknown>,
+    collection: string,
+    index: number,
+    field: string,
+    value: unknown,
+  ) {
+    const data = (section.data ?? {}) as Record<string, unknown>;
+    const items = Array.isArray(data[collection]) ? [...data[collection]] : [];
+    items[index] = { ...(items[index] as Record<string, unknown>), [field]: value };
+    setSectionData(String(section.id), { ...data, [collection]: items });
+  }
+
+  function fieldLabel(field: string) {
+    return field
+      .replace(/([a-z])([A-Z])/g, "$1 $2")
+      .replace(/^./, (letter) => letter.toUpperCase());
+  }
 
   return (
     <section className="website-preview">
@@ -178,161 +227,189 @@ export function WebsitePreview({ websiteId, client = api, onPublish }: WebsitePr
           <strong>Draft</strong>
           <span>Only you can see this preview. It goes live when you publish it.</span>
         </p>
-        <div className="website-preview__controls">
-          <div className="website-preview__viewports" role="group" aria-label="Preview width">
-            {(Object.keys(VIEWPORTS) as Viewport[]).map((key) => (
-              <button
-                key={key}
-                type="button"
-                className="website-preview__viewport"
-                aria-pressed={viewport === key}
-                onClick={() => setViewport(key)}
-              >
-                {VIEWPORTS[key].label}
-              </button>
-            ))}
+        {editMode ? (
+          <div className="website-preview__controls">
+            <Button variant="secondary" onClick={discardEdit}>Back to preview</Button>
+            <Button disabled={!isDirty || saving} loading={saving} onClick={saveEdit}>
+              Save changes
+            </Button>
           </div>
-          <Button disabled={!canPublish} loading={publishing} onClick={onPublish}>
-            {publishing ? "Publishing" : "Publish"}
-          </Button>
-        </div>
-      </div>
-
-      {sections.length > 0 && client.updateWebsiteSection && (
-        <div className="website-preview__sections" aria-label="Editable website sections">
-          {sections.map((section) => (
-            <button
-              key={section.id}
-              type="button"
-              className="website-preview__section-edit"
-              aria-label={`Edit ${section.type.toLowerCase()} section`}
-              onClick={() => beginEdit(section.id)}
-            >
-              <span aria-hidden="true">✎</span>
-              {section.type}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {editingSection && draftData && (
-        <section className="website-preview__editor" aria-labelledby="section-editor-title">
-          <h2 id="section-editor-title">Edit {editingSection.type.toLowerCase()} section</h2>
-          {editingType === "HERO" && (
-            <>
-              <label>
-                Title
-                <input
-                  value={typeof draftData.title === "string" ? draftData.title : ""}
-                  onChange={(event) => setDraftField("title", event.target.value)}
-                />
-              </label>
-              <label>
-                Subtitle
-                <textarea
-                  value={typeof draftData.subtitle === "string" ? draftData.subtitle : ""}
-                  onChange={(event) => setDraftField("subtitle", event.target.value)}
-                />
-              </label>
-            </>
-          )}
-          {editingType === "ABOUT" && (
-            <label>
-              Text
-              <textarea
-                value={typeof draftData.text === "string" ? draftData.text : ""}
-                onChange={(event) => setDraftField("text", event.target.value)}
-              />
-            </label>
-          )}
-          {editingType === "SKILLS" && (
-            <div>
-              <span className="website-preview__editor-label">Skills</span>
-              {(Array.isArray(draftData.items) ? draftData.items : []).map(
-                (item, index) => (
-                  <div className="website-preview__skill-row" key={index}>
-                    <input
-                      aria-label={`Skill ${index + 1}`}
-                      value={typeof item === "string" ? item : ""}
-                      onChange={(event) =>
-                        setDraftField(
-                          "items",
-                          (draftData.items as unknown[]).map((current, currentIndex) =>
-                            currentIndex === index ? event.target.value : current,
-                          ),
-                        )
-                      }
-                    />
-                    <Button
-                      variant="secondary"
-                      type="button"
-                      onClick={() =>
-                        setDraftField(
-                          "items",
-                          (draftData.items as unknown[]).filter(
-                            (_, currentIndex) => currentIndex !== index,
-                          ),
-                        )
-                      }
-                    >
-                      Remove
-                    </Button>
-                  </div>
-                ),
-              )}
-              <Button
-                variant="secondary"
-                type="button"
-                onClick={() => setDraftField("items", [...(draftData.items as string[]), ""])}
-              >
-                Add skill
-              </Button>
+        ) : (
+          <div className="website-preview__controls">
+            <div className="website-preview__viewports" role="group" aria-label="Preview width">
+              {(Object.keys(VIEWPORTS) as Viewport[]).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  className="website-preview__viewport"
+                  aria-pressed={viewport === key}
+                  onClick={() => setViewport(key)}
+                >
+                  {VIEWPORTS[key].label}
+                </button>
+              ))}
             </div>
-          )}
-          {editingType !== "HERO" &&
-            editingType !== "ABOUT" &&
-            editingType !== "SKILLS" && (
-              <label>
-                Section data (JSON)
-                <textarea
-                  value={draftJson}
-                  onChange={(event) => {
-                    try {
-                      setDraftData(JSON.parse(event.target.value) as Record<string, unknown>);
-                    } catch {
-                      // Keep the last valid draft while the user is correcting JSON.
-                    }
-                  }}
-                />
-              </label>
-            )}
-          {saveError && <p role="alert">{saveError}</p>}
-          <div className="website-preview__editor-actions">
-            <Button type="button" disabled={!isDirty || saving} loading={saving} onClick={saveEdit}>
-              Save
-            </Button>
-            <Button type="button" variant="secondary" disabled={saving} onClick={discardEdit}>
-              Discard
+            {client.updateWebsiteSection && <Button variant="secondary" onClick={beginEdit}>Edit site</Button>}
+            <Button disabled={!canPublish} loading={publishing} onClick={onPublish}>
+              {publishing ? "Publishing" : "Publish"}
             </Button>
           </div>
-        </section>
-      )}
-
-      {/* Focusable so keyboard users can scroll the desktop width sideways (axe
-          scrollable-region-focusable). */}
-      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
-      <div className="website-preview__stage" role="region" aria-label="Preview frame" tabIndex={0}>
-        <iframe
-          className="website-preview__frame"
-          title="Website preview"
-          sandbox={PREVIEW_SANDBOX}
-          referrerPolicy="no-referrer"
-          srcDoc={rendered.srcDoc}
-          width={width}
-          style={{ width: `${width}px` }}
-          data-viewport={viewport}
-        />
+        )}
       </div>
+
+      {editMode && draftSections ? (
+        <section className="website-preview__site-editor" aria-labelledby="site-editor-title">
+          <div className="website-preview__site-editor-header">
+            <p>Editing website</p>
+            <h2 id="site-editor-title">Edit your site</h2>
+          </div>
+          <div className="website-preview__site-editor-sections">
+            {draftSections.map((section) => {
+              const data = (section.data ?? {}) as Record<string, unknown>;
+              const type = String(section.type);
+              const items = Array.isArray(data.items)
+                ? (data.items as Record<string, unknown>[])
+                : [];
+              return (
+                <section className="website-preview__site-section" key={String(section.id)}>
+                  <div className="website-preview__site-section-heading">
+                    <div>
+                      <span className="website-preview__site-section-kicker">Section</span>
+                      <h3>{fieldLabel(type)}</h3>
+                    </div>
+                  </div>
+
+                  {type === "HERO" && (
+                    <>
+                      <label className="website-preview__site-field">
+                        <span>Title</span>
+                        <input value={String(data.title ?? "")} onChange={(event) => updateSectionData(section, "title", event.target.value)} />
+                      </label>
+                      <label className="website-preview__site-field">
+                        <span>Subtitle</span>
+                        <textarea value={String(data.subtitle ?? "")} onChange={(event) => updateSectionData(section, "subtitle", event.target.value)} />
+                      </label>
+                    </>
+                  )}
+
+                  {type === "ABOUT" && (
+                    <>
+                      <label className="website-preview__site-field">
+                        <span>Text</span>
+                        <textarea value={String(data.text ?? "")} onChange={(event) => updateSectionData(section, "text", event.target.value)} />
+                      </label>
+                      <label className="website-preview__site-field">
+                        <span>Location</span>
+                        <input value={String(data.location ?? "")} onChange={(event) => updateSectionData(section, "location", event.target.value)} />
+                      </label>
+                    </>
+                  )}
+
+                  {type === "SKILLS" && (
+                    <div className="website-preview__repeatable">
+                      <span className="website-preview__repeatable-title">Skills</span>
+                      {(Array.isArray(data.items) ? data.items as unknown[] : []).map((item, index) => (
+                        <div className="website-preview__repeatable-row" key={index}>
+                          <input aria-label={`Skill ${index + 1}`} value={String(item ?? "")} onChange={(event) => {
+                            const next = [...(data.items as unknown[])];
+                            next[index] = event.target.value;
+                            setSectionData(String(section.id), { ...data, items: next });
+                          }} />
+                          <Button variant="secondary" type="button" onClick={() => setSectionData(String(section.id), { ...data, items: (data.items as unknown[]).filter((_, itemIndex) => itemIndex !== index) })}>Remove</Button>
+                        </div>
+                      ))}
+                      <Button variant="secondary" type="button" onClick={() => setSectionData(String(section.id), { ...data, items: [...(Array.isArray(data.items) ? data.items : []), ""] })}>Add skill</Button>
+                    </div>
+                  )}
+
+                  {(type === "EXPERIENCE" || type === "EDUCATION" || type === "PROJECTS") && (
+                    <div className="website-preview__repeatable">
+                      {items.map((item, index) => (
+                        <div className="website-preview__item-editor" key={index}>
+                          {(
+                            type === "EXPERIENCE"
+                              ? ["company", "position", "description", "startDate", "endDate", "isCurrent"]
+                              : type === "EDUCATION"
+                                ? ["institution", "degree", "fieldOfStudy", "startDate", "endDate"]
+                                : ["name", "description", "url", "technologies"]
+                          ).map((field) => {
+                            const value = item[field];
+                            if (field === "isCurrent") {
+                              return (
+                                <label className="website-preview__check-field" key={field}>
+                                  <input type="checkbox" checked={Boolean(value)} onChange={(event) => updateItem(section, "items", index, field, event.target.checked)} />
+                                  <span>{fieldLabel(field)}</span>
+                                </label>
+                              );
+                            }
+                            if (field === "technologies") {
+                              return (
+                                <label className="website-preview__site-field" key={field}>
+                                  <span>{fieldLabel(field)}</span>
+                                  <input value={Array.isArray(value) ? value.map(String).join(", ") : ""} onChange={(event) => updateItem(section, "items", index, field, event.target.value.split(",").map((entry) => entry.trim()).filter(Boolean))} />
+                                </label>
+                              );
+                            }
+                            return (
+                              <label className="website-preview__site-field" key={field}>
+                                <span>{fieldLabel(field)}</span>
+                                {field === "description" ? (
+                                  <textarea value={String(value ?? "")} onChange={(event) => updateItem(section, "items", index, field, event.target.value)} />
+                                ) : (
+                                  <input value={String(value ?? "")} onChange={(event) => updateItem(section, "items", index, field, event.target.value)} />
+                                )}
+                              </label>
+                            );
+                          })}
+                          <Button variant="secondary" type="button" onClick={() => setSectionData(String(section.id), { ...data, items: items.filter((_, itemIndex) => itemIndex !== index) })}>Remove item</Button>
+                        </div>
+                      ))}
+                      <Button variant="secondary" type="button" onClick={() => {
+                        const defaults: Record<string, Record<string, unknown>> = {
+                          EXPERIENCE: { company: "", position: "", description: "", startDate: "", endDate: "", isCurrent: false },
+                          EDUCATION: { institution: "", degree: "", fieldOfStudy: "", startDate: "", endDate: "" },
+                          PROJECTS: { name: "", description: "", url: "", technologies: [] },
+                        };
+                        setSectionData(String(section.id), { ...data, items: [...items, defaults[type] ?? {}] });
+                      }}>Add item</Button>
+                    </div>
+                  )}
+
+                  {type === "CONTACT" && (
+                    <>
+                      <label className="website-preview__site-field">
+                        <span>Email</span>
+                        <input value={String(data.email ?? "")} onChange={(event) => updateSectionData(section, "email", event.target.value)} />
+                      </label>
+                      <label className="website-preview__site-field">
+                        <span>Phone</span>
+                        <input value={String(data.phone ?? "")} onChange={(event) => updateSectionData(section, "phone", event.target.value)} />
+                      </label>
+                    </>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+          {saveError && <p role="alert">{saveError}</p>}
+        </section>
+      ) : (
+        <>
+          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+          <div className="website-preview__stage" role="region" aria-label="Preview frame" tabIndex={0}>
+            <iframe
+              className="website-preview__frame"
+              title="Website preview"
+              sandbox={PREVIEW_SANDBOX}
+              referrerPolicy="no-referrer"
+              srcDoc={rendered.srcDoc}
+              width={width}
+              style={{ width: `${width}px` }}
+              data-viewport={viewport}
+            />
+          </div>
+        </>
+      )}
 
       {rendered.warnings.length > 0 && (
         <section className="website-preview__warnings" aria-labelledby="preview-warnings-title">
