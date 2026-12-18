@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://proofolio.dev/contracts/schemas/http/section-update-request.schema.json",
+  "title": "SectionUpdateRequest",
+  "description": "Body of PUT /api/websites/{websiteId}/sections/{sectionId} and PUT /internal/websites/{websiteId}/sections/{sectionId}. `data` replaces the whole `data` object of that section and must be valid for the section's type (contracts/schemas/website/sections). `baseData` is the section's `data` the editor started from: if the stored section no longer matches it (and does not already equal `data`), the answer is 409 EDIT_CONFLICT. The section id and type cannot change. HTTP API Contracts §3.3a.",
+  "type": "object",
+  "properties": {
+    "data": {
+      "type": "object"
+    },
+    "baseData": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "data",
+    "baseData"
+  ]
+}
