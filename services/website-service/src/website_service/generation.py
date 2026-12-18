@@ -11,7 +11,7 @@ from sqlalchemy import DateTime, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, sessionmaker
 
-from website_service.db_models import Website, WebsiteOutbox, core_profiles
+from website_service.db_models import DeletedProfile, Website, WebsiteOutbox, core_profiles
 from website_service.validation import validator
 
 LEASE_DURATION = timedelta(minutes=15)
@@ -112,12 +112,18 @@ class GenerationStore:
             ).one_or_none()
             if new_website is not None:
                 website_id, expires_at = new_website
+                # Checked after the insert, which waits for a delete still in progress.
+                if db.get(DeletedProfile, profile_id) is not None:
+                    db.delete(db.get_one(Website, website_id))
+                    return None
                 assert expires_at is not None
                 return Claim(Lease(website_id, expires_at), profile)
 
             website = db.scalars(
                 select(Website).where(Website.profile_id == profile_id).with_for_update()
-            ).one()
+            ).one_or_none()
+            if website is None:  # deleted while this delivery waited for the row
+                return None
             if website.user_id != user_id:
                 raise RejectedProfile
             if website.status != WebsiteStatus.GENERATING:

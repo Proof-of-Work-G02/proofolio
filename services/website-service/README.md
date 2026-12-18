@@ -191,6 +191,14 @@ after the commit. A duplicate for a completed draft or a recorded failure is
 acknowledged. Ownership mismatches are copied to the DLQ before the original is
 acknowledged. Invalid event payloads reach the DLQ via SQS redrive.
 
+## Unpublish and delete
+
+`POST /internal/websites/{websiteId}/unpublish` takes a `PUBLISHED` website
+offline and returns it to `PREVIEW_READY`; `DELETE /internal/websites/{websiteId}`
+removes the website and its published files. Both use the same signed headers as
+preview (HTTP API Contracts §4.5, §4.6). On AWS the service role also needs
+`s3:DeleteObject` and `s3:ListBucket` on the published bucket.
+
 ## Retry generation (BE-24)
 
 Core calls the bodyless `POST /internal/websites/{websiteId}/retry-generation`

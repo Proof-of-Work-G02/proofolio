@@ -39,7 +39,7 @@ def contracts_location(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def example_request() -> dict[str, Any]:
     path = CONTRACTS / "examples" / "render-request.json"
-    loaded: dict[str, Any] = json.loads(path.read_text())
+    loaded: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
     return loaded
 
 

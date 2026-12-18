@@ -25,7 +25,12 @@ export type PreviewState =
 export function useWebsitePreview(
   websiteId: string,
   client: Pick<ApiClient, "getWebsitePreview">,
-): { state: PreviewState; reload: () => void } {
+): {
+  state: PreviewState;
+  reload: () => void;
+  /** Shows a draft the server just returned (after a section was edited) without a reload. */
+  replace: (preview: WebsitePreview) => Promise<void>;
+} {
   const [state, setState] = useState<PreviewState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
 
@@ -61,7 +66,16 @@ export function useWebsitePreview(
     setAttempt((value) => value + 1);
   }, []);
 
-  return { state, reload };
+  const replace = useCallback(async (preview: WebsitePreview) => {
+    const [template, { renderPreview }] = await Promise.all([
+      loadTemplate(preview.templateId, preview.templateVersion),
+      import("./renderPreview.ts"),
+    ]);
+    if (!template) return;
+    setState({ kind: "ready", preview, rendered: renderPreview(preview, template) });
+  }, []);
+
+  return { state, reload, replace };
 }
 
 function toErrorState(error: unknown): PreviewState {

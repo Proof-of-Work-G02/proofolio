@@ -108,6 +108,46 @@ describe("api client: happy path against the contract examples", () => {
     expect(preview).not.toHaveProperty("draft");
   });
 
+  it("updateWebsiteSection puts the section data with the CSRF token", async () => {
+    const seen: { body?: unknown; csrf?: string | null; method?: string } = {};
+    server.use(
+      http.put(`${API}/websites/:websiteId/sections/:sectionId`, async ({ request, params }) => {
+        seen.body = await request.json();
+        seen.csrf = request.headers.get("X-CSRF-Token");
+        seen.method = request.method;
+        return HttpResponse.json({
+          ...fixtures.websitePreview,
+          websiteId: String(params.websiteId),
+        });
+      }),
+    );
+    const result = await makeClient().updateWebsiteSection("website-456", "about", {
+      data: { text: "New." },
+      baseData: { text: "Old." },
+    });
+    expect(seen).toEqual({
+      body: { data: { text: "New." }, baseData: { text: "Old." } },
+      csrf: MOCK_CSRF_TOKEN,
+      method: "PUT",
+    });
+    expect(result.websiteId).toBe("website-456");
+  });
+
+  it("updateWebsiteSection surfaces the 422 field details", async () => {
+    server.use(
+      http.put(`${API}/websites/:websiteId/sections/:sectionId`, () =>
+        errorResponse(422, "VALIDATION_ERROR", "Invalid request fields.", {
+          details: [{ field: "text", message: "Required." }],
+        }),
+      ),
+    );
+    const error = await rejection(
+      makeClient().updateWebsiteSection("website-456", "about", { data: {}, baseData: {} }),
+    );
+    expect(error).toMatchObject({ status: 422, code: "VALIDATION_ERROR" });
+    expect((error as ApiError).details).toEqual([{ field: "text", message: "Required." }]);
+  });
+
   it("publishWebsite posts the slug as JSON and returns PUBLISHING", async () => {
     const result = await makeClient().publishWebsite("website-456", { slug: "alex-popescu" });
     expect(result).toEqual({

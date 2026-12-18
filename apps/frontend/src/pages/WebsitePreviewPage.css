@@ -185,3 +185,10 @@
   color: var(--showcase-ink);
   text-decoration-color: var(--showcase-accent);
 }
+
+.website-preview-page__back {
+  justify-self: start;
+  min-height: 0;
+  padding: 0.5rem 1.1rem;
+  font-size: 0.95rem;
+}

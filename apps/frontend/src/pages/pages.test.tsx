@@ -78,6 +78,14 @@ describe("pages", () => {
     expect(document.querySelector(".page-layout--wide")).toBeInTheDocument();
   });
 
+  it("lets the user leave the preview without publishing", async () => {
+    renderRoute("/websites/site-456/preview");
+    expect(await screen.findByRole("link", { name: /Back to my sites/ })).toHaveAttribute(
+      "href",
+      "/sites",
+    );
+  });
+
   it("shows a not-found message at /websites/:websiteId/preview for an unknown website", async () => {
     server.use(...scenarioHandlers["not-found"]);
     renderRoute("/websites/nope/preview");

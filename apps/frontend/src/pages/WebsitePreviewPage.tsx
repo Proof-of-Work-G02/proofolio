@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useLocation, useParams } from "react-router";
+import { Link, useLocation, useParams } from "react-router";
 import { Button } from "../components/Button.tsx";
 import { ErrorBanner } from "../components/ErrorBanner.tsx";
 import { RisingLetters, SceneBackdrop } from "../components/SceneBackdrop.tsx";
@@ -9,6 +9,7 @@ import {
   type PublishSuccess,
 } from "../features/publish-dialog/PublishDialog.tsx";
 import { WebsitePreview } from "../features/website-preview/WebsitePreview.tsx";
+import { HOME_PATH } from "../homePath.ts";
 import { announceSitesChanged } from "../sitesChanged.ts";
 import "./WebsitePreviewPage.css";
 
@@ -18,6 +19,12 @@ function readJobId(state: unknown): string | undefined {
     if (typeof jobId === "string" && jobId.length > 0) return jobId;
   }
   return undefined;
+}
+
+/** An unpublished site's address, handed over by My sites. */
+function readSlug(state: unknown): string {
+  if (typeof state !== "object" || state === null || !("slug" in state)) return "";
+  return typeof state.slug === "string" ? state.slug : "";
 }
 
 /** Message shown when My sites (FE-34) sends a PUBLISH_FAILED site here to retry. */
@@ -35,15 +42,17 @@ interface WorkspaceProps {
   websiteId: string;
   initialJobId?: string;
   earlierFailure?: PublishFailure | null;
+  reservedSlug?: string;
 }
 
 function WebsitePreviewWorkspace({
   websiteId,
   initialJobId,
   earlierFailure = null,
+  reservedSlug = "",
 }: WorkspaceProps) {
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [lastSlug, setLastSlug] = useState(earlierFailure?.slug ?? "");
+  const [lastSlug, setLastSlug] = useState(earlierFailure?.slug ?? reservedSlug);
   const [publishFailure, setPublishFailure] = useState<PublishFailure | null>(earlierFailure);
   const [published, setPublished] = useState<PublishSuccess | null>(null);
   const [copied, setCopied] = useState(false);
@@ -82,6 +91,13 @@ function WebsitePreviewWorkspace({
     <div className="scene-page website-preview-page">
       <SceneBackdrop word="Preview" />
       <div className="website-preview-page__head">
+        {/* Leave without publishing. The draft stays saved and is listed in My sites. */}
+        <Link
+          className="scene-button scene-button--ghost website-preview-page__back"
+          to={HOME_PATH}
+        >
+          <span aria-hidden="true">←</span> Back to my sites
+        </Link>
         <p className="scene-eyebrow" aria-hidden="true">
           <span className="scene-eyebrow__star">✱</span>
           <span>Step 4</span>
@@ -163,6 +179,7 @@ export function WebsitePreviewPage() {
       websiteId={websiteId}
       {...(initialJobId ? { initialJobId } : {})}
       earlierFailure={earlierFailure}
+      reservedSlug={readSlug(location.state)}
     />
   );
 }

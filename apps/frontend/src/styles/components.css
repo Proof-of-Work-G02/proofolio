@@ -763,6 +763,11 @@ input:focus-visible,
   z-index: 1;
 }
 
+/* An open dialog lives inside main, so main has to rise above the header with it. */
+.page-layout--scene .page-layout__main:has([aria-modal="true"]) {
+  z-index: 4;
+}
+
 .scene-backdrop {
   position: fixed;
   z-index: 0;

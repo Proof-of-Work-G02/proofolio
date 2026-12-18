@@ -1,10 +1,12 @@
 import type { WebsiteStatus } from "@proofolio/contract-types";
-import type { CSSProperties, ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router";
-import { api } from "../../api/index.ts";
+import { api, isApiError } from "../../api/index.ts";
 import { Button } from "../../components/Button.tsx";
 import { ErrorBanner } from "../../components/ErrorBanner.tsx";
+import { announceSitesChanged } from "../../sitesChanged.ts";
 import { useTemplatePalette } from "../template-picker/useTemplateSample.ts";
+import { ConfirmDelete } from "./ConfirmDelete.tsx";
 import { useMySites, type MySitesClient, type WebsiteSummary } from "./useMySites.ts";
 import "./MySites.css";
 
@@ -80,7 +82,13 @@ function SiteAction({ site, titleId }: { site: WebsiteSummary; titleId: string }
         <Link
           className="scene-button"
           to={previewPath(site)}
-          state={{ jobId: site.jobId } satisfies PreviewLinkState}
+          // An unpublished site keeps its address: the publish dialog starts with it.
+          state={
+            {
+              jobId: site.jobId,
+              ...(site.slug ? { slug: site.slug } : {}),
+            } satisfies PreviewLinkState
+          }
           aria-describedby={titleId}
         >
           Open preview
@@ -135,10 +143,17 @@ function SiteCard({
   site,
   templateName,
   index,
+  busy,
+  onUnpublish,
+  onDelete,
 }: {
   site: WebsiteSummary;
   templateName: string;
   index: number;
+  /** A change to some site is being sent; no second one can start. */
+  busy: boolean;
+  onUnpublish: () => void;
+  onDelete: () => void;
 }) {
   const titleId = `site-${site.websiteId}-title`;
   const { label, tone } = STATUS[site.status];
@@ -190,6 +205,31 @@ function SiteCard({
         <div className="my-sites__actions">
           <SiteAction site={site} titleId={titleId} />
         </div>
+        {/* The server refuses changes while a site is being built or published. */}
+        {site.status !== "GENERATING" && site.status !== "PUBLISHING" && (
+          <div className="my-sites__manage">
+            {site.status === "PUBLISHED" && (
+              <button
+                type="button"
+                className="scene-button scene-button--ghost"
+                disabled={busy}
+                onClick={onUnpublish}
+                aria-describedby={titleId}
+              >
+                Unpublish
+              </button>
+            )}
+            <button
+              type="button"
+              className="scene-button scene-button--ghost my-sites__delete"
+              disabled={busy}
+              onClick={onDelete}
+              aria-describedby={titleId}
+            >
+              Delete
+            </button>
+          </div>
+        )}
       </article>
     </li>
   );
@@ -197,11 +237,30 @@ function SiteCard({
 
 /**
  * The signed-in user's websites (FE-34, GET /api/websites, HTTP API Contracts §3.6): one card
- * per site with template, status and last update, and the next step for its status. Out of
- * version 1: delete, unpublish, rename.
+ * per site with template, status and last update, and the next step for its status. A live
+ * site can be unpublished and a site can be deleted (§3.7, §3.8). Out of version 1: rename.
  */
 export function MySites({ client = api, heading }: MySitesProps) {
-  const { state, reload } = useMySites(client);
+  const { state, reload, refresh } = useMySites(client);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [toDelete, setToDelete] = useState<WebsiteSummary | null>(null);
+
+  async function change(request: () => Promise<unknown>) {
+    setBusy(true);
+    setFailure(null);
+    try {
+      await request();
+    } catch (error) {
+      setFailure(isApiError(error) ? error.message : "That didn't work. Please try again.");
+    } finally {
+      setBusy(false);
+      setToDelete(null);
+      // Also after a failure: the list may be out of date.
+      refresh();
+      announceSitesChanged();
+    }
+  }
   const sites = state.kind === "ready" ? state.websites : [];
   const live = sites.filter((site) => site.status === "PUBLISHED").length;
 
@@ -262,6 +321,7 @@ export function MySites({ client = api, heading }: MySitesProps) {
     return (
       <section className="my-sites">
         {hero}
+        {failure !== null && <ErrorBanner message={failure} />}
         <div className="my-sites__empty" aria-labelledby="my-sites-empty-title">
           <h2 id="my-sites-empty-title">You don't have a site yet</h2>
           <p>
@@ -285,6 +345,7 @@ export function MySites({ client = api, heading }: MySitesProps) {
           We couldn't refresh your sites. We'll keep trying.
         </p>
       )}
+      {failure !== null && <ErrorBanner message={failure} />}
       <ul className="my-sites__list">
         {state.websites.map((site, index) => (
           <SiteCard
@@ -292,9 +353,21 @@ export function MySites({ client = api, heading }: MySitesProps) {
             index={index}
             site={site}
             templateName={state.templateNames.get(site.templateId) ?? site.templateId}
+            busy={busy}
+            onUnpublish={() => void change(() => client.unpublishWebsite(site.websiteId))}
+            onDelete={() => setToDelete(site)}
           />
         ))}
       </ul>
+      {toDelete !== null && (
+        <ConfirmDelete
+          name={toDelete.slug ?? state.templateNames.get(toDelete.templateId) ?? "this site"}
+          live={toDelete.status === "PUBLISHED"}
+          busy={busy}
+          onCancel={() => setToDelete(null)}
+          onConfirm={() => void change(() => client.deleteWebsite(toDelete.websiteId))}
+        />
+      )}
     </section>
   );
 }

@@ -19,6 +19,7 @@ from test_auth import auth_app as auth_app
 
 from core_backend.auth import session_hash
 from core_backend.db_models import Job, JobTask, Profile, SessionRecord, User
+from core_backend.preview import website_reference
 from core_backend.results import ProcessingResultsHandler
 
 SCHEMAS = Path(__file__).resolve().parents[3] / "contracts" / "schemas"
@@ -59,6 +60,9 @@ def job_tables(auth_app: FastAPI) -> Iterator[None]:
         warnings.server_default = DefaultClause(text("'[]'"))
         for table in tables:
             table.create(engine)
+        with engine.begin() as db:
+            db.exec_driver_sql("ATTACH DATABASE ':memory:' AS website")
+            website_reference.create(db)
         yield
     finally:
         for table, constraint in checks:
@@ -83,6 +87,16 @@ def sign_in(app: FastAPI, name: str) -> tuple[TestClient, UUID]:
     client = TestClient(app, base_url="https://localhost")
     client.cookies.set("pf_session", name)
     return client, user.id
+
+
+def add_website(app: FastAPI, website_id: UUID, user_id: UUID) -> None:
+    """The Website Service's row, which Core only reads."""
+    with app.state.session_factory.begin() as db:
+        db.execute(
+            website_reference.insert().values(
+                id=website_id, profile_id=uuid4(), user_id=user_id
+            )
+        )
 
 
 def add_job(app: FastAPI, user_id: UUID, **values: Any) -> str:
@@ -209,6 +223,7 @@ def test_website_id_is_present_only_after_the_website_exists(
     assert "websiteId" not in client.get(f"/api/jobs/{job_id}").json()
 
     website_id = uuid4()
+    add_website(auth_app, website_id, user_id)
     with auth_app.state.session_factory.begin() as db:
         job = db.get(Job, UUID(job_id))
         job.status, job.website_id = "PREVIEW_READY", website_id
@@ -260,6 +275,7 @@ def test_published_job_has_slug_and_url(
         "slug": "alex-popescu",
         "published_url": "https://alex-popescu.ourdomain.com",
     }
+    add_website(auth_app, cast(UUID, published["website_id"]), user_id)
     job_id = add_job(auth_app, user_id, status="PUBLISHED", **published)
 
     body = client.get(f"/api/jobs/{job_id}").json()
@@ -280,6 +296,7 @@ def test_website_events_fill_job_status_response(
     cast(Table, Profile.__table__).create(engine)
     job_id = add_job(auth_app, user_id, status="GENERATING")
     profile_id, website_id = uuid4(), uuid4()
+    add_website(auth_app, website_id, user_id)
     with factory.begin() as db:
         db.add(
             Profile(
@@ -370,3 +387,11 @@ def test_failed_publish_error_is_returned_in_preview_ready(
     assert ("error" in body) is shown
     if shown:
         assert body["error"]["stage"] == "WEBSITE_PUBLISHING"
+
+
+def test_job_of_a_deleted_website_is_not_found(
+    auth_app: FastAPI, owner: tuple[TestClient, UUID]
+) -> None:
+    client, user_id = owner
+    job_id = add_job(auth_app, user_id, status="PREVIEW_READY", website_id=uuid4())
+    assert client.get(f"/api/jobs/{job_id}").status_code == 404

@@ -5,7 +5,7 @@
   "description": "Proofolio web app (FE-21 scaffold).",
   "type": "module",
   "engines": {
-    "node": ">=22.22.0"
+    "node": "^22.22.0"
   },
   "scripts": {
     "dev": "vite",

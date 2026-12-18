@@ -38,7 +38,11 @@ function fakeClient(answers: (Site[] | Error)[], templates: "ok" | "fail" = "ok"
       ? Promise.resolve(fixtures.templateListResponse)
       : Promise.reject(new NetworkError(new TypeError("Failed to fetch"))),
   );
-  return { listWebsites, listTemplates };
+  const unpublishWebsite = vi.fn<MySitesClient["unpublishWebsite"]>((websiteId) =>
+    Promise.resolve({ websiteId, slug: "alex", status: "PREVIEW_READY" }),
+  );
+  const deleteWebsite = vi.fn<MySitesClient["deleteWebsite"]>(() => Promise.resolve());
+  return { listWebsites, listTemplates, unpublishWebsite, deleteWebsite };
 }
 
 function renderSites(client: MySitesClient) {
@@ -67,6 +71,62 @@ afterEach(() => {
 });
 
 describe("MySites", () => {
+  const live = withStatus("PUBLISHED");
+  const button = (name: string) => screen.getByRole("button", { name });
+  const click = async (name: string) => {
+    fireEvent.click(button(name));
+    await advance();
+  };
+
+  it("unpublishes a live site and reloads the list", async () => {
+    const offline: Site = { ...live, status: "PREVIEW_READY" };
+    delete offline.url;
+    const client = fakeClient([[live], [offline]]);
+    renderSites(client);
+    await advance();
+
+    await click("Unpublish");
+
+    expect(client.unpublishWebsite).toHaveBeenCalledWith(live.websiteId);
+    expect(screen.getByRole("link", { name: "Open preview" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Unpublish" })).not.toBeInTheDocument();
+  });
+
+  it("deletes a site only after it is confirmed", async () => {
+    const client = fakeClient([[live], []]);
+    renderSites(client);
+    await advance();
+
+    await click("Delete");
+    await click("Cancel");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(client.deleteWebsite).not.toHaveBeenCalled();
+
+    await click("Delete");
+    await click("Delete site");
+    expect(client.deleteWebsite).toHaveBeenCalledWith(live.websiteId);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "You don't have a site yet" })).toBeInTheDocument();
+  });
+
+  it("shows why a change failed", async () => {
+    const client = fakeClient([[live]]);
+    client.unpublishWebsite.mockRejectedValue(new Error("boom"));
+    renderSites(client);
+    await advance();
+
+    await click("Unpublish");
+
+    expect(screen.getByRole("alert")).toHaveTextContent("That didn't work");
+    expect(button("Unpublish")).toBeEnabled();
+  });
+
+  it("offers no changes while a site is being built or published", async () => {
+    renderSites(fakeClient([[withStatus("GENERATING"), withStatus("PUBLISHING")]]));
+    await advance();
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+  });
+
   it("shows the right action for each website status", async () => {
     renderSites(fakeClient([allStatuses]));
     await advance();
