@@ -3,6 +3,7 @@ import type {
   JobStatusResponse,
   PublishRequest,
   PublishResponse,
+  SectionUpdateRequest,
   TemplateListResponse,
   WebsiteListResponse,
   WebsitePreview,
@@ -16,7 +17,7 @@ import { ApiError, NetworkError, toApiError } from "./errors.ts";
  *
  * - Requests send the `pf_session` cookie (`credentials: "include"`), because the app and the
  *   backend are on different origins in development.
- * - POST requests send `X-CSRF-Token` from the CsrfTokenSource.
+ * - POST and PUT requests send `X-CSRF-Token` from the CsrfTokenSource.
  * - A non-2xx answer throws ApiError; no answer at all throws NetworkError. An aborted request
  *   rejects with the AbortSignal's reason, unchanged.
  * - Nothing is retried automatically. POST /api/jobs must never be (Communication Standards
@@ -44,6 +45,18 @@ export interface ApiClient {
     body: PublishRequest,
     options?: RequestOptions,
   ): Promise<PublishResponse>;
+  /**
+   * PUT /api/websites/{websiteId}/sections/{sectionId} (updateWebsiteSection). Replaces one
+   * section's data in the draft and resolves with the updated preview. 409 NOT_READY when the
+   * draft can't be edited right now, 422 VALIDATION_ERROR (with `details`) when the data is
+   * not valid for that section.
+   */
+  updateWebsiteSection(
+    websiteId: string,
+    sectionId: string,
+    body: SectionUpdateRequest,
+    options?: RequestOptions,
+  ): Promise<WebsitePreview>;
 }
 
 /** Multipart fields of POST /api/jobs. */
@@ -76,7 +89,7 @@ export interface ApiClientOptions {
   onUnauthenticated?: (error: ApiError) => void;
 }
 
-type Method = "GET" | "POST";
+type Method = "GET" | "POST" | "PUT";
 
 interface SendOptions extends RequestOptions {
   body?: FormData | object;
@@ -96,7 +109,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       headers.set("Content-Type", "application/json");
       body = JSON.stringify(opts.body);
     }
-    if (method === "POST") {
+    if (method !== "GET") {
       headers.set("X-CSRF-Token", await csrf.getToken());
     }
     opts.signal?.throwIfAborted();
@@ -167,6 +180,12 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     },
     publishWebsite(websiteId, body, opts) {
       return send("POST", `/websites/${id(websiteId)}/publish`, { ...opts, body });
+    },
+    updateWebsiteSection(websiteId, sectionId, body, opts) {
+      return send("PUT", `/websites/${id(websiteId)}/sections/${id(sectionId)}`, {
+        ...opts,
+        body,
+      });
     },
   };
 }

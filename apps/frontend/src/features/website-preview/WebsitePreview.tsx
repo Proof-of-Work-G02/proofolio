@@ -4,13 +4,14 @@ import { Link } from "react-router";
 import { api, type ApiClient } from "../../api/index.ts";
 import { Button } from "../../components/Button.tsx";
 import { ErrorBanner } from "../../components/ErrorBanner.tsx";
+import { SectionEditor } from "../section-editor/SectionEditor.tsx";
 import { useWebsitePreview } from "./useWebsitePreview.ts";
 import "./WebsitePreview.css";
 
 export interface WebsitePreviewProps {
   websiteId: string;
   /** Only for tests and stories. Defaults to the app's Core Backend client. */
-  client?: Pick<ApiClient, "getWebsitePreview">;
+  client?: Pick<ApiClient, "getWebsitePreview"> & Partial<Pick<ApiClient, "updateWebsiteSection">>;
   /**
    * Opens the publish dialog (FE-31). Until that exists the page passes nothing and the
    * Publish button stays disabled.
@@ -39,6 +40,9 @@ const PUBLISHABLE: ReadonlySet<WebsiteStatus> = new Set([
   "PUBLISHED",
 ]);
 
+/** Statuses in which PUT /api/websites/{websiteId}/sections/{sectionId} is accepted. */
+const EDITABLE: ReadonlySet<WebsiteStatus> = new Set(["PREVIEW_READY", "PUBLISH_FAILED"]);
+
 /**
  * The preview page body (FE-30): the draft rendered by the shared renderer inside a locked-down
  * iframe, with a Draft banner, a desktop/mobile width toggle, the renderer's warnings and a
@@ -46,8 +50,9 @@ const PUBLISHABLE: ReadonlySet<WebsiteStatus> = new Set([
  * the render worker publishes (Template System Spec §6).
  */
 export function WebsitePreview({ websiteId, client = api, onPublish }: WebsitePreviewProps) {
-  const { state, reload } = useWebsitePreview(websiteId, client);
+  const { state, reload, replace } = useWebsitePreview(websiteId, client);
   const [viewport, setViewport] = useState<Viewport>("desktop");
+  const [editing, setEditing] = useState(false);
 
   switch (state.kind) {
     case "loading":
@@ -115,6 +120,10 @@ export function WebsitePreview({ websiteId, client = api, onPublish }: WebsitePr
   const { width } = VIEWPORTS[viewport];
   const publishing = preview.status === "PUBLISHING";
   const canPublish = onPublish !== undefined && PUBLISHABLE.has(preview.status);
+  const updateSection = EDITABLE.has(preview.status)
+    ? client.updateWebsiteSection?.bind(client)
+    : undefined;
+  const canEdit = updateSection !== undefined;
 
   return (
     <section className="website-preview">
@@ -137,6 +146,11 @@ export function WebsitePreview({ websiteId, client = api, onPublish }: WebsitePr
               </button>
             ))}
           </div>
+          {canEdit && (
+            <Button variant="secondary" onClick={() => setEditing(true)}>
+              Edit content
+            </Button>
+          )}
           <Button disabled={!canPublish} loading={publishing} onClick={onPublish}>
             {publishing ? "Publishing" : "Publish"}
           </Button>
@@ -158,6 +172,15 @@ export function WebsitePreview({ websiteId, client = api, onPublish }: WebsitePr
           data-viewport={viewport}
         />
       </div>
+
+      {editing && updateSection !== undefined && (
+        <SectionEditor
+          preview={preview}
+          client={{ updateWebsiteSection: updateSection }}
+          onSaved={(updated) => void replace(updated)}
+          onClose={() => setEditing(false)}
+        />
+      )}
 
       {rendered.warnings.length > 0 && (
         <section className="website-preview__warnings" aria-labelledby="preview-warnings-title">

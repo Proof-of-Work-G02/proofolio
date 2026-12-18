@@ -1,0 +1,248 @@
+.section-editor__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: rgb(23 33 43 / 55%);
+}
+
+.section-editor {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--space-4);
+  width: min(100%, 52rem);
+  max-height: min(100%, 46rem);
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  color: var(--color-text);
+  background: var(--color-surface);
+  box-shadow: 0 20px 48px rgb(23 33 43 / 24%);
+}
+
+.section-editor:focus {
+  outline: none;
+}
+
+.section-editor:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.section-editor__header {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.section-editor__title {
+  margin: 0;
+  font-size: var(--font-size-heading);
+}
+
+.section-editor__intro {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.section-editor__body {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  gap: var(--space-4);
+  min-height: 0;
+}
+
+.section-editor__tabs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  overflow-y: auto;
+}
+
+.section-editor__tab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-small);
+  color: var(--color-text);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.section-editor__tab:hover {
+  background: var(--color-surface-subtle);
+}
+
+.section-editor__tab[aria-current="true"] {
+  color: var(--color-primary-contrast);
+  background: var(--color-primary);
+}
+
+.section-editor__tab:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.section-editor__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.section-editor__form {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  min-width: 0;
+  overflow-y: auto;
+  padding: 0 var(--space-1) var(--space-1) 0;
+}
+
+.section-editor__banner {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid currentColor;
+  border-radius: var(--radius-medium);
+  color: var(--color-danger);
+  background: var(--color-danger-surface);
+}
+
+.section-editor textarea.text-input {
+  min-height: 6rem;
+  resize: vertical;
+  font: inherit;
+}
+
+.section-editor__items {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.section-editor__item {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+}
+
+.section-editor__item legend {
+  padding: 0 var(--space-2);
+  font-weight: 700;
+}
+
+.section-editor__remove {
+  justify-self: start;
+}
+
+.section-editor__check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.section-editor__actions,
+.section-editor__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.section-editor__saved {
+  margin: 0 auto 0 0;
+  color: var(--color-success);
+  font-weight: 700;
+}
+
+.section-editor__empty {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 40rem) {
+  .section-editor__body {
+    grid-template-columns: minmax(0, 1fr);
+    overflow-y: auto;
+  }
+
+  .section-editor__tabs {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
+/* The same panel in the full-screen scene: frosted, like the publish dialog. */
+.page-layout--scene .section-editor__backdrop {
+  background: rgb(5 8 20 / 60%);
+  backdrop-filter: blur(6px);
+}
+
+.page-layout--scene .section-editor {
+  border: 1px solid color-mix(in srgb, var(--showcase-ink) 20%, transparent);
+  border-radius: 1.5rem;
+  color: var(--showcase-ink);
+  background: color-mix(in srgb, var(--showcase-ink) 8%, var(--showcase-bg));
+  box-shadow: 0 2.5rem 6rem rgb(0 0 0 / 50%);
+}
+
+.page-layout--scene .section-editor__title {
+  font-size: 1.75rem;
+  font-weight: 900;
+}
+
+.page-layout--scene .section-editor__intro,
+.page-layout--scene .section-editor__empty {
+  color: color-mix(in srgb, var(--showcase-ink) 75%, transparent);
+}
+
+.page-layout--scene .section-editor__tab {
+  border-radius: 0.85rem;
+  color: var(--showcase-ink);
+}
+
+.page-layout--scene .section-editor__tab:hover {
+  background: color-mix(in srgb, var(--showcase-ink) 10%, transparent);
+}
+
+.page-layout--scene .section-editor__tab[aria-current="true"] {
+  color: var(--showcase-bg);
+  background: var(--showcase-ink);
+}
+
+.page-layout--scene .section-editor__tab:focus-visible {
+  outline: 3px solid var(--showcase-accent);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.page-layout--scene .section-editor__banner {
+  border-color: #ff9b9b;
+  border-radius: 1rem;
+  color: var(--showcase-ink);
+  background: color-mix(in srgb, #ff6b6b 16%, transparent);
+}
+
+.page-layout--scene .section-editor textarea.text-input {
+  min-height: 6rem;
+  padding-block: 0.75rem;
+}
+
+.page-layout--scene .section-editor__item {
+  border-color: color-mix(in srgb, var(--showcase-ink) 20%, transparent);
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--showcase-ink) 5%, transparent);
+}
+
+.page-layout--scene .section-editor__saved {
+  color: #3ddc84;
+}
