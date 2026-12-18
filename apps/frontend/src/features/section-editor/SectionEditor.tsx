@@ -1,5 +1,5 @@
 import type { WebsitePreview } from "@proofolio/contract-types";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { api, isApiError, type ApiClient } from "../../api/index.ts";
 import { Button } from "../../components/Button.tsx";
 import {
@@ -81,12 +81,14 @@ export function SectionEditor({ preview, onSaved, onClose, client = api }: Secti
     return () => previous?.focus();
   }, []);
 
-  // A new entry is added below the fold: move to it so the user can type right away.
-  useEffect(() => {
+  // Before the browser paints: a new entry goes to the top of the form, ready for typing.
+  useLayoutEffect(() => {
     if (!focusNewItem.current) return;
     focusNewItem.current = false;
     const items = dialogRef.current?.querySelectorAll(".section-editor__item");
-    items?.[items.length - 1]?.querySelector<HTMLElement>("input, textarea")?.focus();
+    const added = items?.[items.length - 1];
+    added?.scrollIntoView?.({ block: "start", behavior: "instant" });
+    added?.querySelector<HTMLElement>("input, textarea")?.focus({ preventScroll: true });
   });
 
   useEffect(() => {
