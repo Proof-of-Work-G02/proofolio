@@ -255,6 +255,17 @@ export const handlers = [
     HttpResponse.json({ ...fixtures.websitePreview, websiteId: String(params.websiteId) }),
   ),
 
+  http.patch(`${api}/websites/:websiteId/sections/:sectionId`, async ({ request, params }) => {
+    const rejected = csrfRejected(request);
+    if (rejected) return rejected;
+    const body = (await request.json()) as { data?: unknown };
+    if (!body.data) return errorResponse(422, "VALIDATION_ERROR", "Section data is required.");
+    return HttpResponse.json({
+      ...fixtures.websitePreview,
+      websiteId: String(params.websiteId),
+    });
+  }),
+
   http.post(`${api}/websites/:websiteId/publish`, async ({ request, params }) => {
     const rejected = csrfRejected(request);
     if (rejected) return rejected;

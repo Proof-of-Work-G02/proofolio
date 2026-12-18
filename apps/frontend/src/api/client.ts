@@ -6,6 +6,7 @@ import type {
   TemplateListResponse,
   WebsiteListResponse,
   WebsitePreview,
+  WebsiteSectionUpdateRequest,
 } from "@proofolio/contract-types";
 import type { CsrfTokenSource } from "./csrf.ts";
 import { ApiError, NetworkError, toApiError } from "./errors.ts";
@@ -35,6 +36,13 @@ export interface ApiClient {
   listWebsites(options?: RequestOptions): Promise<WebsiteListResponse>;
   /** GET /api/websites/{websiteId}/preview (getWebsitePreview). 409 NOT_READY before the draft. */
   getWebsitePreview(websiteId: string, options?: RequestOptions): Promise<WebsitePreview>;
+  /** PATCH /api/websites/{websiteId}/sections/{sectionId}. */
+  updateWebsiteSection(
+    websiteId: string,
+    sectionId: string,
+    body: WebsiteSectionUpdateRequest,
+    options?: RequestOptions,
+  ): Promise<WebsitePreview>;
   /**
    * POST /api/websites/{websiteId}/publish (publishWebsite). Resolves with status PUBLISHING
    * (202) or PUBLISHED (200, repeat after success). Poll getJob for the outcome.
@@ -76,7 +84,7 @@ export interface ApiClientOptions {
   onUnauthenticated?: (error: ApiError) => void;
 }
 
-type Method = "GET" | "POST";
+type Method = "GET" | "POST" | "PATCH";
 
 interface SendOptions extends RequestOptions {
   body?: FormData | object;
@@ -96,7 +104,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       headers.set("Content-Type", "application/json");
       body = JSON.stringify(opts.body);
     }
-    if (method === "POST") {
+    if (method === "POST" || method === "PATCH") {
       headers.set("X-CSRF-Token", await csrf.getToken());
     }
     opts.signal?.throwIfAborted();
@@ -164,6 +172,13 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     },
     getWebsitePreview(websiteId, opts) {
       return send("GET", `/websites/${id(websiteId)}/preview`, opts);
+    },
+    updateWebsiteSection(websiteId, sectionId, body, opts) {
+      return send(
+        "PATCH",
+        `/websites/${id(websiteId)}/sections/${id(sectionId)}`,
+        { ...opts, body },
+      );
     },
     publishWebsite(websiteId, body, opts) {
       return send("POST", `/websites/${id(websiteId)}/publish`, { ...opts, body });
