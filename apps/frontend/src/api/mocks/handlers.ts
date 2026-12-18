@@ -265,7 +265,7 @@ export const handlers = [
     const sections = [...mockWebsitePreview.content.sections];
     const type = sectionId.toUpperCase();
     const index = sections.findIndex((section) => section.id === sectionId);
-    const section = { id: sectionId, type, data: body.data } as typeof sections[number];
+    const section = { id: sectionId, type, data: body.data } as (typeof sections)[number];
     if (index >= 0) sections[index] = section;
     else sections.push(section);
     mockWebsitePreview = {
@@ -285,9 +285,7 @@ export const handlers = [
       websiteId: String(params.websiteId),
       content: {
         ...mockWebsitePreview.content,
-        sections: mockWebsitePreview.content.sections.filter(
-          (section) => section.id !== sectionId,
-        ),
+        sections: mockWebsitePreview.content.sections.filter((section) => section.id !== sectionId),
       },
     } as unknown as typeof mockWebsitePreview;
     return new HttpResponse(null, { status: 204 });

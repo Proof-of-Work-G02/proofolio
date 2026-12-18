@@ -137,8 +137,7 @@ export function WebsitePreview({ websiteId, client = api, onPublish }: WebsitePr
       })),
   ];
   const isDirty =
-    draftSections !== null &&
-    JSON.stringify(draftSections) !== JSON.stringify(editBaseline);
+    draftSections !== null && JSON.stringify(draftSections) !== JSON.stringify(editBaseline);
 
   function beginEdit() {
     const initial = structuredClone(editBaseline) as unknown as Record<string, unknown>[];
@@ -161,7 +160,9 @@ export function WebsitePreview({ websiteId, client = api, onPublish }: WebsitePr
       for (const section of draftSections) {
         const data = (section.data ?? {}) as Record<string, unknown>;
         const original = fixedSections.find((candidate) => candidate.id === section.id);
-        const isRepeatable = repeatableTypes.includes(section.type as typeof repeatableTypes[number]);
+        const isRepeatable = repeatableTypes.includes(
+          section.type as (typeof repeatableTypes)[number],
+        );
         const isEmpty = isRepeatable && Array.isArray(data.items) && data.items.length === 0;
         if (isEmpty) {
           if (original && client.deleteWebsiteSection) {
@@ -170,9 +171,9 @@ export function WebsitePreview({ websiteId, client = api, onPublish }: WebsitePr
           continue;
         }
         if (!original || JSON.stringify(original) !== JSON.stringify(section)) {
-        await client.updateWebsiteSection(websiteId, String(section.id), {
-          data: section.data as never,
-        });
+          await client.updateWebsiteSection(websiteId, String(section.id), {
+            data: section.data as never,
+          });
         }
       }
       discardEdit();
@@ -185,18 +186,14 @@ export function WebsitePreview({ websiteId, client = api, onPublish }: WebsitePr
   }
 
   function setSectionData(sectionId: string, data: Record<string, unknown>) {
-    setDraftSections((current) =>
-      current?.map((section) =>
-        section.id === sectionId ? { ...section, data } : section,
-      ) ?? null,
+    setDraftSections(
+      (current) =>
+        current?.map((section) => (section.id === sectionId ? { ...section, data } : section)) ??
+        null,
     );
   }
 
-  function updateSectionData(
-    section: Record<string, unknown>,
-    field: string,
-    value: unknown,
-  ) {
+  function updateSectionData(section: Record<string, unknown>, field: string, value: unknown) {
     const data = (section.data ?? {}) as Record<string, unknown>;
     setSectionData(String(section.id), { ...data, [field]: value });
   }
@@ -229,7 +226,9 @@ export function WebsitePreview({ websiteId, client = api, onPublish }: WebsitePr
         </p>
         {editMode ? (
           <div className="website-preview__controls">
-            <Button variant="secondary" onClick={discardEdit}>Back to preview</Button>
+            <Button variant="secondary" onClick={discardEdit}>
+              Back to preview
+            </Button>
             <Button disabled={!isDirty || saving} loading={saving} onClick={saveEdit}>
               Save changes
             </Button>
@@ -249,7 +248,11 @@ export function WebsitePreview({ websiteId, client = api, onPublish }: WebsitePr
                 </button>
               ))}
             </div>
-            {client.updateWebsiteSection && <Button variant="secondary" onClick={beginEdit}>Edit site</Button>}
+            {client.updateWebsiteSection && (
+              <Button variant="secondary" onClick={beginEdit}>
+                Edit site
+              </Button>
+            )}
             <Button disabled={!canPublish} loading={publishing} onClick={onPublish}>
               {publishing ? "Publishing" : "Publish"}
             </Button>
@@ -283,11 +286,21 @@ export function WebsitePreview({ websiteId, client = api, onPublish }: WebsitePr
                     <>
                       <label className="website-preview__site-field">
                         <span>Title</span>
-                        <input value={String(data.title ?? "")} onChange={(event) => updateSectionData(section, "title", event.target.value)} />
+                        <input
+                          value={String(data.title ?? "")}
+                          onChange={(event) =>
+                            updateSectionData(section, "title", event.target.value)
+                          }
+                        />
                       </label>
                       <label className="website-preview__site-field">
                         <span>Subtitle</span>
-                        <textarea value={String(data.subtitle ?? "")} onChange={(event) => updateSectionData(section, "subtitle", event.target.value)} />
+                        <textarea
+                          value={String(data.subtitle ?? "")}
+                          onChange={(event) =>
+                            updateSectionData(section, "subtitle", event.target.value)
+                          }
+                        />
                       </label>
                     </>
                   )}
@@ -296,11 +309,21 @@ export function WebsitePreview({ websiteId, client = api, onPublish }: WebsitePr
                     <>
                       <label className="website-preview__site-field">
                         <span>Text</span>
-                        <textarea value={String(data.text ?? "")} onChange={(event) => updateSectionData(section, "text", event.target.value)} />
+                        <textarea
+                          value={String(data.text ?? "")}
+                          onChange={(event) =>
+                            updateSectionData(section, "text", event.target.value)
+                          }
+                        />
                       </label>
                       <label className="website-preview__site-field">
                         <span>Location</span>
-                        <input value={String(data.location ?? "")} onChange={(event) => updateSectionData(section, "location", event.target.value)} />
+                        <input
+                          value={String(data.location ?? "")}
+                          onChange={(event) =>
+                            updateSectionData(section, "location", event.target.value)
+                          }
+                        />
                       </label>
                     </>
                   )}
@@ -308,17 +331,47 @@ export function WebsitePreview({ websiteId, client = api, onPublish }: WebsitePr
                   {type === "SKILLS" && (
                     <div className="website-preview__repeatable">
                       <span className="website-preview__repeatable-title">Skills</span>
-                      {(Array.isArray(data.items) ? data.items as unknown[] : []).map((item, index) => (
-                        <div className="website-preview__repeatable-row" key={index}>
-                          <input aria-label={`Skill ${index + 1}`} value={String(item ?? "")} onChange={(event) => {
-                            const next = [...(data.items as unknown[])];
-                            next[index] = event.target.value;
-                            setSectionData(String(section.id), { ...data, items: next });
-                          }} />
-                          <Button variant="secondary" type="button" onClick={() => setSectionData(String(section.id), { ...data, items: (data.items as unknown[]).filter((_, itemIndex) => itemIndex !== index) })}>Remove</Button>
-                        </div>
-                      ))}
-                      <Button variant="secondary" type="button" onClick={() => setSectionData(String(section.id), { ...data, items: [...(Array.isArray(data.items) ? data.items : []), ""] })}>Add skill</Button>
+                      {(Array.isArray(data.items) ? (data.items as unknown[]) : []).map(
+                        (item, index) => (
+                          <div className="website-preview__repeatable-row" key={index}>
+                            <input
+                              aria-label={`Skill ${index + 1}`}
+                              value={String(item ?? "")}
+                              onChange={(event) => {
+                                const next = [...(data.items as unknown[])];
+                                next[index] = event.target.value;
+                                setSectionData(String(section.id), { ...data, items: next });
+                              }}
+                            />
+                            <Button
+                              variant="secondary"
+                              type="button"
+                              onClick={() =>
+                                setSectionData(String(section.id), {
+                                  ...data,
+                                  items: (data.items as unknown[]).filter(
+                                    (_, itemIndex) => itemIndex !== index,
+                                  ),
+                                })
+                              }
+                            >
+                              Remove
+                            </Button>
+                          </div>
+                        ),
+                      )}
+                      <Button
+                        variant="secondary"
+                        type="button"
+                        onClick={() =>
+                          setSectionData(String(section.id), {
+                            ...data,
+                            items: [...(Array.isArray(data.items) ? data.items : []), ""],
+                          })
+                        }
+                      >
+                        Add skill
+                      </Button>
                     </div>
                   )}
 
@@ -326,18 +379,36 @@ export function WebsitePreview({ websiteId, client = api, onPublish }: WebsitePr
                     <div className="website-preview__repeatable">
                       {items.map((item, index) => (
                         <div className="website-preview__item-editor" key={index}>
-                          {(
-                            type === "EXPERIENCE"
-                              ? ["company", "position", "description", "startDate", "endDate", "isCurrent"]
-                              : type === "EDUCATION"
-                                ? ["institution", "degree", "fieldOfStudy", "startDate", "endDate"]
-                                : ["name", "description", "url", "technologies"]
+                          {(type === "EXPERIENCE"
+                            ? [
+                                "company",
+                                "position",
+                                "description",
+                                "startDate",
+                                "endDate",
+                                "isCurrent",
+                              ]
+                            : type === "EDUCATION"
+                              ? ["institution", "degree", "fieldOfStudy", "startDate", "endDate"]
+                              : ["name", "description", "url", "technologies"]
                           ).map((field) => {
                             const value = item[field];
                             if (field === "isCurrent") {
                               return (
                                 <label className="website-preview__check-field" key={field}>
-                                  <input type="checkbox" checked={Boolean(value)} onChange={(event) => updateItem(section, "items", index, field, event.target.checked)} />
+                                  <input
+                                    type="checkbox"
+                                    checked={Boolean(value)}
+                                    onChange={(event) =>
+                                      updateItem(
+                                        section,
+                                        "items",
+                                        index,
+                                        field,
+                                        event.target.checked,
+                                      )
+                                    }
+                                  />
                                   <span>{fieldLabel(field)}</span>
                                 </label>
                               );
@@ -346,7 +417,21 @@ export function WebsitePreview({ websiteId, client = api, onPublish }: WebsitePr
                               return (
                                 <label className="website-preview__site-field" key={field}>
                                   <span>{fieldLabel(field)}</span>
-                                  <input value={Array.isArray(value) ? value.map(String).join(", ") : ""} onChange={(event) => updateItem(section, "items", index, field, event.target.value.split(",").map((entry) => entry.trim()).filter(Boolean))} />
+                                  <input
+                                    value={Array.isArray(value) ? value.map(String).join(", ") : ""}
+                                    onChange={(event) =>
+                                      updateItem(
+                                        section,
+                                        "items",
+                                        index,
+                                        field,
+                                        event.target.value
+                                          .split(",")
+                                          .map((entry) => entry.trim())
+                                          .filter(Boolean),
+                                      )
+                                    }
+                                  />
                                 </label>
                               );
                             }
@@ -354,24 +439,67 @@ export function WebsitePreview({ websiteId, client = api, onPublish }: WebsitePr
                               <label className="website-preview__site-field" key={field}>
                                 <span>{fieldLabel(field)}</span>
                                 {field === "description" ? (
-                                  <textarea value={String(value ?? "")} onChange={(event) => updateItem(section, "items", index, field, event.target.value)} />
+                                  <textarea
+                                    value={String(value ?? "")}
+                                    onChange={(event) =>
+                                      updateItem(section, "items", index, field, event.target.value)
+                                    }
+                                  />
                                 ) : (
-                                  <input value={String(value ?? "")} onChange={(event) => updateItem(section, "items", index, field, event.target.value)} />
+                                  <input
+                                    value={String(value ?? "")}
+                                    onChange={(event) =>
+                                      updateItem(section, "items", index, field, event.target.value)
+                                    }
+                                  />
                                 )}
                               </label>
                             );
                           })}
-                          <Button variant="secondary" type="button" onClick={() => setSectionData(String(section.id), { ...data, items: items.filter((_, itemIndex) => itemIndex !== index) })}>Remove item</Button>
+                          <Button
+                            variant="secondary"
+                            type="button"
+                            onClick={() =>
+                              setSectionData(String(section.id), {
+                                ...data,
+                                items: items.filter((_, itemIndex) => itemIndex !== index),
+                              })
+                            }
+                          >
+                            Remove item
+                          </Button>
                         </div>
                       ))}
-                      <Button variant="secondary" type="button" onClick={() => {
-                        const defaults: Record<string, Record<string, unknown>> = {
-                          EXPERIENCE: { company: "", position: "", description: "", startDate: "", endDate: "", isCurrent: false },
-                          EDUCATION: { institution: "", degree: "", fieldOfStudy: "", startDate: "", endDate: "" },
-                          PROJECTS: { name: "", description: "", url: "", technologies: [] },
-                        };
-                        setSectionData(String(section.id), { ...data, items: [...items, defaults[type] ?? {}] });
-                      }}>Add item</Button>
+                      <Button
+                        variant="secondary"
+                        type="button"
+                        onClick={() => {
+                          const defaults: Record<string, Record<string, unknown>> = {
+                            EXPERIENCE: {
+                              company: "",
+                              position: "",
+                              description: "",
+                              startDate: "",
+                              endDate: "",
+                              isCurrent: false,
+                            },
+                            EDUCATION: {
+                              institution: "",
+                              degree: "",
+                              fieldOfStudy: "",
+                              startDate: "",
+                              endDate: "",
+                            },
+                            PROJECTS: { name: "", description: "", url: "", technologies: [] },
+                          };
+                          setSectionData(String(section.id), {
+                            ...data,
+                            items: [...items, defaults[type] ?? {}],
+                          });
+                        }}
+                      >
+                        Add item
+                      </Button>
                     </div>
                   )}
 
@@ -379,11 +507,21 @@ export function WebsitePreview({ websiteId, client = api, onPublish }: WebsitePr
                     <>
                       <label className="website-preview__site-field">
                         <span>Email</span>
-                        <input value={String(data.email ?? "")} onChange={(event) => updateSectionData(section, "email", event.target.value)} />
+                        <input
+                          value={String(data.email ?? "")}
+                          onChange={(event) =>
+                            updateSectionData(section, "email", event.target.value)
+                          }
+                        />
                       </label>
                       <label className="website-preview__site-field">
                         <span>Phone</span>
-                        <input value={String(data.phone ?? "")} onChange={(event) => updateSectionData(section, "phone", event.target.value)} />
+                        <input
+                          value={String(data.phone ?? "")}
+                          onChange={(event) =>
+                            updateSectionData(section, "phone", event.target.value)
+                          }
+                        />
                       </label>
                     </>
                   )}
@@ -396,7 +534,12 @@ export function WebsitePreview({ websiteId, client = api, onPublish }: WebsitePr
       ) : (
         <>
           {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
-          <div className="website-preview__stage" role="region" aria-label="Preview frame" tabIndex={0}>
+          <div
+            className="website-preview__stage"
+            role="region"
+            aria-label="Preview frame"
+            tabIndex={0}
+          >
             <iframe
               className="website-preview__frame"
               title="Website preview"

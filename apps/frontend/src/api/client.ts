@@ -136,7 +136,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       if (response.status === 401) options.onUnauthenticated?.(error);
       throw error;
     }
-      if (response.status === 204) return undefined as T;
+    if (response.status === 204) return undefined as T;
     try {
       return (await response.json()) as T;
     } catch {
@@ -181,11 +181,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       return send("GET", `/websites/${id(websiteId)}/preview`, opts);
     },
     updateWebsiteSection(websiteId, sectionId, body, opts) {
-      return send(
-        "PATCH",
-        `/websites/${id(websiteId)}/sections/${id(sectionId)}`,
-        { ...opts, body },
-      );
+      return send("PATCH", `/websites/${id(websiteId)}/sections/${id(sectionId)}`, {
+        ...opts,
+        body,
+      });
     },
     deleteWebsiteSection(websiteId, sectionId, opts) {
       return send("DELETE", `/websites/${id(websiteId)}/sections/${id(sectionId)}`, opts);

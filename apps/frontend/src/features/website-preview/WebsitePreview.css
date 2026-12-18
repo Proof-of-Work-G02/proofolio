@@ -76,7 +76,8 @@
   align-items: baseline;
   gap: var(--space-3);
   padding-bottom: var(--space-3);
-  border-bottom: 1px solid color-mix(in srgb, var(--showcase-ink, var(--color-border)) 16%, transparent);
+  border-bottom: 1px solid
+    color-mix(in srgb, var(--showcase-ink, var(--color-border)) 16%, transparent);
 }
 
 .website-preview__site-section-heading h3 {
