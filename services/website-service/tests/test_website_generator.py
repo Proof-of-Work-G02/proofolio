@@ -34,12 +34,12 @@ def contracts_location(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def manifest_for(template: str) -> TemplateManifest:
-    return TemplateManifest.model_validate_json(MANIFESTS[template].read_text())
+    return TemplateManifest.model_validate_json(MANIFESTS[template].read_text(encoding="utf-8"))
 
 
 def fixture_profile() -> UnifiedProfile:
     return UnifiedProfile.model_validate_json(
-        (FIXTURES / "profiles" / "unified-profile.json").read_text()
+        (FIXTURES / "profiles" / "unified-profile.json").read_text(encoding="utf-8")
     )
 
 
@@ -195,7 +195,7 @@ def test_sparse_profile_omits_empty_sections_and_unsafe_urls() -> None:
 
 
 def test_template_required_section_cannot_be_fabricated() -> None:
-    cv = json.loads((FIXTURES / "expected/cv/cv-05-luca-bianchi.json").read_text())
+    cv = json.loads((FIXTURES / "expected/cv/cv-05-luca-bianchi.json").read_text(encoding="utf-8"))
     profile = UnifiedProfile.model_validate(
         {"schemaVersion": 1, "sourceTypes": ["CV"], "profile": cv["profile"]}
     )
@@ -208,7 +208,8 @@ def test_template_required_section_cannot_be_fabricated() -> None:
 
 @pytest.mark.parametrize("template", MANIFESTS)
 def test_romanian_fixture_preserves_the_original_profile_text(template: str) -> None:
-    cv = json.loads((FIXTURES / "expected/cv/cv-04-ioana-marinescu.json").read_text())
+    path = FIXTURES / "expected/cv/cv-04-ioana-marinescu.json"
+    cv = json.loads(path.read_text(encoding="utf-8"))
     profile = UnifiedProfile.model_validate(
         {"schemaVersion": 1, "sourceTypes": ["CV"], "profile": cv["profile"]}
     )
