@@ -200,6 +200,8 @@ The `websiteId` becomes available after website generation.
 
 The Frontend can poll this endpoint to track progress.
 
+A job whose website the owner deleted (§3.8) answers `404 NOT_FOUND`.
+
 ### 3.3 GET /api/websites/{websiteId}/preview
 
 **Purpose**
@@ -243,7 +245,7 @@ Lets the owner edit one section of the generated draft (for example `about`, or 
 
 **Request Body**
 
-`SectionUpdateRequest`: `{ "data": { ... } }`. `data` replaces the whole `data` object of the section and must be valid for the section's type (Shared Data Contracts §9.4 and `contracts/schemas/website/sections`). The section `id` and `type` and the order of sections cannot be changed, and sections cannot be added or removed.
+`SectionUpdateRequest`: `{ "data": { ... }, "baseData": { ... } }`. `baseData` is the section's `data` as the editor loaded it. `data` replaces the whole `data` object of the section and must be valid for the section's type (Shared Data Contracts §9.4 and `contracts/schemas/website/sections`). The section `id` and `type` and the order of sections cannot be changed, and sections cannot be added or removed.
 
 **Processing Behavior**
 
@@ -258,10 +260,11 @@ Lets the owner edit one section of the generated draft (for example `about`, or 
 
 - `404 NOT_FOUND`: unknown website or unknown `sectionId`.
 - `409 NOT_READY`: the website has no draft yet, or its status is not `PREVIEW_READY` or `PUBLISH_FAILED` (it is generating, publishing or already published).
+- `409 EDIT_CONFLICT`: the stored section matches neither `baseData` nor `data`, so it was changed since this editor loaded it. Nothing is saved; reload the preview and edit again.
 - `422 VALIDATION_ERROR`: `data` is not valid for the section's type, or the edited draft no longer matches the `WebsiteDraft` schema. The error `details` name the failing fields.
 - `503 SERVICE_UNAVAILABLE`: the Website Service is unreachable or answers outside its contract.
 
-Editing is allowed only while the draft is `PREVIEW_READY` or `PUBLISH_FAILED`. It does not change the website status. Repeating the same request is safe (the section is replaced with the same value). Concurrent edits to different sections do not overwrite each other; for the same section the last write wins.
+Editing is allowed only while the draft is `PREVIEW_READY` or `PUBLISH_FAILED`. It does not change the website status. Repeating the same request is safe (the section is replaced with the same value). Concurrent edits to different sections do not overwrite each other; for the same section the second one gets `409 EDIT_CONFLICT`.
 
 ### 3.4 POST /api/websites/{websiteId}/publish
 
@@ -387,7 +390,7 @@ Permanently deletes one website: its draft and, if it has published files, the p
 1. Authenticate the user and verify website ownership.
 2. Forward the request to the Website Service (`DELETE /internal/websites/{websiteId}`, §4.6).
 
-**Success Response — 204 No Content.** The website no longer appears in `GET /api/websites` and its slug is free. The job, the unified profile and the uploaded sources are kept (they are removed by account deletion). The job may still report the old `websiteId`, whose website endpoints then answer `404`, and a deleted website whose generation had failed can no longer be retried. A duplicate `profile.ready` delivered after the deletion would generate a new draft for the same profile. There is no undo, so the frontend asks for confirmation first.
+**Success Response — 204 No Content.** The website no longer appears in `GET /api/websites` and its slug is free. The job, the unified profile and the uploaded sources are kept (they are removed by account deletion). `GET /api/jobs/{jobId}` answers `404` for the job of a deleted website, and a deleted website whose generation had failed cannot be retried. The Website Service remembers the profile, so a `profile.ready` delivered after the deletion does not create the website again. There is no undo, so the frontend asks for confirmation first.
 
 **Error Responses**
 
@@ -437,7 +440,7 @@ The Website Service reads the draft from PostgreSQL and returns the content need
 **Producer / Caller:** Core Backend Service  
 **Consumer:** Website Service
 
-Replaces `data` of one section in `websites.draft_content`. The Website Service checks the signed actor and ownership, locks the website row, requires status `PREVIEW_READY` or `PUBLISH_FAILED`, validates the whole edited draft against the `WebsiteDraft` schema, stores it and returns `WebsitePreview`. Errors: `404 NOT_FOUND` (website or section), `409 NOT_READY`, `422 VALIDATION_ERROR`. No SQS event is sent. Core answers `503 SERVICE_UNAVAILABLE` if this service is unreachable.
+Replaces `data` of one section in `websites.draft_content`. The Website Service checks the signed actor and ownership, locks the website row, requires status `PREVIEW_READY` or `PUBLISH_FAILED`, validates the whole edited draft against the `WebsiteDraft` schema, stores it and returns `WebsitePreview`. Errors: `404 NOT_FOUND` (website or section), `409 NOT_READY`, `409 EDIT_CONFLICT`, `422 VALIDATION_ERROR`. No SQS event is sent. Core answers `503 SERVICE_UNAVAILABLE` if this service is unreachable.
 
 ### 4.2 POST /internal/websites/{websiteId}/publish
 
@@ -508,7 +511,7 @@ Checks the signed actor and ownership, locks the website row and requires status
 **Producer / Caller:** Core Backend Service  
 **Consumer:** Website Service
 
-Checks the signed actor and ownership, locks the website row and rejects `GENERATING` and `PUBLISHING` with `409 NOT_READY`. It removes the published files under `{slug}/` when the row still holds a slug, then deletes the row. An `UNPUBLISHED` website holds no slug, so files that now belong to another website are never touched. Returns `204`. No SQS event is sent.
+Checks the signed actor and ownership, locks the website row and rejects `GENERATING` and `PUBLISHING` with `409 NOT_READY`. It removes the published files under `{slug}/` when the row still holds a slug, records the profile in `website.deleted_profiles` and deletes the row. An `UNPUBLISHED` website holds no slug, so files that now belong to another website are never touched. Returns `204`. No SQS event is sent.
 
 ## 5. Authentication and Authorization
 
@@ -568,7 +571,7 @@ All HTTP endpoints should use consistent status codes.
 }
 ```
 
-Error codes used by the API include `SLUG_TAKEN`, `SLUG_CONFLICT`, `PUBLISH_ASSET_ERROR`, `JOB_NOT_RETRYABLE` and `RATE_LIMITED`, the generic `BAD_REQUEST` (400), `UNAUTHENTICATED` (401), `FORBIDDEN` and `CSRF_INVALID` (403), `NOT_FOUND` (404), `NOT_READY` (409), `FILE_TOO_LARGE` (413), `UNSUPPORTED_FILE_TYPE` (415), `VALIDATION_ERROR` (422, with an optional `details` array of `{ field, message }`), `INTERNAL_ERROR` (500) and `SERVICE_UNAVAILABLE` (503), plus the failure `errorCode` values in Shared Data Contracts §3.3. The machine-readable list is `contracts/schemas/common/error-code.schema.json`.
+Error codes used by the API include `SLUG_TAKEN`, `SLUG_CONFLICT`, `PUBLISH_ASSET_ERROR`, `JOB_NOT_RETRYABLE` and `RATE_LIMITED`, the generic `BAD_REQUEST` (400), `UNAUTHENTICATED` (401), `FORBIDDEN` and `CSRF_INVALID` (403), `NOT_FOUND` (404), `NOT_READY` and `EDIT_CONFLICT` (409), `FILE_TOO_LARGE` (413), `UNSUPPORTED_FILE_TYPE` (415), `VALIDATION_ERROR` (422, with an optional `details` array of `{ field, message }`), `INTERNAL_ERROR` (500) and `SERVICE_UNAVAILABLE` (503), plus the failure `errorCode` values in Shared Data Contracts §3.3. The machine-readable list is `contracts/schemas/common/error-code.schema.json`.
 
 Error responses must not expose internal credentials, private documents, stack traces, or sensitive user information.
 

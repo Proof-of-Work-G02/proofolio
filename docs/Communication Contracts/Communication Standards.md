@@ -336,7 +336,7 @@ Important distinctions:
 - `401 Unauthorized` — Authentication is missing or invalid.
 - `403 Forbidden` — The caller lacks permission.
 - `404 Not Found` — The requested resource does not exist or is not accessible.
-- `409 Conflict` — The request conflicts with existing state (for example, `SLUG_TAKEN`, `SLUG_CONFLICT`).
+- `409 Conflict` — The request conflicts with existing state (for example, `SLUG_TAKEN`, `SLUG_CONFLICT`, `EDIT_CONFLICT`).
 - `422 Unprocessable Content` — The request contains invalid values.
 - `429 Too Many Requests` — A rate limit was hit (`RATE_LIMITED`).
 - `500 Internal Server Error` — An unexpected failure occurred.

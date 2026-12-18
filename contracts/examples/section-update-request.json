@@ -2,5 +2,9 @@
   "data": {
     "text": "Computer Science student passionate about backend development and AI systems.",
     "location": "Cluj-Napoca, Romania"
+  },
+  "baseData": {
+    "text": "The text before the edit.",
+    "location": "The text before the edit."
   }
 }

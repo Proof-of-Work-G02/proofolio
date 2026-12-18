@@ -167,7 +167,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
-          description: NOT_READY (no draft yet, or the website is being generated or published).
+          description: NOT_READY (no draft yet, or the website is being generated or published) or EDIT_CONFLICT (the section changed since baseData).
           content:
             application/json:
               schema: { $ref: "../schemas/http/error-response.schema.json" }

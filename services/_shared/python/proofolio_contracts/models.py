@@ -233,6 +233,7 @@ class ErrorCode(StrEnum):
     CSRF_INVALID = 'CSRF_INVALID'
     NOT_FOUND = 'NOT_FOUND'
     NOT_READY = 'NOT_READY'
+    EDIT_CONFLICT = 'EDIT_CONFLICT'
     FILE_TOO_LARGE = 'FILE_TOO_LARGE'
     UNSUPPORTED_FILE_TYPE = 'UNSUPPORTED_FILE_TYPE'
     VALIDATION_ERROR = 'VALIDATION_ERROR'
@@ -693,6 +694,7 @@ class SectionUpdateRequest(BaseModel):
         extra='forbid',
     )
     data: dict[str, Any]
+    baseData: dict[str, Any]
 
 
 class Item3(RootModel[str]):

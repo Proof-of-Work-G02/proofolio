@@ -328,6 +328,8 @@ Notes:
 
 ### 7.2 Website Service handling of `profile.ready`
 
+A website the owner deleted is not created again: its `profile_id` is in `website.deleted_profiles`, checked after the insert in step 3, and such a message is deleted.
+
 ```
 on message profile.ready (jobId, userId, profileId, templateId):
   1. Validate against schema. Poison → leave unacked (goes to DLQ).
