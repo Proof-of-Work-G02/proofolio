@@ -319,9 +319,10 @@ HTTP APIs follow consistent REST conventions.
 | --- | --- |
 | GET | Retrieve resources without modifying their state |
 | POST | Create jobs or initiate business operations |
-| DELETE | Remove the caller's own account and data (`DELETE /api/me`) |
+| PUT | Replace one section of a website draft |
+| DELETE | Remove the caller's own account and data (`DELETE /api/me`) or one of their websites |
 
-The MVP does not use PUT or PATCH.
+The MVP does not use PATCH.
 
 ### 6.3 HTTP Status Codes
 
@@ -335,7 +336,7 @@ Important distinctions:
 - `401 Unauthorized` — Authentication is missing or invalid.
 - `403 Forbidden` — The caller lacks permission.
 - `404 Not Found` — The requested resource does not exist or is not accessible.
-- `409 Conflict` — The request conflicts with existing state (for example, `SLUG_TAKEN`, `SLUG_CONFLICT`).
+- `409 Conflict` — The request conflicts with existing state (for example, `SLUG_TAKEN`, `SLUG_CONFLICT`, `EDIT_CONFLICT`).
 - `422 Unprocessable Content` — The request contains invalid values.
 - `429 Too Many Requests` — A rate limit was hit (`RATE_LIMITED`).
 - `500 Internal Server Error` — An unexpected failure occurred.

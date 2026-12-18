@@ -38,6 +38,7 @@ export type ErrorCode =
   | "CSRF_INVALID"
   | "NOT_FOUND"
   | "NOT_READY"
+  | "EDIT_CONFLICT"
   | "FILE_TOO_LARGE"
   | "UNSUPPORTED_FILE_TYPE"
   | "VALIDATION_ERROR"
@@ -1267,6 +1268,13 @@ export interface RenderResponse {
   rendererVersion?: string;
 }
 /**
+ * Body of PUT /api/websites/{websiteId}/sections/{sectionId} and PUT /internal/websites/{websiteId}/sections/{sectionId}. `data` replaces the whole `data` object of that section and must be valid for the section's type (contracts/schemas/website/sections). `baseData` is the section's `data` the editor started from: if the stored section no longer matches it (and does not already equal `data`), the answer is 409 EDIT_CONFLICT. The section id and type cannot change. HTTP API Contracts §3.3a.
+ */
+export interface SectionUpdateRequest {
+  data: {};
+  baseData: {};
+}
+/**
  * 200 response of GET /api/templates, served from registry.json. Template System Spec §7.
  */
 export interface TemplateListResponse {
@@ -1593,4 +1601,18 @@ export interface WebsitePublishRequested {
    * Subdomain slug: lowercase letters, digits and hyphens, a valid DNS label of at most 63 characters. Website Service doc.
    */
   slug: string;
+}
+/**
+ * 200 for POST .../unpublish: the website is offline and a draft again; the slug stays reserved for it. HTTP API Contracts §3.7.
+ */
+export interface WebsiteUnpublishResponse {
+  /**
+   * Opaque identifier. Never parse or derive meaning from it.
+   */
+  websiteId: string;
+  /**
+   * Subdomain slug: lowercase letters, digits and hyphens, a valid DNS label of at most 63 characters. Website Service doc.
+   */
+  slug: string;
+  status: "PREVIEW_READY";
 }

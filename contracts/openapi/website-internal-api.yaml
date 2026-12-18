@@ -46,6 +46,33 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /internal/websites/{websiteId}/sections/{sectionId}:
+    put:
+      operationId: updateInternalWebsiteSection
+      description: Replaces one section's data in the stored draft after validating the whole draft (HTTP API Contracts §4.1a).
+      parameters:
+        - $ref: "#/components/parameters/WebsiteId"
+        - name: sectionId
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[a-z0-9][a-z0-9-]{0,63}$" }
+        - $ref: "#/components/parameters/ActorUserId"
+        - $ref: "#/components/parameters/ServiceTimestamp"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "../schemas/http/section-update-request.schema.json" }
+      responses:
+        "200":
+          description: The updated WebsitePreview.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/http/website-preview.schema.json" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
   /internal/websites/{websiteId}/publish:
     post:
       operationId: publishInternalWebsite
@@ -90,6 +117,39 @@ paths:
           content:
             application/json:
               schema: { $ref: "../schemas/http/error-response.schema.json" }
+  /internal/websites/{websiteId}/unpublish:
+    post:
+      operationId: unpublishInternalWebsite
+      description: Removes the published files and returns the website to PREVIEW_READY (HTTP API Contracts §4.5).
+      parameters:
+        - $ref: "#/components/parameters/WebsiteId"
+        - $ref: "#/components/parameters/ActorUserId"
+        - $ref: "#/components/parameters/ServiceTimestamp"
+      responses:
+        "200":
+          description: Offline.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/http/website-unpublish-response.schema.json" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /internal/websites/{websiteId}:
+    delete:
+      operationId: deleteInternalWebsite
+      description: Deletes the website row and its published files (HTTP API Contracts §4.6).
+      parameters:
+        - $ref: "#/components/parameters/WebsiteId"
+        - $ref: "#/components/parameters/ActorUserId"
+        - $ref: "#/components/parameters/ServiceTimestamp"
+      responses:
+        "204":
+          description: Deleted.
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
 components:
   securitySchemes:
     serviceSignature:
@@ -117,7 +177,7 @@ components:
       schema: { type: string, pattern: "^[0-9]+$" }
   responses:
     Error:
-      description: Standard error body (UNAUTHENTICATED for a bad signature, NOT_FOUND, NOT_READY, SLUG_TAKEN, SLUG_CONFLICT, VALIDATION_ERROR).
+      description: Standard error body (UNAUTHENTICATED for a bad signature, NOT_FOUND, NOT_READY, SLUG_TAKEN, SLUG_CONFLICT, VALIDATION_ERROR, SERVICE_UNAVAILABLE).
       content:
         application/json:
           schema: { $ref: "../schemas/http/error-response.schema.json" }

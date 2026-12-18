@@ -546,6 +546,8 @@ Status transitions use a compare-and-set, for example `UPDATE jobs SET status = 
 Rules:
 
 - **Slug takeover:** in one transaction the owner's older website with that slug becomes `UNPUBLISHED` and its `slug` is set to NULL, and the newer website claims the slug. `UNIQUE(websites.slug)` stays the authority; a slug owned by another user is `SLUG_TAKEN` (`409`). Slugs cannot be renamed after the first publish in v1.
+- **Unpublish.** The website returns to `PREVIEW_READY` and keeps `slug` and `published_url`; `s3_path` is cleared and the published files are removed. If the owner's newer website takes that slug over, the unpublished draft stays `PREVIEW_READY` and its `slug` and `published_url` are set to NULL.
+- **Website deletion.** `DELETE /api/websites/{websiteId}` removes the published files and the `websites` row, and records the profile in `website.deleted_profiles` (`profile_id` primary key, `deleted_at`; Website Service migration `website_0002`), which stops a late `profile.ready` from creating it again. Jobs, profiles and uploads are kept.
 - **Async publish.** An eligible website moves from `PREVIEW_READY` or `PUBLISH_FAILED` to `PUBLISHING`. Under the BE-20 proposal in §4.2, the associated job moves from `PREVIEW_READY` to `PUBLISHING` through the Core-owned routine in the same transaction. An accepted publication that later fails moves the website to `PUBLISH_FAILED` and returns the job to `PREVIEW_READY`.
 - **Task statuses** are `PENDING`, `COMPLETED`, `FAILED`; `job_tasks.attempt` drops stale results after a retry.
 - **Data deletion:** `DELETE /api/me` removes the user's rows (sessions, oauth accounts, jobs, tasks, results, profiles, websites), the S3 objects under the user's keys and the published files; sessions are removed first.
@@ -839,6 +841,12 @@ this function and its existing `USAGE` access to the `core` schema. This
 exception confers no direct write permissions on Core tables. The function
 runs with its Core owner's permissions, uses a fixed search path, and
 updates only the publication status and timestamps of the matching job.
+
+Core migration `core_0004` adds `core.unpublish_website(uuid, uuid, uuid)` on the
+same terms: execution is revoked from `PUBLIC`, separate service roles need an
+`EXECUTE` grant for the Website Service, and it only moves the matching job from
+`PUBLISHED` to `PREVIEW_READY`, clearing its `slug` and `published_url`.
+
 For preview authorization (BE-17), Core joins `website.websites.profile_id` to
 `core.profiles.id` and `core.profiles.job_id` to `core.jobs.id`. It matches the
 requested website ID and checks that the website, profile, and job all belong

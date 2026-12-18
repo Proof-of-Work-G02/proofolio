@@ -73,8 +73,10 @@ cross-origin frontend calls must send credentials; Core's CORS allowlist uses
 | POST | `/api/websites/{websiteId}/publish` | Publish an approved website (asynchronous) |
 | POST | `/api/jobs/{jobId}/retry` | Retry a failed job |
 | GET | `/api/websites` | List the signed-in user's websites ("My sites") |
+| POST | `/api/websites/{websiteId}/unpublish` | Take a published website offline and back to draft |
+| DELETE | `/api/websites/{websiteId}` | Delete a website |
 
-All six endpoints require an authenticated user.
+All of these endpoints require an authenticated user.
 
 ### 3.1 POST /api/jobs
 
@@ -198,6 +200,8 @@ The `websiteId` becomes available after website generation.
 
 The Frontend can poll this endpoint to track progress.
 
+A job whose website the owner deleted (§3.8) answers `404 NOT_FOUND`.
+
 ### 3.3 GET /api/websites/{websiteId}/preview
 
 **Purpose**
@@ -230,6 +234,37 @@ The representation contains:
 - Structured sections required for rendering.
 
 The website remains unpublished, and no public subdomain is required during preview.
+
+### 3.3a PUT /api/websites/{websiteId}/sections/{sectionId}
+
+**Purpose**
+
+Lets the owner edit one section of the generated draft (for example `about`, or `projects`) before publishing. Each section is saved on its own; the rest of the draft is untouched.
+
+**Content-Type:** `application/json`
+
+**Request Body**
+
+`SectionUpdateRequest`: `{ "data": { ... }, "baseData": { ... } }`. `baseData` is the section's `data` as the editor loaded it. `data` replaces the whole `data` object of the section and must be valid for the section's type (Shared Data Contracts §9.4 and `contracts/schemas/website/sections`). The section `id` and `type` and the order of sections cannot be changed, and sections cannot be added or removed.
+
+**Processing Behavior**
+
+1. Authenticate the user and verify the CSRF token.
+2. Verify website ownership.
+3. Forward the request to the Website Service (`PUT /internal/websites/{websiteId}/sections/{sectionId}`, §4.1a).
+4. Return the updated draft.
+
+**Success Response — 200 OK:** `WebsitePreview`, the same body as §3.3.
+
+**Error Responses**
+
+- `404 NOT_FOUND`: unknown website or unknown `sectionId`.
+- `409 NOT_READY`: the website has no draft yet, or its status is not `PREVIEW_READY` or `PUBLISH_FAILED` (it is generating, publishing or already published).
+- `409 EDIT_CONFLICT`: the stored section matches neither `baseData` nor `data`, so it was changed since this editor loaded it. Nothing is saved; reload the preview and edit again.
+- `422 VALIDATION_ERROR`: `data` is not valid for the section's type, or the edited draft no longer matches the `WebsiteDraft` schema. The error `details` name the failing fields.
+- `503 SERVICE_UNAVAILABLE`: the Website Service is unreachable or answers outside its contract.
+
+Editing is allowed only while the draft is `PREVIEW_READY` or `PUBLISH_FAILED`. It does not change the website status. Repeating the same request is safe (the section is replaced with the same value). Concurrent edits to different sections do not overwrite each other; for the same section the second one gets `409 EDIT_CONFLICT`.
 
 ### 3.4 POST /api/websites/{websiteId}/publish
 
@@ -275,7 +310,7 @@ A repeat for the same website and slug returns `202` while `PUBLISHING`, and `20
 
 **Conflict Response — 409 Conflict**
 
-Returned (`SLUG_TAKEN`) when the requested subdomain is already assigned to another website or user. Returned (`SLUG_CONFLICT`) when the website is already published under a different slug (no renaming in version 1).
+Returned (`SLUG_TAKEN`) when the requested subdomain is already assigned to another website or user. Returned (`SLUG_CONFLICT`) when the website is already published, or was published before being unpublished (§3.7), under a different slug (no renaming in version 1).
 
 Subdomain uniqueness must be enforced through a PostgreSQL `UNIQUE` constraint.
 
@@ -321,6 +356,48 @@ Lists the signed-in user's websites for the "My sites" page: website identifier,
 
 **Error Response — 503 Service Unavailable:** `SERVICE_UNAVAILABLE` when the Website Service is unreachable or answers outside its contract.
 
+### 3.7 POST /api/websites/{websiteId}/unpublish
+
+**Purpose**
+
+Takes a published website offline and turns it back into a draft the owner can edit and publish again.
+
+**Request:** no body. Session and CSRF token required.
+
+**Processing Behavior**
+
+1. Authenticate the user and verify website ownership.
+2. Forward the request to the Website Service (`POST /internal/websites/{websiteId}/unpublish`, §4.5).
+
+**Success Response — 200 OK:** `WebsiteUnpublishResponse`: `{ websiteId, slug, status: "PREVIEW_READY" }`. The public address stops serving the site. The slug stays reserved for this website, so publishing again must use the same slug (`409 SLUG_CONFLICT` otherwise, §3.4). The owner's newer website may still take the slug over.
+
+**Error Responses**
+
+- `404 NOT_FOUND`: unknown website.
+- `409 NOT_READY`: the website is not `PUBLISHED`, or its job has not reached `PUBLISHED` yet.
+- `503 SERVICE_UNAVAILABLE`: the published files could not be removed or the Website Service is unreachable. The site keeps its status; repeating the request is safe.
+
+### 3.8 DELETE /api/websites/{websiteId}
+
+**Purpose**
+
+Permanently deletes one website: its draft and, if it has published files, the public site.
+
+**Request:** no body. Session and CSRF token required.
+
+**Processing Behavior**
+
+1. Authenticate the user and verify website ownership.
+2. Forward the request to the Website Service (`DELETE /internal/websites/{websiteId}`, §4.6).
+
+**Success Response — 204 No Content.** The website no longer appears in `GET /api/websites` and its slug is free. The job, the unified profile and the uploaded sources are kept (they are removed by account deletion). `GET /api/jobs/{jobId}` answers `404` for the job of a deleted website, and a deleted website whose generation had failed cannot be retried. The Website Service remembers the profile, so a `profile.ready` delivered after the deletion does not create the website again. There is no undo, so the frontend asks for confirmation first.
+
+**Error Responses**
+
+- `404 NOT_FOUND`: unknown website (also when it was already deleted).
+- `409 NOT_READY`: the website is `GENERATING` or `PUBLISHING`.
+- `503 SERVICE_UNAVAILABLE`: as in §3.7; nothing is deleted.
+
 ## 4. Internal API — Core Backend ↔ Website Service
 
 **Base path:** `/internal`
@@ -331,8 +408,11 @@ These endpoints are accessible only to authorized backend components.
 | --- | --- | --- |
 | GET | `/internal/websites` | List the acting user's websites |
 | GET | `/internal/websites/{websiteId}/preview` | Retrieve generated website draft |
+| PUT | `/internal/websites/{websiteId}/sections/{sectionId}` | Replace one section of the draft |
 | POST | `/internal/websites/{websiteId}/publish` | Publish approved website |
 | POST | `/internal/websites/{websiteId}/retry-generation` | Reset a failed generation so it can be retried |
+| POST | `/internal/websites/{websiteId}/unpublish` | Take a published website offline |
+| DELETE | `/internal/websites/{websiteId}` | Delete a website |
 
 ### 4.1 GET /internal/websites/{websiteId}/preview
 
@@ -354,6 +434,13 @@ Retrieves the generated website draft stored by the Website Generator.
 Returns `WebsitePreview` (Shared Data Contracts §9.3).
 
 The Website Service reads the draft from PostgreSQL and returns the content needed for preview.
+
+### 4.1a PUT /internal/websites/{websiteId}/sections/{sectionId}
+
+**Producer / Caller:** Core Backend Service  
+**Consumer:** Website Service
+
+Replaces `data` of one section in `websites.draft_content`. The Website Service checks the signed actor and ownership, locks the website row, requires status `PREVIEW_READY` or `PUBLISH_FAILED`, validates the whole edited draft against the `WebsiteDraft` schema, stores it and returns `WebsitePreview`. Errors: `404 NOT_FOUND` (website or section), `409 NOT_READY`, `409 EDIT_CONFLICT`, `422 VALIDATION_ERROR`. No SQS event is sent. Core answers `503 SERVICE_UNAVAILABLE` if this service is unreachable.
 
 ### 4.2 POST /internal/websites/{websiteId}/publish
 
@@ -411,6 +498,20 @@ Returns `200 OK`. Returns `409 Conflict` when the website is not in `GENERATION_
 Lists the websites of the user Core acts for, newest first. The user is the signed `X-Actor-User-Id` header, as in the other internal calls; there are no query parameters, so one user cannot ask for another user's list.
 
 **Response — 200 OK:** `InternalWebsiteListResponse`: `{ websites: [{ websiteId, profileId, status, templateId, slug?, url?, createdAt, updatedAt }] }`, possibly empty. `slug` is present once reserved; `url` is present only while `status` is `PUBLISHED`. The Website Service does not own `jobId`; Core resolves it from `profileId` (§3.6).
+
+### 4.5 POST /internal/websites/{websiteId}/unpublish
+
+**Producer / Caller:** Core Backend Service  
+**Consumer:** Website Service
+
+Checks the signed actor and ownership, locks the website row and requires status `PUBLISHED`. In one PostgreSQL transaction it invokes the Core-owned `core.unpublish_website` routine (job `PUBLISHED → PREVIEW_READY`), removes the published files under `{slug}/` (`index.html` first) and sets the website to `PREVIEW_READY` with `s3_path` cleared. `published_url` is kept to record that the slug was published and cannot be renamed. If removing the files fails, the transaction rolls back and the response is `503`. Returns `200` with `WebsiteUnpublishResponse`. No SQS event is sent.
+
+### 4.6 DELETE /internal/websites/{websiteId}
+
+**Producer / Caller:** Core Backend Service  
+**Consumer:** Website Service
+
+Checks the signed actor and ownership, locks the website row and rejects `GENERATING` and `PUBLISHING` with `409 NOT_READY`. It removes the published files under `{slug}/` when the row still holds a slug, records the profile in `website.deleted_profiles` and deletes the row. An `UNPUBLISHED` website holds no slug, so files that now belong to another website are never touched. Returns `204`. No SQS event is sent.
 
 ## 5. Authentication and Authorization
 
@@ -470,7 +571,7 @@ All HTTP endpoints should use consistent status codes.
 }
 ```
 
-Error codes used by the API include `SLUG_TAKEN`, `SLUG_CONFLICT`, `PUBLISH_ASSET_ERROR`, `JOB_NOT_RETRYABLE` and `RATE_LIMITED`, the generic `BAD_REQUEST` (400), `UNAUTHENTICATED` (401), `FORBIDDEN` and `CSRF_INVALID` (403), `NOT_FOUND` (404), `NOT_READY` (409), `FILE_TOO_LARGE` (413), `UNSUPPORTED_FILE_TYPE` (415), `VALIDATION_ERROR` (422, with an optional `details` array of `{ field, message }`), `INTERNAL_ERROR` (500) and `SERVICE_UNAVAILABLE` (503), plus the failure `errorCode` values in Shared Data Contracts §3.3. The machine-readable list is `contracts/schemas/common/error-code.schema.json`.
+Error codes used by the API include `SLUG_TAKEN`, `SLUG_CONFLICT`, `PUBLISH_ASSET_ERROR`, `JOB_NOT_RETRYABLE` and `RATE_LIMITED`, the generic `BAD_REQUEST` (400), `UNAUTHENTICATED` (401), `FORBIDDEN` and `CSRF_INVALID` (403), `NOT_FOUND` (404), `NOT_READY` and `EDIT_CONFLICT` (409), `FILE_TOO_LARGE` (413), `UNSUPPORTED_FILE_TYPE` (415), `VALIDATION_ERROR` (422, with an optional `details` array of `{ field, message }`), `INTERNAL_ERROR` (500) and `SERVICE_UNAVAILABLE` (503), plus the failure `errorCode` values in Shared Data Contracts §3.3. The machine-readable list is `contracts/schemas/common/error-code.schema.json`.
 
 Error responses must not expose internal credentials, private documents, stack traces, or sensitive user information.
 
@@ -497,6 +598,11 @@ HTTP requests must be validated before business operations are performed.
 - Reject slugs starting or ending with a hyphen.
 - Reject reserved infrastructure names such as `www`, `api`, `admin`, and `app`.
 - Enforce global uniqueness through PostgreSQL.
+
+**Section Edit Validation**
+
+- `data` must be an object that is valid for the section's type.
+- Text is plain text; URLs must be `https`. The same rules as generated content apply.
 
 **Authorization Validation**
 
