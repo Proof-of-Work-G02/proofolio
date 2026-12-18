@@ -123,9 +123,10 @@ describe("api client: happy path against the contract examples", () => {
     );
     const result = await makeClient().updateWebsiteSection("website-456", "about", {
       data: { text: "New." },
+      baseData: { text: "Old." },
     });
     expect(seen).toEqual({
-      body: { data: { text: "New." } },
+      body: { data: { text: "New." }, baseData: { text: "Old." } },
       csrf: MOCK_CSRF_TOKEN,
       method: "PUT",
     });
@@ -141,7 +142,7 @@ describe("api client: happy path against the contract examples", () => {
       ),
     );
     const error = await rejection(
-      makeClient().updateWebsiteSection("website-456", "about", { data: {} }),
+      makeClient().updateWebsiteSection("website-456", "about", { data: {}, baseData: {} }),
     );
     expect(error).toMatchObject({ status: 422, code: "VALIDATION_ERROR" });
     expect((error as ApiError).details).toEqual([{ field: "text", message: "Required." }]);

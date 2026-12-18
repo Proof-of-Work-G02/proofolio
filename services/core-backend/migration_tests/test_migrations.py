@@ -69,7 +69,7 @@ CORE_TABLE_NAMES = {
     "outbox",
     "dlq_seen",
 }
-WEBSITE_TABLE_NAMES = {"websites", "outbox"}
+WEBSITE_TABLE_NAMES = {"websites", "outbox", "deleted_profiles"}
 
 
 @contextmanager
@@ -128,7 +128,7 @@ def assert_at_head(engine: Engine) -> None:
     assert set(database.get_table_names(schema="core")) == CORE_TABLE_NAMES
     assert set(database.get_table_names(schema="website")) == WEBSITE_TABLE_NAMES
     assert revision(engine, "core") == "core_0004"
-    assert revision(engine, "website") == "website_0001"
+    assert revision(engine, "website") == "website_0002"
 
 
 def test_ordered_upgrade_downgrade_and_upgrade_again() -> None:

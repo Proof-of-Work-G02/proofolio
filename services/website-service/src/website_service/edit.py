@@ -87,12 +87,24 @@ def apply_section_update(
     return edited
 
 
+def _section_data(draft: dict[str, JsonValue], section_id: str) -> JsonValue:
+    """The stored `data` of a section that apply_section_update has already found."""
+    content = draft["content"]
+    assert isinstance(content, dict)
+    sections = content["sections"]
+    assert isinstance(sections, list)
+    return next(
+        s.get("data") for s in sections if isinstance(s, dict) and s.get("id") == section_id
+    )
+
+
 def _update(
     factory: sessionmaker[Session],
     website_id: UUID,
     actor: UUID,
     section_id: str,
     data: dict[str, JsonValue],
+    base: dict[str, JsonValue],
 ) -> dict[str, JsonValue]:
     with factory.begin() as db:
         website = db.scalars(
@@ -105,6 +117,9 @@ def _update(
         if website.draft_content is None or website.status not in EDITABLE:
             raise EditRejected(ErrorCode.NOT_READY)
         edited = apply_section_update(website.draft_content, section_id, data)
+        # Saved elsewhere since this editor loaded it. Repeating a save is not a conflict.
+        if _section_data(website.draft_content, section_id) not in (base, data):
+            raise EditRejected(ErrorCode.EDIT_CONFLICT)
         website.draft_content = edited
         website.updated_at = datetime.now(UTC)
         preview: dict[str, JsonValue] = {
@@ -123,6 +138,7 @@ def _update(
 MESSAGES = {
     ErrorCode.NOT_FOUND: (404, "Not Found"),
     ErrorCode.NOT_READY: (409, "The website draft cannot be edited right now."),
+    ErrorCode.EDIT_CONFLICT: (409, "This section was changed somewhere else."),
     ErrorCode.VALIDATION_ERROR: (422, "Invalid request fields."),
 }
 
@@ -143,21 +159,21 @@ async def update_section(
     if not SECTION_ID.fullmatch(sectionId):
         return _error(request, 404, ErrorCode.NOT_FOUND, "Not Found")
     try:
-        data: dict[str, JsonValue] = SectionUpdateRequest.model_validate_json(
-            await request.body()
-        ).data
+        update = SectionUpdateRequest.model_validate_json(await request.body())
     except ValidationError:
         return _error(
             request,
             422,
             ErrorCode.VALIDATION_ERROR,
             "Invalid request fields.",
-            [Detail(field="data", message="Send an object in `data`.")],
+            [Detail(field="data", message="Send objects in `data` and `baseData`.")],
         )
 
     factory: sessionmaker[Session] = request.app.state.session_factory
     try:
-        preview = await run_in_threadpool(_update, factory, website_id, actor, sectionId, data)
+        preview = await run_in_threadpool(
+            _update, factory, website_id, actor, sectionId, update.data, update.baseData
+        )
     except EditRejected as exc:
         status, message = MESSAGES[exc.code]
         return _error(request, status, exc.code, message, exc.details)

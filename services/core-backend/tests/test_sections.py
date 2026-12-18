@@ -92,7 +92,7 @@ def test_edit_forwards_the_signed_body_and_returns_the_updated_preview(
     )
     response = owner[0].put(
         f"/api/websites/{website}/sections/about",
-        json={"data": {"text": "New text."}},
+        json={"data": {"text": "New text."}, "baseData": {"text": "Old."}},
         headers={"X-CSRF-Token": "csrf"},
     )
     assert response.status_code == 200
@@ -101,7 +101,9 @@ def test_edit_forwards_the_signed_body_and_returns_the_updated_preview(
     assert len(seen) == 1
     assert seen[0].method == "PUT"
     assert seen[0].url.path == f"/internal/websites/{website}/sections/about"
-    assert seen[0].content == b'{"data":{"text":"New text."}}'
+    assert seen[0].content == (
+        b'{"data":{"text":"New text."},"baseData":{"text":"Old."}}'
+    )
     assert "X-Service-Signature" in seen[0].headers
 
 
@@ -110,6 +112,7 @@ def test_edit_forwards_the_signed_body_and_returns_the_updated_preview(
     [
         (404, "NOT_FOUND", 404, "NOT_FOUND"),
         (409, "NOT_READY", 409, "NOT_READY"),
+        (409, "EDIT_CONFLICT", 409, "EDIT_CONFLICT"),
         (422, "VALIDATION_ERROR", 422, "VALIDATION_ERROR"),
         (409, "SLUG_TAKEN", 503, "SERVICE_UNAVAILABLE"),
         (401, "UNAUTHENTICATED", 503, "SERVICE_UNAVAILABLE"),

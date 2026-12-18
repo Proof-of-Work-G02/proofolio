@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 SECTION_ERRORS = {
     404: {ErrorCode.NOT_FOUND},
-    409: {ErrorCode.NOT_READY},
+    409: {ErrorCode.NOT_READY, ErrorCode.EDIT_CONFLICT},
     422: {ErrorCode.VALIDATION_ERROR},
 }
 

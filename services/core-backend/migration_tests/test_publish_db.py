@@ -15,6 +15,7 @@ import httpx
 import pytest
 from botocore.exceptions import ClientError
 from fastapi.testclient import TestClient
+from proofolio_contracts.models import ProfileReady
 from proofolio_http_auth import sign_request
 from proofolio_outbox import OutboxRelay
 from pydantic import AnyHttpUrl, PostgresDsn, SecretStr
@@ -23,6 +24,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from test_migrations import dev_migration, fresh_database
 from website_service.config import Settings as WebsiteSettings
 from website_service.db_models import Website, WebsiteOutbox
+from website_service.generation import GenerationStore
 from website_service.main import create_app as create_website_app
 from website_service.publish import PUBLISH_QUEUE
 
@@ -613,3 +615,57 @@ def test_takeover_leaves_an_unpublished_draft_editable(
     with factory() as db:
         row = db.get_one(Website, older.id)
         assert (row.status, row.slug, row.published_url) == (holder_status, None, None)
+
+
+def test_section_edit_from_an_outdated_copy_is_a_conflict(
+    internal: TestClient, factory: sessionmaker[Session]
+) -> None:
+    site = new_site(factory)
+    path = f"/internal/websites/{site.id}/sections/hero"
+
+    def save(title: str, base: str) -> Any:
+        body = json.dumps({"data": {"title": title}, "baseData": {"title": base}})
+        timestamp, actor = str(int(time.time())), str(site.actor.id)
+        signature = sign_request(SECRET, "PUT", path, timestamp, body.encode(), actor)
+        return internal.put(
+            path,
+            content=body,
+            headers={
+                "X-Service-Timestamp": timestamp,
+                "X-Actor-User-Id": actor,
+                "X-Service-Signature": signature,
+            },
+        )
+
+    assert save("First tab", "Portfolio").status_code == 200
+    stale = save("Second tab", "Portfolio")
+    assert (stale.status_code, stale.json()["error"]["code"]) == (409, "EDIT_CONFLICT")
+    assert save("First tab", "Portfolio").status_code == 200  # a repeated save
+    assert save("Second tab", "First tab").status_code == 200
+
+
+def test_late_profile_ready_does_not_recreate_a_deleted_website(
+    internal: TestClient, factory: sessionmaker[Session]
+) -> None:
+    site = new_site(factory)
+    with factory() as db:
+        profile_id = db.get_one(Website, site.id).profile_id
+    internal.app.state.site_storage = RecordingStorage()  # type: ignore[attr-defined]
+    assert manage(internal, site, "DELETE").status_code == 204
+
+    event_ = ProfileReady.model_validate(
+        {
+            "schemaVersion": 1,
+            "event": "profile.ready",
+            "eventId": str(uuid4()),
+            "occurredAt": datetime.now(UTC).isoformat(),
+            "jobId": str(site.job_id),
+            "userId": str(site.actor.id),
+            "profileId": str(profile_id),
+            "templateId": "classic",
+        }
+    )
+    assert GenerationStore(factory).claim(event_) is None
+    with factory() as db:
+        same_profile = select(Website).where(Website.profile_id == profile_id)
+        assert db.scalar(same_profile) is None

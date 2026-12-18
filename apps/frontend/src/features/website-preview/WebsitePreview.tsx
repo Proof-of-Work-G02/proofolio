@@ -176,7 +176,10 @@ export function WebsitePreview({ websiteId, client = api, onPublish }: WebsitePr
       {editing && updateSection !== undefined && (
         <SectionEditor
           preview={preview}
-          client={{ updateWebsiteSection: updateSection }}
+          client={{
+            updateWebsiteSection: updateSection,
+            getWebsitePreview: (id, options) => client.getWebsitePreview(id, options),
+          }}
           onSaved={(updated) => void replace(updated)}
           onClose={() => setEditing(false)}
         />

@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 
-from website_service.db_models import Website, core_profiles
+from website_service.db_models import DeletedProfile, Website, core_profiles
 from website_service.preview import NO_STORE, _error, _signed_actor
 from website_service.publisher import SiteStorage
 from website_service.validation import validator
@@ -102,6 +102,7 @@ def _delete(
         # An UNPUBLISHED site holds no slug: files under its old one belong to another site.
         if website.slug is not None:
             _remove_files(storage, website.slug)
+        db.merge(DeletedProfile(profile_id=website.profile_id))
         db.delete(website)
 
 

@@ -22,7 +22,7 @@ export interface SectionEditorProps {
   onSaved: (preview: WebsitePreview) => void;
   onClose: () => void;
   /** Only for tests and stories. Defaults to the app's Core Backend client. */
-  client?: Pick<ApiClient, "updateWebsiteSection">;
+  client?: Pick<ApiClient, "updateWebsiteSection" | "getWebsitePreview">;
 }
 
 type Data = Record<string, unknown>;
@@ -33,6 +33,14 @@ function withoutKey<T>(map: Record<string, T>, key: string): Record<string, T> {
 
 function describeFailure(error: unknown): { message: string; fields: FormErrors } {
   if (isApiError(error)) {
+    if (error.code === "EDIT_CONFLICT") {
+      return {
+        message:
+          "This section was changed somewhere else, so your changes weren't saved. " +
+          "Choose Discard changes to see the latest version.",
+        fields: {},
+      };
+    }
     if (error.code === "VALIDATION_ERROR") {
       const fields: FormErrors = {};
       for (const detail of error.details) fields[detail.field] ??= detail.message;
@@ -59,6 +67,8 @@ export function SectionEditor({ preview, onSaved, onClose, client = api }: Secti
   const sections = preview.content.sections.filter((s: Section) => isEditable(s.type));
   const [selectedId, setSelectedId] = useState(sections[0]?.id ?? "");
   const [drafts, setDrafts] = useState<Record<string, FormState>>({});
+  /** Each draft's section data as it was when editing began, sent to detect other changes. */
+  const [bases, setBases] = useState<Record<string, Data>>({});
   const [errors, setErrors] = useState<FormErrors>({});
   const [banner, setBanner] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -132,12 +142,14 @@ export function SectionEditor({ preview, onSaved, onClose, client = api }: Secti
   function update(next: FormState) {
     if (!section) return;
     setDrafts((current) => ({ ...current, [section.id]: next }));
+    setBases((current) => ({ [section.id]: original, ...current }));
     setSavedId(null);
   }
 
   function discard() {
     if (!section) return;
     setDrafts((current) => withoutKey(current, section.id));
+    setBases((current) => withoutKey(current, section.id));
     setErrors({});
     setBanner(null);
   }
@@ -156,14 +168,20 @@ export function SectionEditor({ preview, onSaved, onClose, client = api }: Secti
     try {
       const updated = await client.updateWebsiteSection(preview.websiteId, section.id, {
         data: result.data,
+        baseData: bases[section.id] ?? original,
       });
       setDrafts((current) => withoutKey(current, section.id));
+      setBases((current) => withoutKey(current, section.id));
       setSavedId(section.id);
       onSaved(updated);
     } catch (error) {
       const failure = describeFailure(error);
       setErrors(failure.fields);
       setBanner(failure.message);
+      // Fetch the newer content now, so that discarding the draft shows it.
+      if (isApiError(error) && error.code === "EDIT_CONFLICT") {
+        await client.getWebsitePreview(preview.websiteId).then(onSaved, () => {});
+      }
     } finally {
       setSaving(false);
     }

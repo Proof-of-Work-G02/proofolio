@@ -5,13 +5,19 @@ import { ApiError, type ApiClient } from "../../api/index.ts";
 import { examplePreview } from "../website-preview/fixtures.ts";
 import { SectionEditor } from "./SectionEditor.tsx";
 
-type Client = Pick<ApiClient, "updateWebsiteSection">;
+type Client = Pick<ApiClient, "updateWebsiteSection"> &
+  Partial<Pick<ApiClient, "getWebsitePreview">>;
 
 function setup(client: Client) {
   const onSaved = vi.fn();
   const onClose = vi.fn();
   render(
-    <SectionEditor preview={examplePreview} client={client} onSaved={onSaved} onClose={onClose} />,
+    <SectionEditor
+      preview={examplePreview}
+      client={{ getWebsitePreview: vi.fn(), ...client }}
+      onSaved={onSaved}
+      onClose={onClose}
+    />,
   );
   return { onSaved, onClose, user: userEvent.setup() };
 }
@@ -109,6 +115,26 @@ describe("SectionEditor", () => {
 
     await user.click(screen.getByRole("button", { name: "Discard changes" }));
     expect((screen.getByLabelText("About you") as HTMLTextAreaElement).value).not.toMatch(/extra/);
+  });
+
+  it("does not overwrite a section changed elsewhere", async () => {
+    const latest = updated("From the other tab.");
+    const updateWebsiteSection = vi
+      .fn()
+      .mockRejectedValue(
+        new ApiError({ status: 409, code: "EDIT_CONFLICT", message: "x", requestId: null }),
+      );
+    const getWebsitePreview = vi.fn().mockResolvedValue(latest);
+    const { user, onSaved } = setup({ updateWebsiteSection, getWebsitePreview });
+    await user.click(screen.getByRole("button", { name: "About you" }));
+    const before = (screen.getByLabelText("About you") as HTMLTextAreaElement).value;
+    await user.type(screen.getByLabelText("About you"), " Mine.");
+    await user.click(screen.getByRole("button", { name: "Save section" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("changed somewhere else");
+    expect(updateWebsiteSection.mock.calls[0]?.[2]).toMatchObject({ baseData: { text: before } });
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(latest));
+    expect(screen.getByLabelText("About you")).toHaveValue(`${before} Mine.`);
   });
 
   it("adds and removes project items", async () => {
