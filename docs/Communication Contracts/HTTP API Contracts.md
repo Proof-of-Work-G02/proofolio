@@ -231,6 +231,35 @@ The representation contains:
 
 The website remains unpublished, and no public subdomain is required during preview.
 
+### 3.3a PUT /api/websites/{websiteId}/sections/{sectionId}
+
+**Purpose**
+
+Lets the owner edit one section of the generated draft (for example `about`, or `projects`) before publishing. Each section is saved on its own; the rest of the draft is untouched.
+
+**Content-Type:** `application/json`
+
+**Request Body**
+
+`SectionUpdateRequest`: `{ "data": { ... } }`. `data` replaces the whole `data` object of the section and must be valid for the section's type (Shared Data Contracts §9.4 and `contracts/schemas/website/sections`). The section `id` and `type` and the order of sections cannot be changed, and sections cannot be added or removed.
+
+**Processing Behavior**
+
+1. Authenticate the user and verify the CSRF token.
+2. Verify website ownership.
+3. Forward the request to the Website Service (`PUT /internal/websites/{websiteId}/sections/{sectionId}`, §4.1a).
+4. Return the updated draft.
+
+**Success Response — 200 OK:** `WebsitePreview`, the same body as §3.3.
+
+**Error Responses**
+
+- `404 NOT_FOUND`: unknown website or unknown `sectionId`.
+- `409 NOT_READY`: the website has no draft yet, or its status is not `PREVIEW_READY` or `PUBLISH_FAILED` (it is generating, publishing or already published).
+- `422 VALIDATION_ERROR`: `data` is not valid for the section's type, or the edited draft no longer matches the `WebsiteDraft` schema. The error `details` name the failing fields.
+
+Editing is allowed only while the draft is `PREVIEW_READY` or `PUBLISH_FAILED`. It does not change the website status. Repeating the same request is safe (the section is replaced with the same value). Concurrent edits to different sections do not overwrite each other; for the same section the last write wins.
+
 ### 3.4 POST /api/websites/{websiteId}/publish
 
 **Purpose**
@@ -331,6 +360,7 @@ These endpoints are accessible only to authorized backend components.
 | --- | --- | --- |
 | GET | `/internal/websites` | List the acting user's websites |
 | GET | `/internal/websites/{websiteId}/preview` | Retrieve generated website draft |
+| PUT | `/internal/websites/{websiteId}/sections/{sectionId}` | Replace one section of the draft |
 | POST | `/internal/websites/{websiteId}/publish` | Publish approved website |
 | POST | `/internal/websites/{websiteId}/retry-generation` | Reset a failed generation so it can be retried |
 
@@ -354,6 +384,13 @@ Retrieves the generated website draft stored by the Website Generator.
 Returns `WebsitePreview` (Shared Data Contracts §9.3).
 
 The Website Service reads the draft from PostgreSQL and returns the content needed for preview.
+
+### 4.1a PUT /internal/websites/{websiteId}/sections/{sectionId}
+
+**Producer / Caller:** Core Backend Service  
+**Consumer:** Website Service
+
+Replaces `data` of one section in `websites.draft_content`. The Website Service checks the signed actor and ownership, locks the website row, requires status `PREVIEW_READY` or `PUBLISH_FAILED`, validates the whole edited draft against the `WebsiteDraft` schema, stores it and returns `WebsitePreview`. Errors: `404 NOT_FOUND` (website or section), `409 NOT_READY`, `422 VALIDATION_ERROR`. No SQS event is sent.
 
 ### 4.2 POST /internal/websites/{websiteId}/publish
 
@@ -497,6 +534,11 @@ HTTP requests must be validated before business operations are performed.
 - Reject slugs starting or ending with a hyphen.
 - Reject reserved infrastructure names such as `www`, `api`, `admin`, and `app`.
 - Enforce global uniqueness through PostgreSQL.
+
+**Section Edit Validation**
+
+- `data` must be an object that is valid for the section's type.
+- Text is plain text; URLs must be `https`. The same rules as generated content apply.
 
 **Authorization Validation**
 

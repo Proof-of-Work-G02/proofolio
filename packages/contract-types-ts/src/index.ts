@@ -1267,6 +1267,12 @@ export interface RenderResponse {
   rendererVersion?: string;
 }
 /**
+ * Body of PUT /api/websites/{websiteId}/sections/{sectionId} and PUT /internal/websites/{websiteId}/sections/{sectionId}. `data` replaces the whole `data` object of that section and must be valid for the section's type (contracts/schemas/website/sections). The section id and type cannot change. HTTP API Contracts §3.4a.
+ */
+export interface SectionUpdateRequest {
+  data: {};
+}
+/**
  * 200 response of GET /api/templates, served from registry.json. Template System Spec §7.
  */
 export interface TemplateListResponse {

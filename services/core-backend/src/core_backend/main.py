@@ -45,6 +45,7 @@ from core_backend.results import (
 )
 from core_backend.retry import prepare_generation_retry
 from core_backend.retry import router as retry_router
+from core_backend.sections import router as sections_router
 from core_backend.templates import load_registry
 from core_backend.templates import router as templates_router
 from core_backend.watchdog import Watchdog
@@ -277,6 +278,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(websites_router)
     app.include_router(preview_router)
     app.include_router(publish_router)
+    app.include_router(sections_router)
     app.include_router(templates_router)
 
     @app.get("/health")

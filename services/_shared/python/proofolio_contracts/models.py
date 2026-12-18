@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import (
@@ -686,6 +686,13 @@ class SectionType(StrEnum):
     SKILLS = 'SKILLS'
     PROJECTS = 'PROJECTS'
     CONTACT = 'CONTACT'
+
+
+class SectionUpdateRequest(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    data: dict[str, Any]
 
 
 class Item3(RootModel[str]):

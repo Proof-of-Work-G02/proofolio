@@ -1,6 +1,6 @@
 import type { WebsitePreview as WebsitePreviewData } from "@proofolio/contract-types";
 import { renderSite } from "@proofolio/site-renderer";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { ApiError, type ApiClient } from "../../api/index.ts";
@@ -9,7 +9,8 @@ import { PREVIEW_CSP } from "./renderPreview.ts";
 import { loadTemplate } from "./templates.ts";
 import { WebsitePreview, type WebsitePreviewProps } from "./WebsitePreview.tsx";
 
-type Client = Pick<ApiClient, "getWebsitePreview">;
+type Client = Pick<ApiClient, "getWebsitePreview"> &
+  Partial<Pick<ApiClient, "updateWebsiteSection">>;
 
 const answering = (answer: WebsitePreviewData | ApiError): Client => ({
   getWebsitePreview: () =>
@@ -204,5 +205,61 @@ describe("WebsitePreview", () => {
     await frame();
 
     expect(screen.getByRole("button", { name: /Publishing/ })).toBeDisabled();
+  });
+
+  describe("editing the content", () => {
+    const editable = (status: WebsitePreviewData["status"]): Client => ({
+      ...answering({ ...examplePreview, status }),
+      updateWebsiteSection: vi.fn(),
+    });
+
+    it("shows Edit content only when the client can update sections and the draft is editable", async () => {
+      show(editable("PREVIEW_READY"));
+      await frame();
+      expect(screen.getByRole("button", { name: "Edit content" })).toBeEnabled();
+    });
+
+    it.each(["PUBLISHING", "PUBLISHED", "UNPUBLISHED"] as const)(
+      "offers no editing while the website is %s",
+      async (status) => {
+        show(editable(status));
+        await frame();
+        expect(screen.queryByRole("button", { name: "Edit content" })).not.toBeInTheDocument();
+      },
+    );
+
+    it("has no editing without an update method", async () => {
+      show(answering(examplePreview));
+      await frame();
+      expect(screen.queryByRole("button", { name: "Edit content" })).not.toBeInTheDocument();
+    });
+
+    it("re-renders the preview after a section is saved", async () => {
+      const edited: WebsitePreviewData = {
+        ...examplePreview,
+        content: {
+          sections: examplePreview.content.sections.map((section) =>
+            section.id === "about"
+              ? { ...section, data: { ...section.data, text: "A brand new about text." } }
+              : section,
+          ),
+        } as WebsitePreviewData["content"],
+      };
+      const updateWebsiteSection = vi.fn().mockResolvedValue(edited);
+      const user = userEvent.setup();
+      show({ ...answering(examplePreview), updateWebsiteSection });
+      expect(srcDoc(await frame())).not.toContain("A brand new about text.");
+
+      await user.click(screen.getByRole("button", { name: "Edit content" }));
+      await user.click(screen.getByRole("button", { name: "About you" }));
+      const text = screen.getByLabelText("About you");
+      await user.clear(text);
+      await user.type(text, "A brand new about text.");
+      await user.click(screen.getByRole("button", { name: "Save section" }));
+
+      await waitFor(async () => expect(srcDoc(await frame())).toContain("A brand new about text."));
+      await user.click(screen.getByRole("button", { name: "Done" }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
   });
 });

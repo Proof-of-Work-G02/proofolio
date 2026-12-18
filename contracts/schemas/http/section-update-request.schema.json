@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://proofolio.dev/contracts/schemas/http/section-update-request.schema.json",
+  "title": "SectionUpdateRequest",
+  "description": "Body of PUT /api/websites/{websiteId}/sections/{sectionId} and PUT /internal/websites/{websiteId}/sections/{sectionId}. `data` replaces the whole `data` object of that section and must be valid for the section's type (contracts/schemas/website/sections). The section id and type cannot change. HTTP API Contracts §3.4a.",
+  "type": "object",
+  "properties": {
+    "data": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "data"
+  ]
+}
