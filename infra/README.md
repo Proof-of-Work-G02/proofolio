@@ -238,8 +238,10 @@ Set `S3_BUCKET_PUBLISHED_WEBSITES` and `PUBLIC_SITE_DOMAIN` to the
 `published_bucket_name` and `public_site_domain` outputs. Set `AWS_REGION` to
 the AWS region and configure the existing SQS queue URLs,
 `RENDER_WORKER_LAMBDA_FUNCTION` and `RENDERER_ALLOWED_VERSIONS`. Use the
-Website Service task IAM role with `s3:PutObject` on `published_object_arn`,
-`lambda:InvokeFunction` on the configured function and its existing SQS
+Website Service task IAM role with `s3:PutObject` and `s3:DeleteObject` on
+`published_object_arn`, `s3:ListBucket` on the bucket itself
+(`arn:aws:s3:::{published_bucket_name}`; unpublish and delete list a site's
+files before removing them), `lambda:InvokeFunction` on the configured function and its existing SQS
 permissions. Leave the local S3 and SQS endpoint overrides and static S3 keys
 unset in AWS. Enable the production publisher configuration after verifying the
 distribution. The publisher keeps returning `https://{slug}.{PUBLIC_SITE_DOMAIN}`

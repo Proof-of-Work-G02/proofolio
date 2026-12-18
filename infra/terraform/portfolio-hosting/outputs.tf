@@ -4,7 +4,7 @@ output "published_bucket_name" {
 }
 
 output "published_object_arn" {
-  description = "Resource for the Website Service task role's publishing-only s3:PutObject permission."
+  description = "Resource for the Website Service task role's s3:PutObject and s3:DeleteObject permissions. It also needs s3:ListBucket on the bucket ARN."
   value       = "${aws_s3_bucket.portfolio.arn}/*/*"
 }
 
