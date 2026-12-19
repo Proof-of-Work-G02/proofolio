@@ -45,7 +45,7 @@ describe("<Site /> and renderSite() in browser environment", () => {
       <Site draft={maliciousDraft} template={classicTemplate} mode="preview" />,
     );
 
-    expect(container.querySelectorAll("script, iframe, svg")).toHaveLength(0);
+    expect(container.querySelectorAll("script, iframe")).toHaveLength(0);
     for (const element of container.querySelectorAll("*")) {
       for (const attr of Array.from(element.attributes)) {
         expect(attr.name.toLowerCase().startsWith("on")).toBe(false);

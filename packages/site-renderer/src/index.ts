@@ -19,6 +19,9 @@ export {
   ProjectsSection,
   SkillsSection,
 } from "./sections";
+export { buildSkillsProjectsGraph, normalizeSkillKey } from "./graph";
+export type { GraphEdge, GraphNode, SkillsProjectsGraph } from "./graph";
+export { GraphView } from "./GraphView";
 export { Site, SiteView } from "./Site";
 export type { SiteViewProps } from "./Site";
 export type {

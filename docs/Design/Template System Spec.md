@@ -167,6 +167,15 @@ renderSite({ draft, template, mode }) -> React element tree
 
 **How the Publisher runs it.** The Core and AI services are Python, so the renderer runs as a **small Node render worker**. The Publisher sends it the validated draft, template id and version, and receives the HTML and CSS files, which it uploads to S3. The worker is stateless and imports `@proofolio/site-renderer` directly, so preview and publish share one code path. Interface: internal HTTP `POST /render` returning a file map. Deployment: AWS Lambda as a container image, because rendering is stateless, short and bursty (publishes are rare), so there is nothing to keep warm. Revisit Fargate only if renders exceed Lambda limits.
 
+### 6.1 Graph view (shared renderer feature)
+
+When the draft has at least one project and two project-to-skill links, the renderer adds a **Graph view** button to every template. It opens an overlay that shows skills and projects as a network: each project is linked to the entries in its `technologies`. It is derived only from existing `PROJECTS` and `SKILLS` data (matched case-insensitively, ignoring spaces and punctuation, so `Node.js` equals `nodejs`; technologies missing from `SKILLS` still appear), so it needs no contract change.
+
+- The layout is computed in the renderer as a pure function of the draft: projects on an inner ring, skills on an outer ring ordered by the angle of the projects they connect to. No randomness, so preview and publish stay byte-identical.
+- It ships no JavaScript, which keeps it inside the published CSP (`default-src 'self'`) and the sandboxed preview iframe. The button is a label for a hidden checkbox, and hover/focus highlighting uses CSS `:has()`.
+- Colors come from the template's `--pf-*` variables with fallbacks, so existing template bundles need no change.
+- Caps: 12 projects and 40 skills; extra skills with no links are dropped first. Below the minimum, nothing is rendered.
+
 ## 7. How the frontend lists templates
 
 New endpoint through the Core Backend, consistent with "frontend talks only to the Core API":

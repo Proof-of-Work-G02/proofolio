@@ -8,6 +8,7 @@ import {
   ProjectsSection,
   SkillsSection,
 } from "./sections";
+import { GraphView } from "./GraphView";
 import type { ResolvedSection, SiteProps, SiteTemplate } from "./types";
 import { resolveSections } from "./validate";
 
@@ -67,6 +68,7 @@ export function SiteView({ sections, template }: SiteViewProps): ReactElement {
           {mainSections.map((section) => renderSectionNode(section, template))}
         </main>
       ) : null}
+      <GraphView sections={sections} />
     </div>
   );
 }
