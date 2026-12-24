@@ -71,6 +71,9 @@ def _publish(
             return _response(website, slug)
         if website.status == WebsiteStatus.UNPUBLISHED:
             raise PublishRejected(ErrorCode.SLUG_CONFLICT)
+        # Published once, then unpublished: the address cannot be renamed.
+        if website.published_url is not None and website.slug != slug:
+            raise PublishRejected(ErrorCode.SLUG_CONFLICT)
         if website.draft_content is None or website.status not in {
             WebsiteStatus.PREVIEW_READY,
             WebsiteStatus.PUBLISH_FAILED,
@@ -102,7 +105,10 @@ def _publish(
         now = datetime.now(UTC)
         if holder is not None:
             holder.slug = None
-            holder.status = WebsiteStatus.UNPUBLISHED
+            if holder.status != WebsiteStatus.PUBLISHED and holder.published_url is not None:
+                holder.published_url = None  # an unpublished draft stays editable
+            else:
+                holder.status = WebsiteStatus.UNPUBLISHED
             holder.updated_at = now
             # Release the old row first for the non-deferrable UNIQUE constraint.
             db.flush()

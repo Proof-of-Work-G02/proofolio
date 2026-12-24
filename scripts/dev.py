@@ -38,7 +38,8 @@
     python scripts/dev.py eval                 AI-17 quality and safety report (fake by default)
     python scripts/dev.py eval --provider anthropic  opt-in real-model evaluation (paid)
 
-Uses .env when it exists, otherwise .env.example. DB commands need the Python 3.12 backend environment.
+Uses .env when it exists, otherwise .env.example. Commands run with PYTHONUTF8=1; set it yourself when
+you start pytest directly on Windows. DB commands need the Python 3.12 backend environment.
 """
 
 from __future__ import annotations
@@ -48,6 +49,9 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+# The tools this script starts read UTF-8 files; Windows would otherwise use its code page.
+os.environ.setdefault("PYTHONUTF8", "1")
 
 ROOT = Path(__file__).resolve().parent.parent
 COMPOSE_FILE = ROOT / "infra" / "compose" / "docker-compose.yml"

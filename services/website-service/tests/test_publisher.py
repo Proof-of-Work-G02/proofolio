@@ -294,6 +294,10 @@ class FakeStorage:
             self.objects[key] = (file.content_type, file.body)
             self.order.append(key)
 
+    def delete(self, slug: str) -> None:
+        for key in [k for k in self.objects if k.startswith(f"{slug}/")]:
+            del self.objects[key]
+
 
 RENDERED = parse_render_response(render_body(), "0.1.0", VERSIONS)
 DRAFT = json.loads((ROOT / "contracts/examples/website-draft.json").read_text(encoding="utf-8"))

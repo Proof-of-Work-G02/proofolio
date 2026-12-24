@@ -7,7 +7,12 @@
  *
  * Used by tests (msw/node, src/test/mockServer.ts) and by the dev:mock browser worker.
  */
-import type { ErrorCode, ErrorResponse, JobStatusResponse } from "@proofolio/contract-types";
+import type {
+  ErrorCode,
+  ErrorResponse,
+  JobStatusResponse,
+  WebsitePreview,
+} from "@proofolio/contract-types";
 import { http, HttpResponse, type HttpHandler } from "msw";
 import { config } from "../../config.ts";
 import { fixtures, MOCK_CSRF_TOKEN } from "./fixtures.ts";
@@ -43,8 +48,25 @@ let jobRetried = false;
 let pendingPublish: { slug: string; polls: number } | null = null;
 let publishShouldFail = false;
 let slugTakenUsed = false;
+/** Section edits made through PUT /api/websites/{id}/sections/{sectionId}, so reloads show them. */
+const sectionEdits = new Map<string, Record<string, unknown>>();
+
+function previewWithEdits(websiteId: string): WebsitePreview {
+  const preview = fixtures.websitePreview;
+  return {
+    ...preview,
+    websiteId,
+    content: {
+      sections: preview.content.sections.map((section) => {
+        const edited = sectionEdits.get(`${websiteId}/${section.id}`);
+        return edited ? { ...section, data: edited } : section;
+      }),
+    } as WebsitePreview["content"],
+  };
+}
 
 export function resetMockJobState(): void {
+  sectionEdits.clear();
   jobPolls = 0;
   jobRetried = false;
   pendingPublish = null;
@@ -252,8 +274,38 @@ export const handlers = [
   http.get(`${api}/websites`, () => HttpResponse.json(fixtures.websiteListResponse)),
 
   http.get(`${api}/websites/:websiteId/preview`, ({ params }) =>
-    HttpResponse.json({ ...fixtures.websitePreview, websiteId: String(params.websiteId) }),
+    HttpResponse.json(previewWithEdits(String(params.websiteId))),
   ),
+
+  http.post(`${api}/websites/:websiteId/unpublish`, ({ request, params }) => {
+    const rejected = csrfRejected(request);
+    if (rejected) return rejected;
+    return HttpResponse.json({
+      websiteId: String(params.websiteId),
+      slug: "alex-popescu",
+      status: "PREVIEW_READY",
+    });
+  }),
+
+  http.delete(`${api}/websites/:websiteId`, ({ request }) => {
+    return csrfRejected(request) ?? new HttpResponse(null, { status: 204 });
+  }),
+
+  http.put(`${api}/websites/:websiteId/sections/:sectionId`, async ({ request, params }) => {
+    const rejected = csrfRejected(request);
+    if (rejected) return rejected;
+    const websiteId = String(params.websiteId);
+    const sectionId = String(params.sectionId);
+    if (!fixtures.websitePreview.content.sections.some((section) => section.id === sectionId)) {
+      return errorResponse(404, "NOT_FOUND", "Not found.");
+    }
+    const body = (await request.json()) as { data?: unknown };
+    if (typeof body.data !== "object" || body.data === null || Array.isArray(body.data)) {
+      return errorResponse(422, "VALIDATION_ERROR", "Invalid request fields.");
+    }
+    sectionEdits.set(`${websiteId}/${sectionId}`, body.data as Record<string, unknown>);
+    return HttpResponse.json(previewWithEdits(websiteId));
+  }),
 
   http.post(`${api}/websites/:websiteId/publish`, async ({ request, params }) => {
     const rejected = csrfRejected(request);

@@ -318,6 +318,71 @@
   font-weight: 900;
 }
 
+.my-sites__manage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid color-mix(in srgb, var(--showcase-ink) 14%, transparent);
+}
+
+.my-sites .my-sites__manage .scene-button,
+.my-sites .confirm-delete .scene-button--ghost {
+  color: var(--showcase-ink);
+  background: transparent;
+  box-shadow: none;
+}
+
+.my-sites .my-sites__manage .scene-button:hover:not(:disabled),
+.my-sites .confirm-delete .scene-button--ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--showcase-ink) 12%, transparent);
+}
+
+.my-sites .my-sites__manage .my-sites__delete {
+  color: color-mix(in srgb, #ff4d4d 45%, var(--showcase-ink));
+}
+
+.confirm-delete__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: rgb(5 8 20 / 60%);
+  backdrop-filter: blur(6px);
+}
+
+.confirm-delete {
+  display: grid;
+  gap: var(--space-4);
+  width: min(100%, 28rem);
+  padding: var(--space-5);
+  border: 1px solid color-mix(in srgb, var(--showcase-ink) 20%, transparent);
+  border-radius: 1.5rem;
+  color: var(--showcase-ink);
+  background: color-mix(in srgb, var(--showcase-ink) 8%, var(--showcase-bg));
+  box-shadow: 0 2.5rem 6rem rgb(0 0 0 / 50%);
+}
+
+.confirm-delete h2,
+.confirm-delete p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.confirm-delete__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.my-sites .confirm-delete__confirm {
+  color: #2b0b0b;
+  background: #ff9b9b;
+}
+
 @keyframes my-sites-spin {
   to {
     transform: rotate(360deg);

@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from core_backend.auth import db_session, require_user
 from core_backend.db_models import Job, User
 from core_backend.db_models import JobTask as JobTaskRecord
+from core_backend.preview import website_reference
 
 router = APIRouter()
 SOURCE_ORDER = [source.value for source in SourceType]
@@ -37,6 +38,11 @@ def get_job(
 ) -> JobStatusResponse:
     with db_session(request) as db:
         job = owned_job(db, job_id, user.id)
+        # A recorded website that no longer exists was deleted by its owner (§3.8).
+        if job.website_id is not None:
+            websites = website_reference.c
+            if not db.scalar(select(websites.id).where(websites.id == job.website_id)):
+                raise HTTPException(404)
         return job_status(job, job_tasks(db, job.id))
 
 

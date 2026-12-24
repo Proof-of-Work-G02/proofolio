@@ -75,5 +75,16 @@ class Website(UUIDPrimaryKey, CreatedAt, WebsiteBase):
     )
 
 
+class DeletedProfile(WebsiteBase):
+    """A profile whose website the owner deleted: a late profile.ready must not recreate it."""
+
+    __tablename__ = "deleted_profiles"
+
+    profile_id: Mapped[UUID] = mapped_column(primary_key=True)
+    deleted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
 class WebsiteOutbox(OutboxColumns, WebsiteBase):
     __tablename__ = "outbox"

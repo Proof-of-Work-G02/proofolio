@@ -22,7 +22,9 @@ from website_service import metrics
 from website_service.config import Settings
 from website_service.consumer import Generator, ProfileReadyConsumer
 from website_service.db_models import WebsiteOutbox
+from website_service.edit import router as edit_router
 from website_service.generation import RESULTS_QUEUE, GenerationStore
+from website_service.manage import router as manage_router
 from website_service.metrics import HTTP_REQUESTS, SERVICE
 from website_service.preview import router as preview_router
 from website_service.publish import PUBLISH_EVENT, PUBLISH_QUEUE
@@ -103,7 +105,18 @@ def _publisher(
             extra={"event": "publisher.disabled"},
         )
         return None
-    s3 = boto3.client(
+    return PublishConsumer(
+        factory,
+        sqs,
+        str(settings.sqs_queue_url_website_publishing),
+        worker,
+        S3SiteStorage(_s3(settings), settings.s3_bucket_published_websites),
+        settings.public_site_domain,
+    )
+
+
+def _s3(settings: Settings) -> Any:
+    return boto3.client(
         "s3",
         region_name=settings.aws_region,
         endpoint_url=str(settings.aws_endpoint_url_s3) if settings.aws_endpoint_url_s3 else None,
@@ -119,14 +132,6 @@ def _publisher(
             retries={"max_attempts": 3, "mode": "standard"},
             s3={"addressing_style": "path"},
         ),
-    )
-    return PublishConsumer(
-        factory,
-        sqs,
-        str(settings.sqs_queue_url_website_publishing),
-        worker,
-        S3SiteStorage(s3, settings.s3_bucket_published_websites),
-        settings.public_site_domain,
     )
 
 
@@ -171,6 +176,7 @@ def create_app(settings: Settings, generator: Generator = generate_draft) -> Fas
             "http/render-response",
             f"events/{PUBLISH_EVENT}",
             "http/publish-response",
+            "http/website-unpublish-response",
             "http/website-preview",
             "http/internal-website-list-response",
             "profile/unified-profile",
@@ -193,6 +199,8 @@ def create_app(settings: Settings, generator: Generator = generate_draft) -> Fas
             )
             factory = sessionmaker(engine)
             app.state.session_factory = factory
+            bucket = settings.s3_bucket_published_websites
+            app.state.site_storage = S3SiteStorage(_s3(settings), bucket) if bucket else None
             consumer = ProfileReadyConsumer(
                 GenerationStore(factory),
                 sqs,
@@ -239,6 +247,8 @@ def create_app(settings: Settings, generator: Generator = generate_draft) -> Fas
     app.state.settings = settings
     app.add_middleware(RequestContextMiddleware)
     app.include_router(preview_router)
+    app.include_router(edit_router)
+    app.include_router(manage_router)
     app.include_router(publish_router)
     app.include_router(retry_router)
     app.include_router(websites_router)

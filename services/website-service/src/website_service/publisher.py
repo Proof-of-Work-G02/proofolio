@@ -302,6 +302,8 @@ class LambdaRenderWorker:
 class SiteStorage(Protocol):
     def upload(self, slug: str, files: Sequence[RenderedFile]) -> None: ...
 
+    def delete(self, slug: str) -> None: ...
+
 
 def upload_order(files: Sequence[RenderedFile]) -> list[RenderedFile]:
     """Every asset first, ``index.html`` last: the site is not served before then."""
@@ -321,6 +323,15 @@ class S3SiteStorage:
                 Body=file.body,
                 ContentType=file.content_type,
             )
+
+    def delete(self, slug: str) -> None:
+        """Remove every file of a site, ``index.html`` first so it stops being served."""
+        prefix = f"{slug}/"
+        self.client.delete_object(Bucket=self.bucket, Key=f"{prefix}{INDEX}")
+        pages = self.client.get_paginator("list_objects_v2")
+        for page in pages.paginate(Bucket=self.bucket, Prefix=prefix):
+            for item in page.get("Contents", []):
+                self.client.delete_object(Bucket=self.bucket, Key=item["Key"])
 
 
 # -- consumer -------------------------------------------------------------------------

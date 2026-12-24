@@ -32,9 +32,7 @@ def website(auth_app: FastAPI, owner: tuple[TestClient, UUID]) -> UUID:
     factory = auth_app.state.session_factory
     engine = factory.kw["bind"]
     with engine.begin() as db:
-        db.exec_driver_sql("ATTACH DATABASE ':memory:' AS website")
         cast(Table, Profile.__table__).create(db)
-        preview.website_reference.create(db)
     with factory.begin() as db:
         db.add(Profile(id=profile_id, user_id=actor, job_id=UUID(job), profile_data={}))
         db.execute(
