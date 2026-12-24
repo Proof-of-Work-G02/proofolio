@@ -1,6 +1,7 @@
 # Security checks on every PR and every push to main (KAN-9):
 #   * gitleaks: secrets in the commits this PR (or push) adds
-#   * dependency audit: known vulnerabilities in every npm lockfile and pip requirements file
+#   * dependency audit: known vulnerabilities in every npm lockfile, pip requirements file and
+#     worker image constraints file
 # CodeQL is left out: code scanning on private repos needs a paid GitHub plan.
 name: security
 on:
@@ -66,9 +67,17 @@ jobs:
         run: |
           pip install -q pip-audit
           status=0
+          # CVE-2026-137940 (pillow ImageMath) has no fixed release yet. Pillow is only used to build
+          # test fixtures, and that tool does not use ImageMath. Remove this once a fix is released.
           for req in $(git ls-files '*requirements*.txt'); do
             echo "::group::$req"
-            pip-audit -r "$req" --progress-spinner off || status=1
+            pip-audit -r "$req" --progress-spinner off --ignore-vuln CVE-2026-137940 || status=1
+            echo "::endgroup::"
+          done
+          # Exact versions installed in the worker images. --no-deps: the file already pins them all.
+          for req in $(git ls-files '*constraints*.txt'); do
+            echo "::group::$req"
+            pip-audit -r "$req" --no-deps --disable-pip --progress-spinner off || status=1
             echo "::endgroup::"
           done
           exit $status

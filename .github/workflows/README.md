@@ -7,7 +7,7 @@ status check to require on `main`.
 | --- | --- | --- |
 | `branch-name` | every PR | `<frontend\|backend\|ai>/feature/<name>` (AGENTS.md) |
 | `pr-title` | every PR, also when the title is edited | `type(scope): text (KAN-9)`, keys `FE-` `BE-` `AI-` `KAN-` (AGENTS.md) |
-| `security` | every PR and push to `main` | gitleaks on the new commits, `npm audit` and `pip-audit` on every lockfile / requirements file |
+| `security` | every PR and push to `main` | gitleaks on the new commits, `npm audit` and `pip-audit` on every lockfile / requirements / constraints file |
 | `contracts` | `contracts/**`, `scripts/dev.py`, `Makefile` | `make contracts-setup contracts-check contracts-breaking` |
 | `compose-smoke` | `infra/compose/**`, `scripts/dev.py`, `Makefile`, `.env.example`, migrations | `make up smoke` |
 | `frontend-ci` | `apps/frontend/**`, `packages/**`, `services/render-worker/**`, `contracts/**` | `apps/frontend`: `npm ci`, lint + Prettier, Vitest, strict type check and Vite build |
