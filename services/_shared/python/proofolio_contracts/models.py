@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import (
@@ -233,6 +233,7 @@ class ErrorCode(StrEnum):
     CSRF_INVALID = 'CSRF_INVALID'
     NOT_FOUND = 'NOT_FOUND'
     NOT_READY = 'NOT_READY'
+    EDIT_CONFLICT = 'EDIT_CONFLICT'
     FILE_TOO_LARGE = 'FILE_TOO_LARGE'
     UNSUPPORTED_FILE_TYPE = 'UNSUPPORTED_FILE_TYPE'
     VALIDATION_ERROR = 'VALIDATION_ERROR'
@@ -686,6 +687,14 @@ class SectionType(StrEnum):
     SKILLS = 'SKILLS'
     PROJECTS = 'PROJECTS'
     CONTACT = 'CONTACT'
+
+
+class SectionUpdateRequest(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    data: dict[str, Any]
+    baseData: dict[str, Any]
 
 
 class Item3(RootModel[str]):
@@ -1154,6 +1163,24 @@ class WebsiteSummary(BaseModel):
     updatedAt: AwareDatetime = Field(
         ..., description='UTC RFC 3339 timestamp, for example 2026-11-17T14:30:00Z.'
     )
+
+
+class WebsiteUnpublishResponse(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    websiteId: str = Field(
+        ...,
+        description='Opaque identifier. Never parse or derive meaning from it.',
+        max_length=128,
+        min_length=1,
+    )
+    slug: str = Field(
+        ...,
+        description='Subdomain slug: lowercase letters, digits and hyphens, a valid DNS label of at most 63 characters. Website Service doc.',
+        pattern='^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$',
+    )
+    status: Literal['PREVIEW_READY']
 
 
 class WorkExperience(BaseModel):

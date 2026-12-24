@@ -234,7 +234,7 @@ The Website Service, on the publish request:
 1. Verifies the signature and timestamp and uses the signed actor identity.
 2. Validates the slug format and checks reserved subdomain names.
 3. Checks website ownership, the stored draft, and publication eligibility.
-4. Rejects the request with `409 SLUG_TAKEN` if another user holds the slug. An eligible takeover transfers the slug from an older website owned by the same user and marks that website `UNPUBLISHED`. A website in `PUBLISHING` keeps its reservation. Slugs cannot be renamed after the first publish.
+4. Rejects the request with `409 SLUG_TAKEN` if another user holds the slug. An eligible takeover transfers the slug from an older website owned by the same user and marks that website `UNPUBLISHED`. A website in `PUBLISHING` keeps its reservation. If the older website is an unpublished draft, it only loses the address and stays editable. Slugs cannot be renamed after the first publish.
 5. Under the [BE-20 proposal](Database%20Architecture/Database%20Architecture.md#42-website-service-ownership), invokes the Core-owned routine to move the authorized job from `PREVIEW_READY` to `PUBLISHING` in the same PostgreSQL transaction as slug reservation, website updates, and the `website.publish.requested` outbox insert. Any failure rolls back the transaction. The API returns `202 Accepted` after commit, and the outbox relay publishes the event.
 
 The Website Publisher Module then:
@@ -245,7 +245,7 @@ The Website Publisher Module then:
 4. Updates the website status, S3 location and public URL in PostgreSQL.
 5. Sends `website.published` to the Amazon SQS `processing-results` queue. On failure it sends `website.failed` with `stage = WEBSITE_PUBLISHING`; the website becomes `PUBLISH_FAILED` and the job returns to `PREVIEW_READY` so the user can try again.
 
-The Core Backend Service consumes the result event and makes the published website URL available to the Frontend, which learns it by polling the job status. Published sites are also listed under "My sites" (`GET /api/websites`).
+The Core Backend Service consumes the result event and makes the published website URL available to the Frontend, which learns it by polling the job status. Published sites are also listed under "My sites" (`GET /api/websites`). From "My sites" the owner can unpublish a live site, which turns it back into an editable draft with the same address, or delete a website after confirming. The preview page has a "Back to my sites" link; leaving it keeps the draft unchanged.
 
 **Subdomain Uniqueness**
 
@@ -879,7 +879,7 @@ The following decisions are not required to finalize the logical Happy Flow, but
 
 - **Hosting:** Final sizing of the ECS Fargate services.
 - **Authentication:** Custom Google and GitHub OAuth with an httpOnly host-only session cookie is the chosen approach.
-- **Preview:** The preview is read-only in v1; editing, profile photos and third-party templates are out of scope.
+- **Preview:** The user can edit the content of each section before publishing (not add, remove or reorder sections). Profile photos and third-party templates are out of scope.
 - **Service Contracts:** API schemas, event payloads and normalized extraction formats.
 - **Security:** Access control, private source storage, safe generated content and isolation of published websites.
 

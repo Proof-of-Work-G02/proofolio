@@ -186,6 +186,7 @@ change) but never repurpose one.
 | `RETRIES_EXHAUSTED` | Raised by the Core DLQ listener | Yes |
 | `SLUG_TAKEN` | Publishing: slug owned by another user | Needs a user change |
 | `SLUG_CONFLICT` | HTTP only: different slug for an already published site | Needs a user change |
+| `EDIT_CONFLICT` | HTTP only: the draft section changed since `baseData` | Needs a user change |
 | `PUBLISH_ASSET_ERROR` | Publishing: render or upload failed | Yes |
 | `JOB_NOT_RETRYABLE` | HTTP only: retry of a job that cannot be retried | No |
 | `RATE_LIMITED` | HTTP only: request, upload or generation limit (`429`) | Yes, later |

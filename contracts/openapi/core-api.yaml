@@ -143,6 +143,36 @@ paths:
           content:
             application/json:
               schema: { $ref: "../schemas/http/error-response.schema.json" }
+  /api/websites/{websiteId}/sections/{sectionId}:
+    put:
+      tags: [websites]
+      operationId: updateWebsiteSection
+      summary: Replace one section's content in the draft (before publishing)
+      parameters:
+        - $ref: "#/components/parameters/WebsiteId"
+        - $ref: "#/components/parameters/SectionId"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "../schemas/http/section-update-request.schema.json" }
+      responses:
+        "200":
+          description: The updated WebsitePreview (flat, same shape as GET preview).
+          content:
+            application/json:
+              schema: { $ref: "../schemas/http/website-preview.schema.json" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: NOT_READY (no draft yet, or the website is being generated or published) or EDIT_CONFLICT (the section changed since baseData).
+          content:
+            application/json:
+              schema: { $ref: "../schemas/http/error-response.schema.json" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "429": { $ref: "#/components/responses/RateLimited" }
   /api/websites/{websiteId}/publish:
     post:
       tags: [websites]
@@ -177,6 +207,59 @@ paths:
               schema: { $ref: "../schemas/http/error-response.schema.json" }
         "422": { $ref: "#/components/responses/ValidationError" }
         "429": { $ref: "#/components/responses/RateLimited" }
+  /api/websites/{websiteId}/unpublish:
+    post:
+      tags: [websites]
+      operationId: unpublishWebsite
+      summary: Take a published website offline and back to draft
+      parameters:
+        - $ref: "#/components/parameters/WebsiteId"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200":
+          description: Offline; the website is PREVIEW_READY and keeps its slug.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/http/website-unpublish-response.schema.json" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: NOT_READY (the website is not published).
+          content:
+            application/json:
+              schema: { $ref: "../schemas/http/error-response.schema.json" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503":
+          description: SERVICE_UNAVAILABLE (nothing was changed; safe to repeat).
+          content:
+            application/json:
+              schema: { $ref: "../schemas/http/error-response.schema.json" }
+  /api/websites/{websiteId}:
+    delete:
+      tags: [websites]
+      operationId: deleteWebsite
+      summary: Permanently delete a website and its published files
+      parameters:
+        - $ref: "#/components/parameters/WebsiteId"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "204":
+          description: Deleted.
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: NOT_READY (the website is being generated or published).
+          content:
+            application/json:
+              schema: { $ref: "../schemas/http/error-response.schema.json" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503":
+          description: SERVICE_UNAVAILABLE (nothing was changed; safe to repeat).
+          content:
+            application/json:
+              schema: { $ref: "../schemas/http/error-response.schema.json" }
 components:
   securitySchemes:
     session:
@@ -195,6 +278,11 @@ components:
       in: path
       required: true
       schema: { type: string, minLength: 1 }
+    SectionId:
+      name: sectionId
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[a-z0-9][a-z0-9-]{0,63}$" }
     CsrfToken:
       name: X-CSRF-Token
       in: header
